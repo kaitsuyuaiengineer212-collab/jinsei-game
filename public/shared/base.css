@@ -1,0 +1,95 @@
+/* 共通スタイル */
+:root {
+  --bg1: #0f0c29;
+  --bg2: #302b63;
+  --bg3: #5b2a86;
+  --card: rgba(255, 255, 255, 0.08);
+  --card-strong: rgba(255, 255, 255, 0.14);
+  --line: rgba(255, 255, 255, 0.18);
+  --text: #fff;
+  --muted: rgba(255, 255, 255, 0.68);
+  --pink: #ff5c8a;
+  --yellow: #ffd23f;
+  --cyan: #3ec7ff;
+  --green: #4ade80;
+  --red: #ff6b6b;
+  --purple: #b98bff;
+  --font: 'M PLUS Rounded 1c', 'Hiragino Maru Gothic ProN', 'Hiragino Sans', 'Yu Gothic UI', 'Yu Gothic', 'Meiryo', 'Noto Sans JP', sans-serif;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+body {
+  font-family: var(--font);
+  color: var(--text);
+  background: linear-gradient(135deg, var(--bg1) 0%, var(--bg2) 55%, var(--bg3) 100%) fixed;
+  min-height: 100vh;
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+}
+[hidden] { display: none !important; }
+
+button {
+  font-family: inherit;
+  font-weight: 800;
+  border: none;
+  cursor: pointer;
+  color: #1b1440;
+  background: var(--yellow);
+  border-radius: 999px;
+  padding: 0.6em 1.4em;
+  font-size: 1rem;
+  box-shadow: 0 4px 0 rgba(0, 0, 0, 0.3);
+  transition: transform 0.08s, filter 0.15s, opacity 0.15s;
+  touch-action: manipulation;
+}
+button:hover { filter: brightness(1.08); }
+button:active { transform: translateY(3px); box-shadow: 0 1px 0 rgba(0, 0, 0, 0.3); }
+button:disabled { opacity: 0.4; cursor: default; filter: grayscale(0.6); transform: none; }
+button.pink { background: var(--pink); color: #fff; }
+button.cyan { background: var(--cyan); }
+button.ghost { background: var(--card-strong); color: #fff; box-shadow: none; }
+
+input {
+  font-family: inherit;
+  font-size: 1.1rem;
+  padding: 0.7em 0.9em;
+  border-radius: 14px;
+  border: 2px solid var(--line);
+  background: rgba(0, 0, 0, 0.25);
+  color: #fff;
+  outline: none;
+  width: 100%;
+}
+input:focus { border-color: var(--yellow); }
+
+.wheel-svg { width: 100%; height: 100%; display: block; overflow: visible; filter: drop-shadow(0 10px 24px rgba(0, 0, 0, 0.45)); }
+.wheel-num { font-family: var(--font); font-weight: 800; font-size: 22px; fill: #fff; paint-order: stroke; stroke: rgba(27, 20, 64, 0.55); stroke-width: 3px; }
+
+.dot {
+  display: inline-flex; align-items: center; justify-content: center;
+  border-radius: 50%; color: #1b1440; font-weight: 800; flex: none;
+  box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.85);
+}
+
+.plus { color: var(--green); }
+.minus { color: var(--red); }
+
+/* 紙吹雪 */
+.confetti {
+  position: absolute; top: -4vh; width: 1.1vmin; height: 1.8vmin; border-radius: 2px;
+  animation-name: confetti-fall; animation-timing-function: linear; animation-iteration-count: infinite;
+  pointer-events: none;
+}
+@keyframes confetti-fall {
+  0% { top: -5vh; opacity: 1; }
+  100% { top: 105vh; opacity: 0.9; margin-left: 6vw; transform: rotate(720deg); }
+}
+
+@keyframes pop-in {
+  0% { transform: scale(0.3); opacity: 0; }
+  70% { transform: scale(1.12); opacity: 1; }
+  100% { transform: scale(1); }
+}
+@keyframes slide-up { from { transform: translateY(100%); } to { transform: translateY(0); } }
+@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }

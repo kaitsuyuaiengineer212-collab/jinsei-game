@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>人生ゲーム 飲み会エディション</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E🎲%3C/text%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@400;700;800&display=swap">
+  <link rel="stylesheet" href="/shared/base.css">
+  <style>
+    .top { max-width: 880px; margin: 0 auto; padding: 8vh 20px 40px; text-align: center; }
+    .dice { font-size: 84px; display: inline-block; animation: spin 6s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    h1 { font-size: clamp(36px, 7vw, 64px); margin: 8px 0 0; background: linear-gradient(90deg, var(--yellow), var(--pink)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+    .lead { color: var(--muted); font-weight: 700; margin: 6px 0 36px; }
+    .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 20px; text-align: left; }
+    .card { background: var(--card-strong); border-radius: 22px; padding: 24px; border: 1px solid var(--line); }
+    .card h2 { margin: 0 0 6px; font-size: 22px; }
+    .card p { margin: 0 0 18px; color: var(--muted); font-weight: 700; font-size: 14px; line-height: 1.6; }
+    .card button { width: 100%; font-size: 18px; padding: 14px; }
+    #code { text-transform: uppercase; letter-spacing: 0.3em; text-align: center; font-weight: 800; font-size: 24px; margin-bottom: 12px; }
+    .err { color: #ffb4b4; font-weight: 700; font-size: 14px; min-height: 1.4em; margin: -4px 0 8px; }
+    .how { margin-top: 36px; color: var(--muted); font-size: 14px; font-weight: 700; line-height: 1.9; }
+  </style>
+</head>
+<body>
+  <div class="top">
+    <div class="dice">🎲</div>
+    <h1>人生ゲーム</h1>
+    <p class="lead">飲み会エディション ─ 大きな画面とみんなのスマホで遊ぼう</p>
+    <div class="cards">
+      <div class="card">
+        <h2>🖥️ 大画面で始める</h2>
+        <p>PCやテレビにボードを映す人（ホスト）はこちら。QRコードが表示されます。</p>
+        <button class="pink" id="hostBtn">ホストとして始める</button>
+      </div>
+      <div class="card">
+        <h2>📱 ルームコードで参加</h2>
+        <p>大画面に出ている英字4文字のコードを入力してね。</p>
+        <form id="joinForm">
+          <input id="code" maxlength="4" placeholder="ABCD" autocomplete="off" autocapitalize="characters">
+          <div class="err" id="err"></div>
+          <button class="cyan" type="submit">参加する</button>
+        </form>
+      </div>
+    </div>
+    <div class="how">
+      ① 大画面でホストとして始める → ② スマホでQRを読み込んで参加 → ③ 順番にスマホでルーレットを回す
+    </div>
+  </div>
+  <script>
+    document.getElementById('hostBtn').addEventListener('click', function () { location.href = '/host'; });
+    document.getElementById('joinForm').addEventListener('submit', function (e) {
+      e.preventDefault();
+      var c = document.getElementById('code').value.trim().toUpperCase();
+      if (!/^[A-Z]{4}$/.test(c)) { document.getElementById('err').textContent = '英字4文字で入力してね'; return; }
+      location.href = '/play?room=' + encodeURIComponent(c);
+    });
+  </script>
+</body>
+</html>

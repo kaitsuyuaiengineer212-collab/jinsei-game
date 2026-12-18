@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>人生ゲーム 大画面</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E🎲%3C/text%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@400;700;800&display=swap">
+  <link rel="stylesheet" href="/shared/base.css">
+  <link rel="stylesheet" href="/host.css">
+</head>
+<body class="host">
+  <header class="hd">
+    <div class="logo"><span class="logo-dice">🎲</span><div><b>人生ゲーム</b><small>飲み会エディション</small></div></div>
+    <div class="banner" id="banner">接続中…</div>
+    <div class="hd-right">
+      <div class="room">ROOM<b id="roomCode">----</b></div>
+      <button class="ghost icon" id="btnSound" title="効果音ON/OFF">🔊</button>
+      <button class="ghost icon" id="btnFull" title="全画面">⛶</button>
+      <button class="ghost" id="btnReset" title="最初からやり直す">↺ やり直し</button>
+    </div>
+  </header>
+
+  <main class="main">
+    <section class="board-wrap">
+      <div class="board" id="board"></div>
+    </section>
+    <aside class="side">
+      <div class="join-mini">
+        <img id="qrSmall" alt="参加用QRコード">
+        <div class="join-mini-text">
+          <div class="muted">スマホで読み込んで参加</div>
+          <div class="url" id="joinUrlSmall"></div>
+        </div>
+      </div>
+      <div class="side-title">プレイヤー</div>
+      <div class="players" id="players"></div>
+      <button class="proxy cyan" id="proxySpin" hidden>🎡 代わりに回す</button>
+      <div class="side-title">ログ</div>
+      <div class="log" id="log"></div>
+    </aside>
+  </main>
+
+  <div class="lobby" id="lobby" hidden>
+    <div class="lobby-inner">
+      <div class="lobby-left">
+        <img id="qrBig" class="qr-big" alt="参加用QRコード">
+        <div class="url big-url" id="joinUrlBig"></div>
+      </div>
+      <div class="lobby-right">
+        <h1>スマホでQRを読み込んで参加！</h1>
+        <p class="muted">アプリ不要・登録不要。1人から最大8人まで遊べます。</p>
+        <div class="lobby-code">ルームコード <b id="lobbyCode">----</b></div>
+        <div class="chips" id="chips"></div>
+        <button class="pink start-btn" id="btnStart" disabled>ゲームスタート！</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="event-layer" id="eventLayer" hidden>
+    <div class="event-card" id="eventCard"></div>
+  </div>
+
+  <div class="roulette" id="roulette" hidden>
+    <div class="roulette-title" id="rouletteTitle"></div>
+    <div class="wheel-box" id="wheelBox"></div>
+    <div class="result-pop" id="resultPop" hidden></div>
+  </div>
+
+  <div class="toast" id="toast" hidden></div>
+  <div class="result" id="result" hidden></div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="/shared/board.js"></script>
+  <script src="/shared/common.js"></script>
+  <script src="/host.js"></script>
+</body>
+</html>

@@ -1,0 +1,224 @@
+'use strict';
+/*
+ * サーバー：ルーム管理・Socket.IO・QRコード生成・静的ファイル配信
+ */
+const path = require('path');
+const http = require('http');
+const os = require('os');
+const crypto = require('crypto');
+const express = require('express');
+const QRCode = require('qrcode');
+const { Server } = require('socket.io');
+const { CONFIG } = require('./public/shared/board.js');
+const { Game, cleanName, validPid } = require('./game.js');
+
+if (process.env.FAST) {
+  // テスト用の高速モード
+  CONFIG.spinMs = 30;
+  CONFIG.stepMs = 5;
+  CONFIG.resultHoldMs = 20;
+  CONFIG.autoEventMs = 30;
+}
+
+const PORT = Number(process.env.PORT) || 3000;
+const ROOM_TTL_MS = 12 * 60 * 60 * 1000;
+const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ'; // I と O を除く
+
+const app = express();
+const server = http.createServer(app);
+const io = new Server(server, { pingInterval: 10000, pingTimeout: 8000 });
+
+app.disable('x-powered-by');
+const PUB = path.join(__dirname, 'public');
+app.get('/host', (req, res) => res.sendFile(path.join(PUB, 'host.html')));
+app.get('/play', (req, res) => res.sendFile(path.join(PUB, 'play.html')));
+app.use(express.static(PUB, { extensions: ['html'] }));
+
+app.get('/healthz', (req, res) => res.json({ ok: true, rooms: rooms.size }));
+
+// PCのLAN内IP（ホストを localhost で開いたときにQRコードに入れる）
+app.get('/api/info', (req, res) => {
+  const ips = [];
+  for (const list of Object.values(os.networkInterfaces())) {
+    for (const a of list || []) {
+      if ((a.family === 'IPv4' || a.family === 4) && !a.internal) ips.push(a.address);
+    }
+  }
+  const score = (ip) => (ip.startsWith('192.168.') ? 0 : ip.startsWith('10.') ? 1 : /^172\.(1[6-9]|2\d|3[01])\./.test(ip) ? 2 : 3);
+  ips.sort((a, b) => score(a) - score(b));
+  res.json({ ips, port: PORT });
+});
+
+// QRコード（SVG）
+app.get('/qr.svg', async (req, res) => {
+  const u = typeof req.query.u === 'string' ? req.query.u : '';
+  if (!/^https?:\/\/[^\s]+$/i.test(u) || u.length > 300) return res.status(400).type('text/plain').send('bad url');
+  try {
+    const svg = await QRCode.toString(u, { type: 'svg', margin: 1, errorCorrectionLevel: 'M', color: { dark: '#1b1440', light: '#ffffff' } });
+    res.set('Cache-Control', 'public, max-age=3600').type('image/svg+xml').send(svg);
+  } catch (e) {
+    res.status(500).type('text/plain').send('qr error');
+  }
+});
+
+// ---------- ルーム ----------
+const rooms = new Map(); // code -> { code, hostKey, game, conns: Map<pid, Set<socketId>>, lastActive }
+
+function newCode() {
+  for (;;) {
+    let c = '';
+    for (let i = 0; i < 4; i++) c += CODE_CHARS[crypto.randomInt(CODE_CHARS.length)];
+    if (!rooms.has(c)) return c;
+  }
+}
+
+function createRoom(code, hostKey) {
+  code = code || newCode();
+  const room = { code, hostKey: hostKey || crypto.randomBytes(16).toString('hex'), conns: new Map(), lastActive: Date.now() };
+  room.game = new Game(code, (snap) => io.to(code).emit('state', snap));
+  rooms.set(code, room);
+  return room;
+}
+
+function touch(room) { room.lastActive = Date.now(); }
+
+setInterval(() => {
+  const now = Date.now();
+  for (const [code, room] of rooms) {
+    if (now - room.lastActive > ROOM_TTL_MS) {
+      room.game.clearTimer();
+      io.in(code).disconnectSockets(true);
+      rooms.delete(code);
+    }
+  }
+}, 10 * 60 * 1000).unref();
+
+const normCode = (c) => (typeof c === 'string' ? c.trim().toUpperCase() : '');
+const reply = (ack, data) => { if (typeof ack === 'function') ack(data); };
+
+function detachPlayer(socket) {
+  const d = socket.data;
+  if (d.role !== 'player' || !d.code) return;
+  const room = rooms.get(d.code);
+  socket.leave(d.code);
+  d.role = null;
+  if (!room) return;
+  const set = room.conns.get(d.pid);
+  if (set) {
+    set.delete(socket.id);
+    if (set.size === 0) {
+      room.conns.delete(d.pid);
+      if (room.game.setConnected(d.pid, false)) room.game.emit();
+    }
+  }
+}
+
+io.on('connection', (socket) => {
+  socket.data = { role: null, code: null, pid: null };
+
+  const hostRoom = () => {
+    if (socket.data.role !== 'host') return null;
+    const room = rooms.get(socket.data.code);
+    if (room) touch(room);
+    return room || null;
+  };
+  const playerRoom = () => {
+    if (socket.data.role !== 'player') return null;
+    const room = rooms.get(socket.data.code);
+    if (!room || !room.game.players.has(socket.data.pid)) return null;
+    touch(room);
+    return room;
+  };
+
+  // ----- ホスト -----
+  socket.on('host:create', (_d, ack) => {
+    if (typeof _d === 'function') { ack = _d; }
+    detachPlayer(socket);
+    const room = createRoom();
+    socket.data = { role: 'host', code: room.code, pid: null };
+    socket.join(room.code);
+    reply(ack, { ok: true, code: room.code, hostKey: room.hostKey });
+    socket.emit('state', room.game.snapshot());
+  });
+
+  socket.on('host:attach', (d, ack) => {
+    d = d || {};
+    const code = normCode(d.code);
+    let room = rooms.get(code);
+    let restored = false;
+    if (!room) {
+      // サーバーが再起動してルームが消えた場合：同じコード・同じ hostKey でルームを作り直し、
+      // 大画面が持っていた最後の状態からゲームを復元する
+      if (!/^[A-HJ-NP-Z]{4}$/.test(code) || typeof d.hostKey !== 'string' || !/^[a-f0-9]{32}$/.test(d.hostKey)) {
+        return reply(ack, { ok: false, error: 'ルームが見つかりません' });
+      }
+      room = createRoom(code, d.hostKey);
+      try { room.game.restore(d.snapshot); } catch (e) { console.error('restore failed', e); }
+      restored = true;
+      console.log(`ルーム ${code} を復元しました（${room.game.players.size}人）`);
+    } else if (typeof d.hostKey !== 'string' || d.hostKey !== room.hostKey) {
+      return reply(ack, { ok: false, error: 'ルームが見つかりません' });
+    }
+    detachPlayer(socket);
+    touch(room);
+    socket.data = { role: 'host', code: room.code, pid: null };
+    socket.join(room.code);
+    reply(ack, { ok: true, code: room.code, restored });
+    socket.emit('state', room.game.snapshot());
+  });
+
+  socket.on('host:start', () => { const r = hostRoom(); if (r) r.game.start(); });
+  socket.on('host:reset', () => { const r = hostRoom(); if (r) r.game.reset(); });
+  socket.on('host:next', () => { const r = hostRoom(); if (r) r.game.ack(null, true); });
+  socket.on('host:spin', () => { const r = hostRoom(); if (r) r.game.doSpin(null, true); });
+  socket.on('host:choose', (d) => { const r = hostRoom(); if (r && d) r.game.choose(null, true, d.key); });
+  socket.on('host:kick', (d) => {
+    const r = hostRoom();
+    if (!r || !d || typeof d.pid !== 'string') return;
+    const set = r.conns.get(d.pid);
+    if (set) {
+      for (const sid of set) {
+        const s = io.sockets.sockets.get(sid);
+        if (s) {
+          s.emit('kicked');
+          s.leave(r.code);
+          s.data = { role: null, code: null, pid: null };
+        }
+      }
+      r.conns.delete(d.pid);
+    }
+    r.game.removePlayer(d.pid);
+  });
+
+  // ----- プレイヤー -----
+  socket.on('player:join', (d, ack) => {
+    d = d || {};
+    const room = rooms.get(normCode(d.code));
+    if (!room) return reply(ack, { ok: false, reason: 'no_room', error: 'ルームが見つかりません。コードを確認してね' });
+    if (!validPid(d.pid)) return reply(ack, { ok: false, error: '参加できませんでした。ページを読み込み直してね' });
+    const name = cleanName(d.name);
+    if (socket.data.role === 'player' && (socket.data.code !== room.code || socket.data.pid !== d.pid)) detachPlayer(socket);
+    const res = room.game.addPlayer(d.pid, name);
+    if (!res.ok) return reply(ack, { ok: false, error: res.error });
+    touch(room);
+    if (!room.conns.has(d.pid)) room.conns.set(d.pid, new Set());
+    room.conns.get(d.pid).add(socket.id);
+    room.game.setConnected(d.pid, true);
+    socket.data = { role: 'player', code: room.code, pid: d.pid };
+    socket.join(room.code);
+    reply(ack, { ok: true, code: room.code, pid: d.pid, name: res.player.name, rejoined: res.rejoined });
+    room.game.emit();
+  });
+
+  socket.on('player:spin', () => { const r = playerRoom(); if (r) r.game.doSpin(socket.data.pid, false); });
+  socket.on('player:ack', () => { const r = playerRoom(); if (r) r.game.ack(socket.data.pid, false); });
+  socket.on('player:choose', (d) => { const r = playerRoom(); if (r && d) r.game.choose(socket.data.pid, false, d.key); });
+
+  socket.on('disconnect', () => detachPlayer(socket));
+});
+
+server.listen(PORT, () => {
+  console.log(`🎲 人生ゲーム サーバー起動: http://localhost:${PORT}${process.env.FAST ? '  (FAST)' : ''}`);
+});
+
+module.exports = { app, server, rooms };

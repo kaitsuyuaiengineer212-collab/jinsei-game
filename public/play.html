@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0f0c29">
+  <title>人生ゲーム プレイヤー</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E🎲%3C/text%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@400;700;800&display=swap">
+  <link rel="stylesheet" href="/shared/base.css">
+  <link rel="stylesheet" href="/play.css">
+</head>
+<body class="play">
+  <!-- 参加画面 -->
+  <section id="join" class="screen join">
+    <div class="join-logo">🎲</div>
+    <h1>人生ゲーム</h1>
+    <p class="sub">飲み会エディション</p>
+    <form id="joinForm" class="join-form" autocomplete="off">
+      <label id="roomField">ルームコード
+        <input id="roomInput" maxlength="4" inputmode="latin" autocapitalize="characters" placeholder="ABCD">
+      </label>
+      <div id="roomShow" class="room-show" hidden>ルーム <b id="roomShowCode"></b></div>
+      <label>ニックネーム
+        <input id="nameInput" maxlength="12" placeholder="12文字まで" enterkeyhint="go">
+      </label>
+      <div id="joinError" class="error" hidden></div>
+      <button type="submit" class="pink big" id="joinBtn">参加する！</button>
+    </form>
+  </section>
+
+  <!-- ゲーム画面 -->
+  <section id="game" class="screen game" hidden>
+    <div class="topbar">
+      <span class="room-tag">ROOM <b id="roomTag"></b></span>
+      <span id="conn" class="conn" hidden>再接続中…</span>
+      <button class="ghost mini" id="btnSound" title="効果音">🔊</button>
+    </div>
+
+    <div class="me" id="me">
+      <span class="dot" id="meDot"></span>
+      <div class="me-info">
+        <div class="me-name" id="meName"></div>
+        <div class="me-job" id="meJob"></div>
+        <div class="me-left" id="meLeft"></div>
+      </div>
+      <div class="me-money" id="meMoney"></div>
+    </div>
+
+    <div class="status" id="status"></div>
+
+    <div class="wheel-area">
+      <div class="wheel-box" id="wheelBox"></div>
+      <div class="wheel-result" id="wheelResult" hidden></div>
+    </div>
+    <button class="pink big spin-btn" id="spinBtn" disabled>ルーレットを回す！</button>
+    <div class="hint" id="hint">自分の番になったら回せます（ホイールを指ではじいてもOK）</div>
+
+    <div class="others-title">みんな</div>
+    <div class="others" id="others"></div>
+  </section>
+
+  <!-- イベントシート -->
+  <div class="sheet-back" id="sheetBack" hidden></div>
+  <div class="sheet" id="sheet" hidden></div>
+
+  <!-- 結果画面 -->
+  <section id="result" class="result" hidden></section>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="/shared/board.js"></script>
+  <script src="/shared/common.js"></script>
+  <script src="/play.js"></script>
+</body>
+</html>
