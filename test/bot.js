@@ -8,7 +8,8 @@ const { spawn } = require('child_process');
 const path = require('path');
 const { io } = require('socket.io-client');
 
-const TIMEOUT_MS = 180000;
+// 本番サーバー（URL指定）では演出が通常速度なので長めに待つ
+const TIMEOUT_MS = process.env.URL ? 20 * 60 * 1000 : 180000;
 let server = null;
 
 function fail(msg) {
@@ -18,6 +19,12 @@ function fail(msg) {
 }
 function assert(cond, msg) { if (!cond) fail(msg); else console.log('  ✔ ' + msg); }
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+// 条件が満たされるまで待つ（ネット越しでも遅延に左右されないように）
+async function until(fn, ms = 8000) {
+  const t0 = Date.now();
+  while (Date.now() - t0 < ms) { try { if (fn()) return true; } catch (e) { /* まだ */ } await wait(50); }
+  return false;
+}
 const emitAck = (s, ev, data) => new Promise((r) => s.emit(ev, data, r));
 
 function startServer(port) {
@@ -87,24 +94,21 @@ async function main() {
   assert(ln.ok && ln.name.length === 12, '名前は12文字に切り詰められる');
   host.emit('host:kick', { pid: 'longname01' });
   longName.close();
-  await wait(100);
-  assert(hostState.players.length === 3, 'ホストが参加者を外せる');
+  assert(await until(() => hostState.players.length === 3), 'ホストが参加者を外せる');
 
   // 同じIDで再参加（スリープ・リロードの想定）
   bots[1].s.close();
-  await wait(150);
-  assert(hostState.players.find((p) => p.id === bots[1].pid).connected === false, '切断したプレイヤーはオフライン表示');
+  assert(await until(() => hostState.players.find((p) => p.id === bots[1].pid).connected === false), '切断したプレイヤーはオフライン表示');
   bots[1].s = await connect(url);
   const re = await emitAck(bots[1].s, 'player:join', { code, pid: bots[1].pid, name: '' });
   assert(re.ok && re.rejoined && re.name === 'はなこ', '同じIDで再参加できる（名前も復元）');
-  await wait(100);
-  assert(hostState.players.length === 3 && hostState.players.every((p) => p.connected), '再参加後も3人・全員オンライン');
+  assert(await until(() => hostState.players.length === 3 && hostState.players.every((p) => p.connected)), '再参加後も3人・全員オンライン');
 
   // 2つ目の接続（同じID）が生きていれば、片方が切れてもオフラインにならない
   const dup = await connect(url);
   await emitAck(dup, 'player:join', { code, pid: bots[2].pid, name: '' });
   dup.close();
-  await wait(150);
+  await wait(1500);
   assert(hostState.players.find((p) => p.id === bots[2].pid).connected === true, '同じIDの別接続が生きていればオンラインのまま');
 
   // ゲーム開始
@@ -163,8 +167,7 @@ async function main() {
 
   // やり直し
   host.emit('host:reset');
-  await wait(150);
-  assert(hostState.phase === 'lobby' && hostState.players.length === 3 && hostState.players.every((p) => p.pos === 0 && p.money === 50), 'やり直しで参加者を残して初期状態に戻る');
+  assert(await until(() => hostState.phase === 'lobby' && hostState.players.length === 3 && hostState.players.every((p) => p.pos === 0 && p.money === 50)), 'やり直しで参加者を残して初期状態に戻る');
 
   for (const b of bots) b.s.close();
   host.close();
@@ -215,9 +218,12 @@ async function restartScenario(url) {
   host.emit('host:start');
 
   // 何手か進めて、誰かがルーレットを待っている状態で止める
-  while (!(bots[0].spins + bots[1].spins >= 6 && hs && hs.stage === 'await_spin')) await wait(20);
+  while (bots[0].spins + bots[1].spins < 6) await wait(20);
   paused = true;
-  await wait(200);
+  // ボットが止まったあと、状態が落ち着く（誰かの操作待ちになる）まで待つ
+  const stable = () => hs.phase === 'playing' && (hs.stage === 'await_spin' || hs.stage === 'choice' || (hs.stage === 'event' && !hs.event.auto));
+  if (!(await until(stable, 15000))) fail('状態が落ち着かない');
+  await wait(300);
   const before = JSON.parse(JSON.stringify(hs));
   const sig = (st) => st.players.map((p) => [p.id, p.name, p.pos, p.money, p.job && p.job.n, p.married, p.kids, p.house, p.goaled].join(',')).join('|');
 
@@ -231,11 +237,12 @@ async function restartScenario(url) {
     await wait(50);
   }
   assert(sig(hs) === sig(before), '再起動後も全員の位置・所持金・職業がそのまま');
-  assert(hs.currentId === before.currentId && hs.stage === 'await_spin' && hs.phase === 'playing', '再起動後も同じ人の手番から再開');
+  assert(hs.currentId === before.currentId && hs.stage === before.stage && hs.phase === 'playing', `再起動後も同じ人の同じ場面（${before.stage}）から再開`);
   assert(hs.code === before.code, '同じルームコードのまま（QRコードを読み直さなくてよい）');
 
   paused = false;
-  bots.forEach((b) => b.act());
+  // 再起動後のスナップショットは新しいIDで始まるので、ボットの「処理済み」記録を消してから再開
+  bots.forEach((b) => { b.seen.clear(); b.act(); });
   const fin = await Promise.race([over, wait(60000).then(() => null)]);
   if (!fin) fail('再起動後のゲームが終わらなかった');
   assert(fin.ranking.length === 2, '再起動をはさんでも最後まで遊べる');

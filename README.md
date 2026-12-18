@@ -7,6 +7,11 @@
 - 1人から最大8人まで遊べます。ゲームの途中からでも参加できます（スタート地点から始まります）。
 - スマホがスリープしたりリロードしたりしても、自動で同じプレイヤーとして復帰します。
 
+## 公開URL
+
+- 大画面：<https://jinsei-game-t53p.onrender.com/host>
+- トップ：<https://jinsei-game-t53p.onrender.com/>（ルームコードを手入力して参加することもできます）
+
 ## 接続のしくみ（ネット環境はバラバラでOK）
 
 サーバーをインターネット上（Render など）に置いて遊ぶのが基本です。
@@ -125,6 +130,13 @@ npm run e2e
 ```
 
 Playwright で大画面（1920×1080）とスマホ（390×844）4台を動かし、ロビー → スタート → スマホでスピン → 全画面で同じ出目 → イベント → OKで次の人へ、の流れと、結果発表までを確認します。スクリーンショットは `screenshots/` に保存されます。
+起動済みのサーバー（本番など）に対して確かめるときは、`URL` を付けます（演出は通常速度なので、`npm test` は1ゲーム数分かかります）。
+
+```bash
+URL=https://jinsei-game-t53p.onrender.com npm test
+URL=https://jinsei-game-t53p.onrender.com npm run e2e
+```
+
 Playwright のブラウザが入っていない場合は、インストール済みの Google Chrome を使います（どちらもない場合は `npx playwright install chromium`）。
 
 ## ファイル構成

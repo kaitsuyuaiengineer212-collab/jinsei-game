@@ -10,9 +10,10 @@ const path = require('path');
 const fs = require('fs');
 const { chromium } = require('playwright');
 
-const OUT = path.join(__dirname, '..', 'screenshots');
+const OUT = path.join(__dirname, '..', process.env.URL ? 'screenshots/live' : 'screenshots');
+// URL=https://〜 を付けると、起動済みのサーバー（本番など）に対してテストする
 const PORT = 3990 + Math.floor(Math.random() * 9);
-const BASE = `http://localhost:${PORT}`;
+const BASE = process.env.URL || `http://localhost:${PORT}`;
 const errors = [];
 let server, browser;
 
@@ -23,8 +24,10 @@ function check(cond, msg) {
 
 async function main() {
   fs.mkdirSync(OUT, { recursive: true });
-  server = spawn(process.execPath, [path.join(__dirname, '..', 'server.js')], { env: Object.assign({}, process.env, { PORT: String(PORT) }), stdio: ['ignore', 'pipe', 'inherit'] });
-  await new Promise((r) => server.stdout.on('data', (d) => { if (String(d).includes('起動')) r(); }));
+  if (!process.env.URL) {
+    server = spawn(process.execPath, [path.join(__dirname, '..', 'server.js')], { env: Object.assign({}, process.env, { PORT: String(PORT) }), stdio: ['ignore', 'pipe', 'inherit'] });
+    await new Promise((r) => server.stdout.on('data', (d) => { if (String(d).includes('起動')) r(); }));
+  }
 
   // ダウンロード済みのブラウザがなければ、インストール済みの Google Chrome を使う
   try { browser = await chromium.launch(); } catch (e) { browser = await chromium.launch({ channel: 'chrome' }); }
@@ -147,7 +150,12 @@ async function main() {
   check(count === 4, 'スマホをリロードしても同じプレイヤーとして復帰（人数は4人のまま）');
 
   // 結果発表（FAST モードのサーバーでボットが最後まで進め、画面を撮る）
-  await resultScreen(watch, shot);
+  if (!process.env.URL) await resultScreen(watch, shot);
+  else {
+    // 本番では、大画面に出ているQRコードの参加URLが公開URLになっていることも確認
+    const joinUrl = await host.textContent('#joinUrlSmall');
+    check(joinUrl === `${BASE}/play?room=${code}`, `QRコードの参加URLが公開URL（${joinUrl}）`);
+  }
 
   console.log('\nコンソールエラー: ' + errors.length + '件');
   errors.forEach((e) => console.log('  ' + e));
@@ -217,7 +225,7 @@ async function resultScreen(watch, shot) {
 }
 
 main()
-  .then(async () => { await browser.close(); server.kill(); process.exit(0); })
+  .then(async () => { await browser.close(); if (server) server.kill(); process.exit(0); })
   .catch(async (e) => {
     console.error('❌ ' + (e.stack || e));
     errors.forEach((x) => console.error('  ' + x));
