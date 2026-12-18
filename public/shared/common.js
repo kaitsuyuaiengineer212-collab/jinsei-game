@@ -241,6 +241,109 @@
     document.addEventListener(ev, function () { Sfx.unlock(); }, { passive: true, capture: true });
   });
 
+  // ---------- 車のコマ（家族が乗る） ----------
+  // 上から見た車を、厚み・ツヤ・影で立体っぽく描く。前の席に本人と配偶者、後ろの4席に子ども。
+  function shade(hex, amt) {
+    var n = parseInt(String(hex).replace('#', ''), 16);
+    if (isNaN(n)) n = 0x888888;
+    var c = [(n >> 16) & 255, (n >> 8) & 255, n & 255], t = amt < 0 ? 0 : 255, p = Math.abs(amt);
+    return 'rgb(' + c.map(function (v) { return Math.round((t - v) * p + v); }).join(',') + ')';
+  }
+  var carUid = 0;
+  var KID_COLORS = ['#6ec6ff', '#ffd166', '#a0e77d', '#ff9ec7'];
+  // p: {color, name, married, kids}  opt.flip: 左向き
+  function car(p, opt) {
+    opt = opt || {};
+    var id = 'jgcar' + (++carUid), flip = !!opt.flip, W = 120, col = p.color || '#888';
+    var X = function (x) { return flip ? W - x : x; };
+    var R = function (x, y, w, hh, rx, fill, extra) {
+      return s('rect', Object.assign({ x: flip ? W - x - w : x, y: y, width: w, height: hh, rx: rx, fill: fill }, extra || {}));
+    };
+    var poly = function (pts, attrs) {
+      return s('polygon', Object.assign({ points: pts.map(function (q) { return X(q[0]) + ',' + q[1]; }).join(' ') }, attrs));
+    };
+    var grads = [];
+    function lin(gid, stops) {
+      var g = s('linearGradient', { id: gid, x1: '0', y1: '0', x2: '0', y2: '1' });
+      stops.forEach(function (st) { g.appendChild(s('stop', { offset: st[0], 'stop-color': st[1] })); });
+      grads.push(g);
+      return 'url(#' + gid + ')';
+    }
+    function ball(c) {
+      var gid = id + 'p' + grads.length;
+      var g = s('radialGradient', { id: gid, cx: '0.36', cy: '0.3', r: '0.75' },
+        s('stop', { offset: '0', 'stop-color': '#ffffff' }),
+        s('stop', { offset: '0.3', 'stop-color': c }),
+        s('stop', { offset: '1', 'stop-color': shade(c, -0.5) }));
+      grads.push(g);
+      return 'url(#' + gid + ')';
+    }
+    var bodyFill = lin(id + 'b', [['0', shade(col, 0.5)], ['0.4', col], ['1', shade(col, -0.25)]]);
+    var sideFill = lin(id + 's', [['0', shade(col, -0.4)], ['1', shade(col, -0.62)]]);
+    var glass = lin(id + 'g', [['0', '#effaff'], ['1', '#7db7e8']]);
+    var edge = shade(col, -0.45);
+
+    var parts = [
+      s('ellipse', { cx: 60, cy: 66, rx: 58, ry: 5.5, fill: 'rgba(0,0,0,0.25)' }),
+      s('ellipse', { cx: 60, cy: 65.5, rx: 50, ry: 3.5, fill: 'rgba(0,0,0,0.3)' })
+    ];
+    // タイヤ（奥の2本 → 手前の2本）
+    [[20, 4], [82, 4]].forEach(function (w) { parts.push(R(w[0], w[1], 20, 10, 3.5, '#1f1b2e')); });
+    // 車体の側面（厚み）
+    parts.push(R(5, 14, 110, 50, 20, sideFill));
+    [[20, 54], [82, 54]].forEach(function (w) {
+      parts.push(R(w[0], w[1], 20, 12, 4, '#1f1b2e'));
+      parts.push(R(w[0] + 4, w[1] + 7, 12, 3, 1.5, '#8a86a0'));
+    });
+    // 上面・ツヤ
+    parts.push(R(5, 5, 110, 50, 20, bodyFill, { stroke: edge, 'stroke-width': '1.4' }));
+    parts.push(R(9, 8, 102, 44, 16, 'none', { stroke: '#fff', 'stroke-width': '1', opacity: '0.35' }));
+    parts.push(poly([[91, 10], [102, 15], [102, 45], [91, 50]], { fill: glass, stroke: edge, 'stroke-width': '1.2' }));
+    parts.push(poly([[93, 13], [97, 15], [97, 22], [93, 21]], { fill: '#fff', opacity: '0.7' }));
+    parts.push(poly([[12, 15], [19, 11], [19, 49], [12, 45]], { fill: glass, stroke: edge, 'stroke-width': '1.2', opacity: '0.85' }));
+    parts.push(s('ellipse', { cx: X(111), cy: 14, rx: 2.8, ry: 4, fill: '#fff6b8', stroke: edge, 'stroke-width': '0.6' }));
+    parts.push(s('ellipse', { cx: X(111), cy: 46, rx: 2.8, ry: 4, fill: '#fff6b8', stroke: edge, 'stroke-width': '0.6' }));
+    parts.push(s('ellipse', { cx: X(8), cy: 15, rx: 2.2, ry: 4, fill: '#ff4d6d' }));
+    parts.push(s('ellipse', { cx: X(8), cy: 45, rx: 2.2, ry: 4, fill: '#ff4d6d' }));
+    parts.push(s('ellipse', { cx: X(52), cy: 9.5, rx: 34, ry: 2.4, fill: '#fff', opacity: '0.45' }));
+    // 座席の穴（前2・後ろ4）
+    var seats = [[77, 19], [77, 41], [56, 19], [56, 41], [35, 19], [35, 41]];
+    seats.forEach(function (q) {
+      parts.push(s('ellipse', { cx: X(q[0]), cy: q[1], rx: 6.2, ry: 5.4, fill: shade(col, -0.6) }));
+      parts.push(s('ellipse', { cx: X(q[0]), cy: q[1] + 0.8, rx: 4.6, ry: 3.8, fill: 'rgba(0,0,0,0.55)' }));
+    });
+    // ピン（人）：穴に立った棒と丸い頭。少し上にずらして立っているように見せる
+    var heads = {};
+    function peg(i, r, c) {
+      var q = seats[i], lift = r * 0.75, x = X(q[0]), hy = q[1] - lift;
+      parts.push(s('ellipse', { cx: x + (flip ? -2 : 2), cy: q[1] + 1.5, rx: r * 0.8, ry: r * 0.5, fill: 'rgba(0,0,0,0.35)' }));
+      parts.push(s('rect', { x: x - r * 0.42, y: hy, width: r * 0.84, height: lift + 1, rx: r * 0.3, fill: shade(c, -0.35) }));
+      parts.push(s('circle', { cx: x, cy: hy, r: r, fill: ball(c), stroke: shade(c, -0.55), 'stroke-width': '0.8' }));
+      heads[i] = { x: x, y: hy };
+    }
+    var kids = Math.max(0, p.kids || 0);
+    for (var k = 0; k < Math.min(kids, 4); k++) peg(2 + k, 7, KID_COLORS[k % KID_COLORS.length]);
+    if (p.married) peg(1, 8.6, '#ff7eb3');
+    peg(0, 10.5, '#f7f5ff');
+    var t = s('text', { x: heads[0].x, y: heads[0].y + 0.6, 'text-anchor': 'middle', 'dominant-baseline': 'central', class: 'car-initial' });
+    t.textContent = initial(p.name);
+    parts.push(t);
+    if (kids > 4) {
+      parts.push(s('circle', { cx: X(20), cy: 30, r: 7.5, fill: '#fff', stroke: edge, 'stroke-width': '1' }));
+      var more = s('text', { x: X(20), y: 30.5, 'text-anchor': 'middle', 'dominant-baseline': 'central', class: 'car-more' });
+      more.textContent = '+' + (kids - 4);
+      parts.push(more);
+    }
+    var svg = s('svg', { viewBox: '0 0 120 72', class: 'car-svg', role: 'img' });
+    svg.appendChild(s('defs', null, grads));
+    parts.forEach(function (el) { svg.appendChild(el); });
+    var label = s('title');
+    label.textContent = (p.name || '') + 'の車' + (p.married ? '・配偶者' : '') + (kids ? '・子ども' + kids + '人' : '');
+    svg.insertBefore(label, svg.firstChild);
+    return svg;
+  }
+  function carKey(p, flip) { return [p.color, p.name, !!p.married, p.kids || 0, !!flip].join('|'); }
+
   // ---------- 紙吹雪 ----------
   function confetti(root, n) {
     var colors = B.CONFIG.wheelColors;
@@ -263,6 +366,6 @@
     money: money, delta: delta, initial: initial, findPlayer: findPlayer, jobText: jobText, badges: badges,
     statusText: statusText, randomId: randomId, store: store,
     Wheel: Wheel, wheelTarget: wheelTarget, hashOffset: hashOffset, mod: mod,
-    Sfx: Sfx, confetti: confetti
+    Sfx: Sfx, confetti: confetti, car: car, carKey: carKey, shade: shade
   };
 })();

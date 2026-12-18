@@ -151,9 +151,8 @@
 
     // 自分の情報
     $('#me').classList.toggle('turn', myTurn);
-    var dot = $('#meDot');
-    dot.textContent = J.initial(me.name);
-    dot.style.background = me.color;
+    var mc = $('#meCar'), key = J.carKey(me, false);
+    if (mc.dataset.key !== key) { mc.dataset.key = key; J.clear(mc).appendChild(J.car(me)); }
     $('#meName').textContent = me.name;
     $('#meJob').textContent = J.jobText(me) + ' ' + J.badges(me);
     $('#meLeft').textContent = me.goaled ? '🏁 ' + me.finishOrder + '着でゴール済み' : 'ゴールまであと ' + (GOAL - me.pos) + 'マス';
@@ -201,7 +200,7 @@
     state.players.forEach(function (p) {
       if (p.id === pid) return;
       box.appendChild(h('div', { class: 'orow' + (p.id === state.currentId ? ' turn' : '') + (p.connected ? '' : ' offline') },
-        h('span', { class: 'dot', style: { background: p.color } }, J.initial(p.name)),
+        h('span', { class: 'pcar' }, J.car(p)),
         h('div', { class: 'oi' },
           h('div', { class: 'on' }, p.name,
             p.goaled ? h('span', { class: 'tag goal' }, '🏁' + p.finishOrder + '着') : null,
@@ -278,7 +277,7 @@
     state.ranking.forEach(function (r) {
       list.appendChild(h('div', { class: 'rrow' + (r.id === pid ? ' me' : '') },
         h('div', { class: 'rk' }, r.rank + '位'),
-        h('span', { class: 'dot', style: { background: r.color } }, J.initial(r.name)),
+        h('span', { class: 'pcar' }, J.car(J.findPlayer(state, r.id) || r)),
         h('div', { class: 'rn' }, r.name, h('small', null, r.job)),
         h('div', { class: 'rm' + (r.money < 0 ? ' minus' : '') }, J.money(r.money))));
     });

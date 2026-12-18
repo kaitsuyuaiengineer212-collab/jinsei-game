@@ -210,13 +210,17 @@ async function resultScreen(watch, shot) {
     });
     await host.waitForFunction(() => window.__jg.state.players.length === 4);
     await host.click('#btnStart');
+    // ゲーム途中：家族を乗せた車がボードに並んでいる様子
+    await host.waitForFunction(() => window.__jg.state.players.some((p) => p.kids > 0) && window.__jg.state.players.some((p) => p.married), null, { timeout: 120000 });
+    await shot(host, '17_host_family_cars');
+    await shot(phone, '17_phone_family_cars');
     await host.waitForFunction(() => window.__jg.state.phase === 'over', null, { timeout: 120000 });
     const n = await host.evaluate(() => window.__jg.state.ranking.length);
     await host.waitForTimeout((n - 1) * 900 + 2600);
-    await shot(host, '17_host_ranking');
+    await shot(host, '18_host_ranking');
     await phone.waitForSelector('#result:not([hidden])');
     await phone.waitForTimeout(700);
-    await shot(phone, '18_phone_ranking');
+    await shot(phone, '19_phone_ranking');
     check(true, `ゲーム終了で結果発表（${n}人）が大画面とスマホに出る`);
     bots.forEach((b) => b.close());
   } finally {

@@ -101,6 +101,18 @@
   }
   buildBoard();
 
+  // 同じマスに何台いるかで、車の大きさと並べ方を変える
+  var CAR_W = 7.4, CAR_H = 4.44; // cqw
+  function carLayout(k, n) {
+    var sc = n <= 1 ? 1 : n === 2 ? 0.64 : n <= 4 ? 0.6 : 0.47;
+    var cols = n <= 1 ? 1 : 2, rows = Math.ceil(n / cols);
+    var col = k % cols, row = Math.floor(k / cols);
+    return {
+      s: sc,
+      dx: (col - (cols - 1) / 2) * CAR_W * sc * 1.04,
+      dy: (row - (rows - 1) / 2) * CAR_H * sc * 1.08 + (n === 1 ? -1.6 : n === 2 ? -1.2 : 0) // 1〜2台のときはマスの文字が見えるよう少し上に
+    };
+  }
   function renderTokens() {
     var byPos = {};
     state.players.forEach(function (p) { (byPos[p.pos] = byPos[p.pos] || []).push(p); });
@@ -109,20 +121,24 @@
       seen[p.id] = true;
       var t = tokens[p.id];
       if (!t) {
-        t = h('div', { class: 'token' }, h('div', { class: 'tk' }));
+        t = h('div', { class: 'token' }, h('div', { class: 'tag' }), h('div', { class: 'car' }));
         tokens[p.id] = t;
         $('#board').appendChild(t);
       }
-      t.querySelector('.tk').textContent = J.initial(p.name);
-      t.style.setProperty('--pc', p.color);
-      var group = byPos[p.pos], k = group.indexOf(p), n = group.length;
-      var c = cellXY(p.pos), dx = 0, dy = 0;
-      if (n > 1) {
-        var ang = (k / n) * Math.PI * 2 - Math.PI / 2, r = n > 4 ? 2.4 : 1.8;
-        dx = Math.cos(ang) * r; dy = Math.sin(ang) * r;
+      // 偶数段は右向き、奇数段（右から左へ進む段）は左向き
+      var flip = Math.floor(p.pos / COLS) % 2 === 1;
+      var key = J.carKey(p, flip);
+      if (t.dataset.key !== key) {
+        t.dataset.key = key;
+        J.clear(t.querySelector('.car')).appendChild(J.car(p, { flip: flip }));
       }
-      t.style.left = 'calc(' + c.x + '% + ' + dx.toFixed(2) + 'cqw)';
-      t.style.top = 'calc(' + c.y + '% + ' + dy.toFixed(2) + 'cqw)';
+      t.querySelector('.tag').textContent = p.name;
+      t.style.setProperty('--pc', p.color);
+      var group = byPos[p.pos], lay = carLayout(group.indexOf(p), group.length);
+      var c = cellXY(p.pos);
+      t.style.setProperty('--s', lay.s);
+      t.style.left = 'calc(' + c.x + '% + ' + lay.dx.toFixed(2) + 'cqw)';
+      t.style.top = 'calc(' + c.y + '% + ' + lay.dy.toFixed(2) + 'cqw)';
       t.classList.toggle('active', state.phase === 'playing' && p.id === state.currentId);
       t.classList.toggle('offline', !p.connected);
     });
@@ -142,7 +158,7 @@
         p.goaled ? h('span', { class: 'tag goal' }, '🏁 ' + p.finishOrder + '着') : null,
         !p.connected ? h('span', { class: 'tag' }, 'オフライン') : null);
       box.appendChild(h('div', { class: 'prow' + (p.id === state.currentId ? ' turn' : '') + (p.connected ? '' : ' offline') },
-        h('span', { class: 'dot', style: { background: p.color } }, J.initial(p.name)),
+        h('span', { class: 'pcar' }, J.car(p)),
         h('div', { class: 'pinfo' }, name, h('div', { class: 'pjob' }, J.jobText(p) + ' ' + J.badges(p))),
         h('div', { class: 'pmoney ' + (p.money < 0 ? 'minus' : '') }, J.money(p.money))));
     });
@@ -158,7 +174,7 @@
     if (!state.players.length) chips.appendChild(h('div', { class: 'empty' }, '参加を待っています…'));
     state.players.forEach(function (p) {
       chips.appendChild(h('div', { class: 'chip' + (p.connected ? '' : ' offline') },
-        h('span', { class: 'dot', style: { background: p.color } }, J.initial(p.name)),
+        h('span', { class: 'pcar' }, J.car(p)),
         h('span', null, p.name),
         h('button', { title: '外す', onclick: function () { kick(p); } }, '✕')));
     });
@@ -269,7 +285,7 @@
       var delay = (n - r.rank) * step + 0.6;
       list.appendChild(h('div', { class: 'rank-row r' + r.rank, style: { animationDelay: delay + 's' } },
         h('div', { class: 'rk' }, r.rank + '位'),
-        h('span', { class: 'dot', style: { background: r.color } }, J.initial(r.name)),
+        h('span', { class: 'pcar' }, J.car(J.findPlayer(state, r.id) || r)),
         h('div', { class: 'nm' }, r.name, h('small', null, r.job)),
         h('div', { class: 'mn ' + (r.money < 0 ? 'minus' : '') }, J.money(r.money))));
     });

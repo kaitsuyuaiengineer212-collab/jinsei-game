@@ -93,3 +93,10 @@ input:focus { border-color: var(--yellow); }
 }
 @keyframes slide-up { from { transform: translateY(100%); } to { transform: translateY(0); } }
 @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+
+/* 車のコマ */
+.car-svg { width: 100%; height: 100%; display: block; overflow: visible; }
+.car-initial { font-family: var(--font); font-weight: 800; font-size: 12.5px; fill: #1b1440; }
+.car-more { font-family: var(--font); font-weight: 800; font-size: 8px; fill: #1b1440; }
+.pcar { display: inline-block; flex: none; }
+.pcar.offline { filter: grayscale(0.85) brightness(0.75); }
