@@ -11,6 +11,12 @@ const QRCode = require('qrcode');
 const { Server } = require('socket.io');
 const { CONFIG } = require('./public/shared/board.js');
 const { Game, cleanName, validPid } = require('./game.js');
+const { GraphGame } = require('./src/game/graphGame.js');
+const { loadBoards } = require('./src/game/graphBoard.js');
+
+// 盤面レジストリ（起動時に検証。失敗した盤面は使わず、旧45マスのみで動く）
+const BOARDS = loadBoards();
+const CLASSIC = 'classic-45';
 
 if (process.env.FAST) {
   // テスト用の高速モード
@@ -31,7 +37,9 @@ const io = new Server(server, { pingInterval: 10000, pingTimeout: 8000 });
 app.disable('x-powered-by');
 const PUB = path.join(__dirname, 'public');
 app.get('/host', (req, res) => res.sendFile(path.join(PUB, 'host.html')));
+app.get('/host3d', (req, res) => res.sendFile(path.join(PUB, 'host3d.html')));
 app.get('/play', (req, res) => res.sendFile(path.join(PUB, 'play.html')));
+app.get('/api/boards', (req, res) => res.json({ boards: [CLASSIC, ...BOARDS.keys()] }));
 app.use(express.static(PUB, { extensions: ['html'] }));
 
 app.get('/healthz', (req, res) => res.json({ ok: true, rooms: rooms.size }));
@@ -72,10 +80,13 @@ function newCode() {
   }
 }
 
-function createRoom(code, hostKey) {
+function createRoom(code, hostKey, boardId) {
   code = code || newCode();
   const room = { code, hostKey: hostKey || crypto.randomBytes(16).toString('hex'), conns: new Map(), lastActive: Date.now() };
-  room.game = new Game(code, (snap) => io.to(code).emit('state', snap));
+  const send = (snap) => io.to(code).emit('state', snap);
+  const board = BOARDS.get(boardId);
+  room.game = board ? new GraphGame(code, board, send) : new Game(code, send);
+  room.boardId = board ? board.id : CLASSIC;
   rooms.set(code, room);
   return room;
 }
@@ -132,12 +143,12 @@ io.on('connection', (socket) => {
 
   // ----- ホスト -----
   socket.on('host:create', (_d, ack) => {
-    if (typeof _d === 'function') { ack = _d; }
+    if (typeof _d === 'function') { ack = _d; _d = {}; }
     detachPlayer(socket);
-    const room = createRoom();
+    const room = createRoom(null, null, _d && typeof _d.board === 'string' ? _d.board : null);
     socket.data = { role: 'host', code: room.code, pid: null };
     socket.join(room.code);
-    reply(ack, { ok: true, code: room.code, hostKey: room.hostKey });
+    reply(ack, { ok: true, code: room.code, hostKey: room.hostKey, boardId: room.boardId });
     socket.emit('state', room.game.snapshot());
   });
 
@@ -152,7 +163,8 @@ io.on('connection', (socket) => {
       if (!/^[A-HJ-NP-Z]{4}$/.test(code) || typeof d.hostKey !== 'string' || !/^[a-f0-9]{32}$/.test(d.hostKey)) {
         return reply(ack, { ok: false, error: 'ルームが見つかりません' });
       }
-      room = createRoom(code, d.hostKey);
+      const snapBoard = d.snapshot && typeof d.snapshot.boardId === 'string' ? d.snapshot.boardId : (typeof d.board === 'string' ? d.board : null);
+      room = createRoom(code, d.hostKey, snapBoard);
       try { room.game.restore(d.snapshot); } catch (e) { console.error('restore failed', e); }
       restored = true;
       console.log(`ルーム ${code} を復元しました（${room.game.players.size}人）`);
@@ -163,15 +175,16 @@ io.on('connection', (socket) => {
     touch(room);
     socket.data = { role: 'host', code: room.code, pid: null };
     socket.join(room.code);
-    reply(ack, { ok: true, code: room.code, restored });
+    reply(ack, { ok: true, code: room.code, restored, boardId: room.boardId });
     socket.emit('state', room.game.snapshot());
   });
 
   socket.on('host:start', () => { const r = hostRoom(); if (r) r.game.start(); });
   socket.on('host:reset', () => { const r = hostRoom(); if (r) r.game.reset(); });
-  socket.on('host:next', () => { const r = hostRoom(); if (r) r.game.ack(null, true); });
+  const evId = (d) => (d && Number.isInteger(d.eventId) ? d.eventId : undefined);
+  socket.on('host:next', (d) => { const r = hostRoom(); if (r) r.game.ack(null, true, evId(d)); });
   socket.on('host:spin', () => { const r = hostRoom(); if (r) r.game.doSpin(null, true); });
-  socket.on('host:choose', (d) => { const r = hostRoom(); if (r && d) r.game.choose(null, true, d.key); });
+  socket.on('host:choose', (d) => { const r = hostRoom(); if (r && d) r.game.choose(null, true, d.key, evId(d)); });
   socket.on('host:kick', (d) => {
     const r = hostRoom();
     if (!r || !d || typeof d.pid !== 'string') return;
@@ -206,13 +219,13 @@ io.on('connection', (socket) => {
     room.game.setConnected(d.pid, true);
     socket.data = { role: 'player', code: room.code, pid: d.pid };
     socket.join(room.code);
-    reply(ack, { ok: true, code: room.code, pid: d.pid, name: res.player.name, rejoined: res.rejoined });
+    reply(ack, { ok: true, code: room.code, pid: d.pid, name: res.player.name, rejoined: res.rejoined, boardId: room.boardId });
     room.game.emit();
   });
 
   socket.on('player:spin', () => { const r = playerRoom(); if (r) r.game.doSpin(socket.data.pid, false); });
-  socket.on('player:ack', () => { const r = playerRoom(); if (r) r.game.ack(socket.data.pid, false); });
-  socket.on('player:choose', (d) => { const r = playerRoom(); if (r && d) r.game.choose(socket.data.pid, false, d.key); });
+  socket.on('player:ack', (d) => { const r = playerRoom(); if (r) r.game.ack(socket.data.pid, false, evId(d)); });
+  socket.on('player:choose', (d) => { const r = playerRoom(); if (r && d) r.game.choose(socket.data.pid, false, d.key, evId(d)); });
 
   socket.on('disconnect', () => detachPlayer(socket));
 });

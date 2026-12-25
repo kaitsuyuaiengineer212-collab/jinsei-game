@@ -1,0 +1,189 @@
+'use strict';
+/*
+ * 有向グラフ盤面（鎌倉72マスなど）の読み込み・検証・経路計算。
+ * 盤面の座標・イベント・金額は JSON を正とする。
+ */
+const fs = require('fs');
+const path = require('path');
+
+const EVENT_TYPES = ['start', 'money', 'talk', 'job', 'pay', 'fork', 'chance', 'training', 'house', 'maintenance', 'goal'];
+const isInt = (v) => Number.isInteger(v);
+const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
+
+// 起動時バリデータ。問題があればエラー文字列の配列を返す（空なら合格）
+function validateBoard(def) {
+  const errs = [];
+  const E = (m) => errs.push(m);
+  if (!def || typeof def !== 'object') return ['盤面がオブジェクトではありません'];
+  if (typeof def.boardId !== 'string' || !def.boardId) E('boardId がありません');
+  if (!isInt(def.boardVersion)) E('boardVersion が整数ではありません');
+  if (!Array.isArray(def.tiles) || def.tiles.length === 0) return errs.concat('tiles がありません');
+  const byId = new Map();
+  for (const t of def.tiles) {
+    if (!t || typeof t.id !== 'string') { E('id のないマスがあります'); continue; }
+    if (byId.has(t.id)) E(`重複ID ${t.id}`);
+    byId.set(t.id, t);
+  }
+  const zoneIds = new Set((def.zones || []).map((z) => z.id));
+  for (const t of def.tiles) {
+    if (!t.anchor || !isNum(t.anchor.x) || !isNum(t.anchor.z)) E(`${t.id}: 座標が不正`);
+    if (!zoneIds.has(t.zone)) E(`${t.id}: zone ${t.zone} が zones にない`);
+    if (!Array.isArray(t.next)) { E(`${t.id}: next が配列ではない`); continue; }
+    for (const n of t.next) if (!byId.has(n)) E(`${t.id}: next ${n} が存在しない`);
+    if (!Array.isArray(t.landmarkMotifs)) E(`${t.id}: landmarkMotifs が配列ではない`);
+    const ev = t.event || {};
+    if (!EVENT_TYPES.includes(ev.type)) E(`${t.id}: 不明なイベント種別 ${ev.type}`);
+    if (typeof ev.title !== 'string' || typeof ev.tileLabel !== 'string') E(`${t.id}: title/tileLabel がない`);
+    if (ev.type === 'money' && !isInt(ev.delta)) E(`${t.id}: delta が整数ではない`);
+    if (ev.type === 'chance') {
+      if (!isInt(ev.win) || !isInt(ev.lose)) E(`${t.id}: win/lose が整数ではない`);
+      if (!(isInt(ev.threshold) && ev.threshold >= 1 && ev.threshold <= 10) && !['odd', 'even'].includes(ev.parity)) E(`${t.id}: chance 条件が不正`);
+    }
+    if (ev.type === 'training' && !(isInt(ev.cost) && isInt(ev.salaryBonus) && isInt(ev.cap))) E(`${t.id}: training 値が不正`);
+    if (ev.type === 'fork') {
+      if (t.next.length !== 2) E(`${t.id}: 分岐の出辺が2本ではない`);
+      const tos = (ev.options || []).map((o) => o && o.to);
+      if (tos.length !== t.next.length || !t.next.every((n) => tos.includes(n))) E(`${t.id}: 分岐の選択肢と next が一致しない`);
+      if (!ev.stop) E(`${t.id}: 分岐が強制停止ではない`);
+    } else if (t.next.length > 1) E(`${t.id}: 分岐ではないのに出辺が複数`);
+    if (ev.type === 'goal' && t.next.length !== 0) E(`${t.id}: ゴールに出辺がある`);
+    if (ev.type !== 'goal' && t.next.length === 0) E(`${t.id}: 行き止まり`);
+  }
+  const start = byId.get(def.startTileId), goal = byId.get(def.goalTileId);
+  if (!start) E('startTileId が存在しない');
+  if (!goal) E('goalTileId が存在しない');
+  if (!isInt(def.startMoney)) E('startMoney が整数ではない');
+  if (!Array.isArray(def.jobs) || def.jobs.length !== 10) E('jobs が10件ではない');
+  const H = def.housing || {};
+  if (!Array.isArray(H.regions) || !H.regions.length || !Array.isArray(H.grades) || !H.grades.length) E('housing が不正');
+  for (const g of H.grades || []) if (!isInt(g.purchase) || !isInt(g.resale) || !isInt(g.maintenance)) E(`住宅 ${g.id}: 金額が不正`);
+  if (!Array.isArray(def.finishBonus) || !def.finishBonus.every(isInt)) E('finishBonus が不正');
+  if (errs.length || !start || !goal) return errs;
+
+  // サイクルなし・全マスが start→goal 上・全経路の長さ
+  const state = new Map(); // 0=未訪問 1=訪問中 2=完了
+  const reachGoal = new Map();
+  let cyclic = false;
+  const dfs = (id) => {
+    state.set(id, 1);
+    let ok = id === def.goalTileId;
+    for (const n of byId.get(id).next) {
+      const s = state.get(n) || 0;
+      if (s === 1) { cyclic = true; continue; }
+      if (s === 0) dfs(n);
+      ok = reachGoal.get(n) || ok;
+    }
+    reachGoal.set(id, ok);
+    state.set(id, 2);
+  };
+  dfs(def.startTileId);
+  if (cyclic) E('経路にサイクルがある');
+  for (const t of def.tiles) {
+    if (!state.has(t.id)) E(`${t.id}: スタートから到達できない`);
+    else if (!reachGoal.get(t.id)) E(`${t.id}: ゴールへ到達できない`);
+  }
+  if (errs.length) return errs;
+  const lens = allPaths(def).map((p) => p.length - 1);
+  if (new Set(lens).size !== 1) E(`経路長が等しくない: ${lens.join(',')}`);
+  return errs;
+}
+
+function allPaths(def) {
+  const byId = new Map(def.tiles.map((t) => [t.id, t]));
+  const out = [];
+  const walk = (id, acc) => {
+    acc = acc.concat(id);
+    const t = byId.get(id);
+    if (!t.next.length) { out.push(acc); return; }
+    for (const n of t.next) walk(n, acc);
+  };
+  walk(def.startTileId, []);
+  return out;
+}
+
+class GraphBoard {
+  constructor(def) {
+    this.def = def;
+    this.id = def.boardId;
+    this.version = def.boardVersion;
+    this.byId = new Map(def.tiles.map((t) => [t.id, t]));
+    this.start = def.startTileId;
+    this.goal = def.goalTileId;
+    this.prev = new Map(def.tiles.map((t) => [t.id, []]));
+    for (const t of def.tiles) for (const n of t.next) this.prev.get(n).push(t.id);
+    this.totalSteps = allPaths(def)[0].length - 1;
+    this.zoneLabel = new Map((def.zones || []).map((z) => [z.id, z.label]));
+  }
+  tile(id) { return this.byId.get(id) || null; }
+  has(id) { return this.byId.has(id); }
+  // 現在地から次に進むマス。分岐で未選択なら null
+  nextOf(id, forkChoices) {
+    const t = this.byId.get(id);
+    if (!t || !t.next.length) return null;
+    if (t.next.length === 1) return t.next[0];
+    const c = forkChoices && forkChoices[id];
+    return t.next.includes(c) ? c : null;
+  }
+  // 出目ぶんの移動経路を計画する（最初の強制停止マスで打ち切り）
+  plan(from, steps, forkChoices) {
+    const out = [];
+    let cur = from;
+    for (let i = 0; i < steps; i++) {
+      const n = this.nextOf(cur, forkChoices);
+      if (!n) break;
+      out.push(n);
+      cur = n;
+      const ev = this.byId.get(n).event;
+      if (ev.stop || ev.type === 'goal') break;
+    }
+    return out;
+  }
+  // 開始地点から実際に消費した移動辺の数
+  progressOf(id, forkChoices) {
+    let cur = this.start, n = 0;
+    while (cur !== id) {
+      const nx = this.nextOf(cur, forkChoices) || this.byId.get(cur).next[0];
+      if (!nx) return null;
+      cur = nx; n++;
+      if (n > 1000) return null;
+    }
+    return n;
+  }
+  // id に至るために必要な分岐選択として整合しているか
+  isReachableWith(id, forkChoices) {
+    let cur = this.start;
+    for (let n = 0; n < 1000; n++) {
+      if (cur === id) return true;
+      const t = this.byId.get(cur);
+      if (!t.next.length) return false;
+      if (t.next.length > 1 && !forkChoices[cur]) {
+        // 選択前に分岐の先にいるのは不整合
+        return false;
+      }
+      cur = this.nextOf(cur, forkChoices);
+      if (!cur) return false;
+    }
+    return false;
+  }
+}
+
+const BOARD_DIR = path.join(__dirname, '..', '..', 'public', 'shared', 'boards');
+const registry = new Map();
+function loadBoards() {
+  for (const f of ['kamakura-72-v1.json']) {
+    try {
+      const def = JSON.parse(fs.readFileSync(path.join(BOARD_DIR, f), 'utf8'));
+      const errs = validateBoard(def);
+      if (errs.length) {
+        console.error(`盤面 ${f} の検証に失敗したため無効にします:\n  ` + errs.join('\n  '));
+        continue;
+      }
+      registry.set(def.boardId, new GraphBoard(def));
+    } catch (e) {
+      console.error(`盤面 ${f} を読み込めませんでした`, e.message);
+    }
+  }
+  return registry;
+}
+
+module.exports = { validateBoard, allPaths, GraphBoard, loadBoards, registry, EVENT_TYPES };

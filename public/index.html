@@ -34,7 +34,8 @@
       <div class="card">
         <h2>🖥️ 大画面で始める</h2>
         <p>PCやテレビにボードを映す人（ホスト）はこちら。QRコードが表示されます。</p>
-        <button class="pink" id="hostBtn">ホストとして始める</button>
+        <button class="pink" id="host3dBtn">🚙 鎌倉 3D（72マス・分岐あり）</button>
+        <button class="ghost" id="hostBtn" style="margin-top:10px">🎲 クラシック（45マス）</button>
       </div>
       <div class="card">
         <h2>📱 ルームコードで参加</h2>
@@ -52,6 +53,7 @@
   </div>
   <script>
     document.getElementById('hostBtn').addEventListener('click', function () { location.href = '/host'; });
+    document.getElementById('host3dBtn').addEventListener('click', function () { location.href = '/host3d'; });
     document.getElementById('joinForm').addEventListener('submit', function (e) {
       e.preventDefault();
       var c = document.getElementById('code').value.trim().toUpperCase();

@@ -35,6 +35,7 @@
       var snap = state;
       if (!snap) { try { snap = JSON.parse(J.store.get('jg_snap_' + code) || 'null'); } catch (e) { snap = null; } }
       socket.emit('host:attach', { code: code, hostKey: key, snapshot: snap }, function (res) {
+        if (res && res.ok && res.boardId && res.boardId !== 'classic-45') { location.replace('/host3d?room=' + code); return; }
         if (res && res.ok) setupJoin(); else create();
       });
     } else create();
@@ -243,10 +244,10 @@
     else status = p.name + 'さんのスマホでOKを押してね';
     card.appendChild(h('div', null, h('span', { class: 'ev-status' }, status)));
     var btns = h('div', { class: 'ev-btns' });
-    if (state.stage === 'event' && !ev.auto) btns.appendChild(h('button', { class: 'ghost', onclick: function () { socket.emit('host:next'); } }, '次へ ▶'));
+    if (state.stage === 'event' && !ev.auto) btns.appendChild(h('button', { class: 'ghost', onclick: function () { socket.emit('host:next', { eventId: ev.id }); } }, '次へ ▶'));
     if (state.stage === 'await_spin') btns.appendChild(h('button', { class: 'ghost', onclick: function () { socket.emit('host:spin'); } }, '代わりに回す'));
     if (state.stage === 'choice' && ev.options) ev.options.forEach(function (o) {
-      btns.appendChild(h('button', { class: 'ghost', onclick: function () { socket.emit('host:choose', { key: o.key }); } }, o.label + '（代理）'));
+      btns.appendChild(h('button', { class: 'ghost', onclick: function () { socket.emit('host:choose', { key: o.key, eventId: ev.id }); } }, o.label + '（代理）'));
     });
     if (btns.childNodes.length) card.appendChild(btns);
     if (isNewEvent && !first) {

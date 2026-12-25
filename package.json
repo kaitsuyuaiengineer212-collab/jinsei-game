@@ -6,8 +6,9 @@
   "private": true,
   "scripts": {
     "start": "node server.js",
-    "test": "node test/bot.js",
-    "e2e": "node test/e2e.js"
+    "test": "node test/game72.test.js && node test/bot.js",
+    "e2e": "node test/e2e.js",
+    "build": "esbuild src/3d/entry.js --bundle --minify --format=iife --target=es2019 --outfile=public/dist/board3d.js --legal-comments=none"
   },
   "engines": {
     "node": ">=18"
@@ -18,7 +19,9 @@
     "socket.io": "^4.8.1"
   },
   "devDependencies": {
+    "esbuild": "^0.28.2",
     "playwright": "^1.66.1",
-    "socket.io-client": "^4.8.1"
+    "socket.io-client": "^4.8.1",
+    "three": "^0.187.0"
   }
 }

@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>鎌倉 LIFE JOURNEY 大画面</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E🚙%3C/text%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@400;700;800&display=swap">
+  <link rel="stylesheet" href="/shared/base.css">
+  <link rel="stylesheet" href="/host.css">
+  <link rel="stylesheet" href="/host3d.css">
+</head>
+<body class="host k3d">
+  <div class="stage" id="stage">
+    <div class="k3d-mount" id="mount"></div>
+    <div class="k3d-overlay" id="overlay"></div>
+    <canvas class="fallback" id="fallback" hidden></canvas>
+  </div>
+
+  <!-- 左上：エリア・ターン -->
+  <div class="hud hud-area" id="hudArea">
+    <div class="area-name" id="areaName">西鎌倉</div>
+    <div class="area-sub"><span id="areaSeason">春</span><span class="dotsep">・</span><span id="turnNo">準備中</span></div>
+  </div>
+
+  <!-- 上中央：状況 -->
+  <div class="hud hud-status" id="banner">接続中…</div>
+
+  <!-- 右上：ルーム・操作・現在の手番 -->
+  <div class="hud-right-col">
+    <div class="hud hud-room">
+      <button class="qr-mini" id="qrMiniBtn" title="参加用QRを大きく表示"><img id="qrSmall" alt="参加用QRコード"></button>
+      <div class="room-code">ROOM<b id="roomCode">----</b></div>
+      <button class="hud-btn" id="btnSound" title="効果音ON/OFF">🔊</button>
+      <button class="hud-btn" id="btnFull" title="全画面">⛶</button>
+      <button class="hud-btn" id="btnReset" title="最初からやり直す">↺</button>
+    </div>
+    <div class="hud hud-me" id="hudMe" hidden>
+      <span class="pcar" id="meCar"></span>
+      <div class="me-info">
+        <div class="me-name" id="meName"></div>
+        <div class="me-job" id="meJob"></div>
+        <div class="me-tile" id="meTile"></div>
+      </div>
+      <div class="me-money" id="meMoney"></div>
+    </div>
+  </div>
+
+  <!-- 左下：操作・全員・ログ -->
+  <div class="hud-left-col">
+    <button class="hud-proxy" id="proxySpin" hidden>🎡 代わりに回す</button>
+    <button class="hud-follow" id="btnFollow" hidden>📍 自動追従に戻す</button>
+    <div class="hud hud-players" id="hudPlayers">
+      <button class="hud-toggle" id="btnPlayers">👥 全員・ログ ▾</button>
+      <div class="plist" id="players"></div>
+      <div class="plog" id="log" hidden></div>
+    </div>
+  </div>
+
+  <!-- 右下：2D全体地図 -->
+  <button class="hud minimap" id="miniWrap" title="全体地図を開く">
+    <canvas id="miniMap"></canvas>
+    <span class="mini-hint">🗺 全体地図</span>
+  </button>
+
+  <!-- 右：イベントカード（現在地を隠さない位置） -->
+  <div class="k3d-event" id="eventLayer" hidden>
+    <div class="event-card" id="eventCard"></div>
+  </div>
+
+  <div class="map-pop" id="mapPop" hidden>
+    <div class="map-pop-inner">
+      <div class="map-pop-head"><b>鎌倉 72マス 全体地図</b><span class="muted">西鎌倉駅 → 鎌倉駅・閲覧のみ（ゲームは変わりません）</span><button class="hud-btn" id="mapClose">✕</button></div>
+      <canvas id="bigMap"></canvas>
+    </div>
+  </div>
+
+  <div class="qr-pop" id="qrPop" hidden>
+    <div class="qr-pop-inner">
+      <img id="qrPopImg" class="qr-big" alt="参加用QRコード">
+      <div class="url big-url" id="joinUrlPop"></div>
+      <button class="ghost" id="qrPopClose">閉じる</button>
+    </div>
+  </div>
+
+  <div class="lobby" id="lobby" hidden>
+    <div class="lobby-inner">
+      <div class="lobby-left">
+        <img id="qrBig" class="qr-big" alt="参加用QRコード">
+        <div class="url big-url" id="joinUrlBig"></div>
+      </div>
+      <div class="lobby-right">
+        <div class="lobby-kicker">鎌倉 LIFE JOURNEY ・ 72マス 3D</div>
+        <h1>スマホでQRを読み込んで参加！</h1>
+        <p class="muted">西鎌倉駅から鎌倉駅まで。途中の分岐でルートを選び、鎌倉山で住む街を決めよう。1〜8人。</p>
+        <div class="lobby-code">ルームコード <b id="lobbyCode">----</b></div>
+        <div class="chips" id="chips"></div>
+        <button class="pink start-btn" id="btnStart" disabled>ゲームスタート！</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="roulette" id="roulette" hidden>
+    <div class="roulette-title" id="rouletteTitle"></div>
+    <div class="wheel-box" id="wheelBox"></div>
+    <div class="result-pop" id="resultPop" hidden></div>
+  </div>
+
+  <div class="toast" id="toast" hidden></div>
+  <div class="result" id="result" hidden></div>
+  <div class="k3d-error" id="k3dError" hidden></div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="/shared/board.js"></script>
+  <script src="/shared/common.js"></script>
+  <script src="/dist/board3d.js"></script>
+  <script src="/host3d.js"></script>
+</body>
+</html>

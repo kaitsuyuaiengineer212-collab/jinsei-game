@@ -3,6 +3,8 @@
   'use strict';
   var J = window.JG, B = J.B, h = J.h, $ = J.$;
   var GOAL = B.BOARD.length - 1;
+  // 残りマス数：72マス盤面はサーバーが left を配る（分岐があるので番号の差では求めない）
+  function leftOf(p) { return p.left != null ? p.left : GOAL - p.pos; }
 
   var urlRoom = (new URLSearchParams(location.search).get('room') || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4);
   var pid = J.store.get('jg_pid');
@@ -155,7 +157,7 @@
     if (mc.dataset.key !== key) { mc.dataset.key = key; J.clear(mc).appendChild(J.car(me)); }
     $('#meName').textContent = me.name;
     $('#meJob').textContent = J.jobText(me) + ' ' + J.badges(me);
-    $('#meLeft').textContent = me.goaled ? '🏁 ' + me.finishOrder + '着でゴール済み' : 'ゴールまであと ' + (GOAL - me.pos) + 'マス';
+    $('#meLeft').textContent = me.goaled ? '🏁 ' + me.finishOrder + '着でゴール済み' : 'ゴールまであと ' + leftOf(me) + 'マス' + (me.tileTitle ? '（' + me.tileId.slice(1) + ' ' + me.tileTitle + '）' : '');
     var mm = $('#meMoney');
     mm.textContent = J.money(me.money);
     mm.className = 'me-money' + (me.money < 0 ? ' minus' : '');
@@ -205,7 +207,7 @@
           h('div', { class: 'on' }, p.name,
             p.goaled ? h('span', { class: 'tag goal' }, '🏁' + p.finishOrder + '着') : null,
             p.connected ? null : h('span', { class: 'tag' }, 'オフライン')),
-          h('div', { class: 'oj' }, J.jobText(p) + ' ' + J.badges(p) + ' ・あと' + (GOAL - p.pos) + 'マス')),
+          h('div', { class: 'oj' }, J.jobText(p) + ' ' + J.badges(p) + ' ・あと' + leftOf(p) + 'マス')),
         h('div', { class: 'om' + (p.money < 0 ? ' minus' : '') }, J.money(p.money))));
     });
     if (!box.childNodes.length) box.appendChild(h('div', { class: 'hint' }, 'ほかの参加者はまだいません'));
@@ -220,7 +222,7 @@
     var mine = ev.playerId === pid;
     var p = J.findPlayer(state, ev.playerId) || { name: '?' };
     var sheet = J.clear($('#sheet'));
-    sheet.className = 'sheet ' + (ev.tone || 'neutral');
+    sheet.className = 'sheet ' + (ev.tone || 'neutral') + ((ev.options || []).length > 2 ? ' many' : '');
     sheet.appendChild(h('div', { class: 'sh-who' }, mine ? 'あなた' : p.name + 'さん'));
     sheet.appendChild(h('div', { class: 'sh-emoji' }, ev.emoji || '✨'));
     sheet.appendChild(h('div', { class: 'sh-title' }, ev.title));
@@ -231,12 +233,12 @@
     if (mine && !ev.auto) {
       var btns = h('div', { class: 'sh-btns' });
       if (state.stage === 'event') {
-        btns.appendChild(h('button', { class: 'pink big', id: 'okBtn', onclick: function (e) { e.currentTarget.disabled = true; socket.emit('player:ack'); } }, 'OK（次の人へ）'));
+        btns.appendChild(h('button', { class: 'pink big', id: 'okBtn', onclick: function (e) { e.currentTarget.disabled = true; socket.emit('player:ack', { eventId: ev.id }); } }, 'OK（次の人へ）'));
       } else if (state.stage === 'choice') {
         (ev.options || []).forEach(function (o, i) {
           btns.appendChild(h('button', { class: (i === 0 ? 'pink' : 'ghost') + ' big', style: i === 0 ? null : { background: '#e9e4fb', color: '#1b1440' }, onclick: function () {
             Array.prototype.forEach.call(btns.querySelectorAll('button'), function (b) { b.disabled = true; });
-            socket.emit('player:choose', { key: o.key });
+            socket.emit('player:choose', { key: o.key, eventId: ev.id });
           } }, o.label));
         });
       } else if (state.stage === 'await_spin') {

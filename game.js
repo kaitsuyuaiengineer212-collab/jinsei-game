@@ -200,14 +200,16 @@ class Game {
     return true;
   }
 
-  ack(pid, isHost) {
+  ack(pid, isHost, eventId) {
     if (!this.canAct(pid, isHost) || this.stage !== 'event' || !this.event || this.event.auto) return false;
+    if (eventId != null && eventId !== this.event.id) return false;
     this.nextTurn();
     return true;
   }
 
-  choose(pid, isHost, key) {
+  choose(pid, isHost, key, eventId) {
     if (!this.canAct(pid, isHost) || this.stage !== 'choice' || !this.event) return false;
+    if (eventId != null && eventId !== this.event.id) return false;
     if (!(this.event.options || []).some((o) => o.key === key)) return false;
     const p = this.current;
     const sq = BOARD[p.pos];
@@ -393,6 +395,7 @@ class Game {
   // 中身はクライアントから来るので、すべて検証してから使う。
   restore(s) {
     if (!s || typeof s !== 'object') return false;
+    if (s.boardId && s.boardId !== 'classic-45') return false; // 別の盤面の保存は旧版へ変換しない
     const num = (v, d) => (typeof v === 'number' && Number.isFinite(v) ? Math.round(v) : d);
     const str = (v, max) => (typeof v === 'string' ? v.slice(0, max) : '');
     this.clearTimer();
@@ -467,6 +470,7 @@ class Game {
   snapshot() {
     return {
       code: this.code,
+      boardId: 'classic-45',
       phase: this.phase,
       stage: this.stage,
       currentId: this.currentId,
