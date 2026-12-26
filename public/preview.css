@@ -1,0 +1,25 @@
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body { display: flex; flex-direction: column; background: #22252b; color: #eef0f3; font: 600 13px/1.4 system-ui, -apple-system, "Hiragino Sans", "Noto Sans JP", sans-serif; }
+.bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 8px 16px; background: #181a1f; border-bottom: 1px solid #363a43; }
+.bar h1 { margin: 0; font-size: 15px; }
+.room { color: #b3b9c4; margin-right: auto; }
+.room.err { color: #ffb4a8; }
+.bar label { display: flex; align-items: center; gap: 6px; color: #b3b9c4; }
+.bar button, .bar select { height: 32px; padding: 0 12px; border: 1px solid #4a4f5a; border-radius: 6px; background: #2b2f37; color: #eef0f3; font: inherit; cursor: pointer; }
+.bar button:hover, .bar select:hover { background: #383d47; }
+.bar :focus-visible { outline: 2px solid #8fc7ff; outline-offset: 2px; }
+.seg { display: flex; }
+.seg button { border-radius: 0; margin-left: -1px; }
+.seg button:first-child { border-radius: 6px 0 0 6px; }
+.seg button:last-child { border-radius: 0 6px 6px 0; }
+.seg button[aria-pressed="true"] { background: #eef0f3; color: #181a1f; border-color: #eef0f3; }
+#stage { position: relative; flex: 1; min-height: 0; overflow: auto; }
+.dev { position: absolute; left: 0; top: 0; }
+.dev.off { visibility: hidden; pointer-events: none; } /* 隠しても止めない（display:none だと3Dの大きさが0になる） */
+.dev .cap { position: absolute; left: 0; right: 0; top: 0; height: 24px; display: flex; gap: 8px; align-items: center; white-space: nowrap; overflow: hidden; color: #b3b9c4; }
+.dev .turn { color: #181a1f; background: #ffd35c; border-radius: 4px; padding: 0 6px; }
+.dev .turn[hidden] { display: none; }
+.dev .box { position: absolute; left: 0; top: 24px; overflow: hidden; border-radius: 6px; background: #0f0c29; box-shadow: 0 0 0 1px #4a4f5a; }
+.dev.now .box { box-shadow: 0 0 0 3px #ffd35c; }
+.dev iframe { border: 0; display: block; transform-origin: 0 0; }

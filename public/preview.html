@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>画面の確認 - 人生ゲーム</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/preview.css">
+</head>
+<body>
+  <header class="bar">
+    <h1>画面の確認</h1>
+    <span class="room" id="room" role="status">部屋を準備しています…</span>
+    <div class="seg" id="layout" role="group" aria-label="表示する画面">
+      <button data-v="both">両方</button>
+      <button data-v="host">大画面だけ</button>
+      <button data-v="phones">スマホだけ</button>
+    </div>
+    <label>スマホ
+      <select id="count">
+        <option value="1">1台</option><option value="2">2台</option><option value="3">3台</option><option value="4">4台</option>
+      </select>
+    </label>
+    <label>スマホの大きさ
+      <select id="size">
+        <option value="320x568">小さめ（320×568）</option>
+        <option value="375x667">やや小さめ（375×667）</option>
+        <option value="390x844">標準（390×844）</option>
+        <option value="430x932">大きめ（430×932）</option>
+      </select>
+    </label>
+    <button class="new" id="fresh">新しい部屋で始める</button>
+  </header>
+  <main id="stage"></main>
+  <script src="/preview.js"></script>
+</body>
+</html>

@@ -107,10 +107,12 @@
     (window.crypto || window.msCrypto).getRandomValues(a);
     return Array.from(a, function (b) { return ('0' + b.toString(16)).slice(-2); }).join('');
   }
+  // 確認ページ（/preview）の枠の中では、枠ごとに保存場所を分けて別々の端末として扱う
+  var slot = window.parent !== window && /^jgpv-[a-z0-9]+$/.test(window.name) ? window.name + ':' : '';
   var store = {
-    get: function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
-    set: function (k, v) { try { localStorage.setItem(k, v); } catch (e) { /* private mode */ } },
-    del: function (k) { try { localStorage.removeItem(k); } catch (e) { /* noop */ } }
+    get: function (k) { try { return localStorage.getItem(slot + k); } catch (e) { return null; } },
+    set: function (k, v) { try { localStorage.setItem(slot + k, v); } catch (e) { /* private mode */ } },
+    del: function (k) { try { localStorage.removeItem(slot + k); } catch (e) { /* noop */ } }
   };
 
   // ---------- ルーレット ----------

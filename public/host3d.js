@@ -19,7 +19,7 @@
   var still = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
   var quality = params.get('q') || J.store.get('jg_quality') || 'high', qualityFixed = !!(params.get('q') || J.store.get('jg_quality'));
 
-  window.__jg = { get state() { return state; }, wheel: wheel, get view() { return view; } };
+  window.__jg = { get state() { return state; }, wheel: wheel, get view() { return view; }, kick: function (id) { socket.emit('host:kick', { pid: id }); } };
 
   // ---------- 盤面データと3D ----------
   // 部屋の盤面が分かってから読み込む（前の部屋が旧盤面なら、旧盤面のまま表示する）
