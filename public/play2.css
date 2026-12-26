@@ -143,3 +143,5 @@ body.nolink .op { opacity: 0.45; }
   .sheet.picked .sh-btns .facts > div { padding: 2px 0; }
   .sheet.picked .sh-btns .facts dt { font-size: 12px; } .sheet.picked .sh-btns .facts dd, .sheet.picked .sh-btns .facts .strong dd { font-size: 14px; }
 }
+
+.seat-name { margin: 0; text-align: center; font-size: 18px; font-weight: 800; }

@@ -115,6 +115,48 @@
     del: function (k) { try { localStorage.removeItem(slot + k); } catch (e) { /* noop */ } }
   };
 
+  // ---------- 画面を離れて戻ったとき（iPhoneでは、離れている間は通信も時計も止まる） ----------
+  // 戻るたびに1回だけ fn(離れていたミリ秒) を呼ぶ
+  function onReturn(fn) {
+    var left = 0, last = 0;
+    function out() { if (!left) left = Date.now(); }
+    function back() {
+      if (document.visibilityState !== 'visible') return;
+      var t = Date.now();
+      if (t - last < 400) return;
+      last = t;
+      var away = left ? t - left : 0;
+      left = 0;
+      fn(away);
+    }
+    document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') back(); else out(); });
+    window.addEventListener('pagehide', out);
+    window.addEventListener('pageshow', function (e) { if (e.persisted) back(); });
+  }
+  // つなぎ直す。切れた通信路を使い回して待たされないよう、まず新しい通信路（WebSocket）で試し、
+  // つながらなければ通常の方式と交互に、少しずつ待ち時間を延ばして繰り返す
+  function relink(socket) {
+    var mgr = socket.io, usual = 'usual' in relink ? relink.usual : (relink.usual = mgr.opts.transports), i = 0;
+    (function go() {
+      clearTimeout(relink.timer);
+      mgr.opts.transports = i % 2 ? usual : ['websocket'];
+      socket.disconnect(); socket.connect();
+      relink.timer = setTimeout(function () {
+        if (!socket.connected && document.visibilityState === 'visible' && navigator.onLine !== false && ++i < 8) return go();
+        mgr.opts.transports = usual;
+      }, 3000 + i * 1500);
+    })();
+  }
+  // 「つながっている」表示のまま実は切れていることがあるので、返事が来るかを確かめ、来なければすぐつなぎ直す
+  function revive(socket, probe) {
+    if (navigator.onLine === false) return;
+    if (!socket.connected || !probe) return relink(socket);
+    var ok = false;
+    probe(function () { ok = true; });
+    setTimeout(function () { if (!ok && document.visibilityState === 'visible') relink(socket); }, 2000);
+  }
+  function remember(room, name) { store.set('jg_joined', room); store.set('jg_name', name); store.set('jg_joined_at', String(Date.now())); }
+
   // ---------- ルーレット ----------
   function mod(a, n) { return ((a % n) + n) % n; }
   // spin.id から ±10° のずれを決める（全端末で同じ値になる）
@@ -212,7 +254,7 @@
         if (!AC) return;
         try { this.ctx = new AC(); } catch (e) { return; }
       }
-      if (this.ctx.state === 'suspended') this.ctx.resume().catch(function () {});
+      if (this.ctx.state !== 'running') this.ctx.resume().catch(function () {});
     },
     setEnabled: function (on) { this.enabled = on; store.set('jg_sound', on ? 'on' : 'off'); if (on) this.unlock(); },
     ready: function () { return this.enabled && this.ctx && this.ctx.state === 'running'; },
@@ -378,7 +420,7 @@
   window.JG = {
     B: B, h: h, s: s, clear: clear, $: $,
     money: money, delta: delta, initial: initial, findPlayer: findPlayer, jobText: jobText, badges: badges,
-    statusText: statusText, randomId: randomId, store: store,
+    statusText: statusText, randomId: randomId, store: store, onReturn: onReturn, relink: relink, revive: revive, remember: remember,
     Wheel: Wheel, wheelTarget: wheelTarget, hashOffset: hashOffset, mod: mod,
     Sfx: Sfx, confetti: confetti, car: car, carKey: carKey, shade: shade
   };

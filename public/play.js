@@ -39,15 +39,23 @@
     if (name !== 'game') { $('#result').hidden = true; hideSheet(); }
   }
 
-  function join(roomCode, name, auto) {
+  function askRoom() { $('#roomField').hidden = false; $('#roomShow').hidden = true; if (!$('#roomInput').value) $('#roomInput').value = urlRoom; }
+  function join(roomCode, name, auto, onReply) {
     $('#joinBtn').disabled = true;
-    socket.emit('player:join', { code: roomCode, pid: pid, name: name }, function (res) {
+    socket.timeout(8000).emit('player:join', { code: roomCode, pid: pid, name: name }, function (err, res) {
       $('#joinBtn').disabled = false;
+      if (err) { // 返事がない＝実は切れている
+        if (onReply) return;
+        if (!auto) showError('電波が不安定なようです。もう一度押してね');
+        J.relink(socket);
+        return;
+      }
+      if (onReply) onReply();
       if (!res || !res.ok) {
         // サーバー再起動の直後は、大画面がルームを復元するまで少し待って入り直す（最大2分）
         if (auto && res && res.reason === 'no_room' && retryCount < 40) {
           retryCount++;
-          if (!joined) showError('大画面の再接続を待っています…');
+          if (!joined) { showError('ルーム ' + roomCode + ' の大画面を待っています…別のルームに入るときは、コードを入れ直してね'); askRoom(); }
           $('#conn').textContent = '大画面の再接続を待っています…';
           $('#conn').hidden = false;
           clearTimeout(retryTimer);
@@ -55,17 +63,17 @@
           return;
         }
         if (auto) { joined = null; J.store.del('jg_joined'); showScreen('join'); }
+        if (res && res.reason === 'no_room') askRoom();
         showError(res ? res.error : '参加できませんでした');
         return;
       }
-      if (res.boardId === 'kamakura-72-v2') { J.store.set('jg_joined', res.code); J.store.set('jg_name', res.name); location.replace('/play?room=' + res.code); return; }
+      if (res.boardId === 'kamakura-72-v2') { J.remember(res.code, res.name); location.replace('/play?room=' + res.code); return; }
       showError('');
       retryCount = 0;
       $('#conn').hidden = true;
       $('#conn').textContent = '再接続中…';
       joined = res.code;
-      J.store.set('jg_joined', res.code);
-      J.store.set('jg_name', res.name);
+      J.remember(res.code, res.name);
       $('#roomTag').textContent = res.code;
       showScreen('game');
       requestWakeLock();
@@ -75,7 +83,8 @@
   $('#joinForm').addEventListener('submit', function (e) {
     e.preventDefault();
     J.Sfx.unlock();
-    var roomCode = urlRoom || $('#roomInput').value.trim().toUpperCase();
+    clearTimeout(retryTimer);
+    var roomCode = $('#roomField').hidden ? urlRoom : $('#roomInput').value.trim().toUpperCase();
     var name = $('#nameInput').value.trim();
     if (!/^[A-Z]{4}$/.test(roomCode)) return showError('ルームコード（英字4文字）を入れてね');
     if (!name) return showError('ニックネームを入れてね');
@@ -104,11 +113,11 @@
     try { render(); } finally { first = false; }
   });
 
-  document.addEventListener('visibilitychange', function () {
-    if (document.visibilityState === 'visible') {
-      if (!socket.connected) socket.connect();
-      if (joined) requestWakeLock();
-    }
+  // 画面に戻ったら、つながっているかを確かめて今の状態を取り直す
+  J.onReturn(function (away) {
+    if (!joined) { if (away > 5000) J.revive(socket); return; }
+    J.revive(socket, function (alive) { join(joined, J.store.get('jg_name') || '', true, alive); });
+    requestWakeLock();
   });
 
   function requestWakeLock() {

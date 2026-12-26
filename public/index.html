@@ -5,6 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>人生ゲーム</title>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="人生ゲーム">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@400;700;800&display=swap">
@@ -21,6 +26,9 @@
     .card button { width: 100%; font-size: 18px; padding: 14px; }
     #code { text-transform: uppercase; letter-spacing: 0.3em; text-align: center; font-weight: 800; font-size: 24px; margin-bottom: 12px; }
     .err { color: #ffb4b4; font-weight: 700; font-size: 14px; min-height: 1.4em; margin: -4px 0 8px; }
+    .resume { display: block; margin: 0 0 20px; padding: 18px; border-radius: 22px; background: var(--pink); color: #fff; font-size: 20px; font-weight: 800; text-decoration: none; }
+    .resume small { display: block; font-size: 14px; }
+    .resume[hidden] { display: none; }
     .how { margin-top: 36px; color: var(--muted); font-size: 14px; font-weight: 700; line-height: 1.9; }
   </style>
 </head>
@@ -29,6 +37,7 @@
     <img src="/favicon.svg" alt="" width="96" height="96" style="border-radius:24px">
     <h1>人生ゲーム</h1>
     <p class="lead">大きな画面とみんなのスマホで遊ぼう</p>
+    <a id="resume" class="resume" hidden></a>
     <div class="cards">
       <div class="card">
         <h2>大画面で始める</h2>
@@ -52,6 +61,17 @@
     </div>
   </div>
   <script>
+    // 12時間以内に参加した部屋があれば、続きに戻るボタンを出す（部屋は12時間使われないと消える）
+    try {
+      var room = localStorage.getItem('jg_joined'), at = Number(localStorage.getItem('jg_joined_at'));
+      if (/^[A-Z]{4}$/.test(room || '') && Date.now() - at < 12 * 3600 * 1000) {
+        var r = document.getElementById('resume');
+        r.href = '/play?room=' + room;
+        r.textContent = (localStorage.getItem('jg_name') || '') + 'さんの続きに戻る';
+        var sm = document.createElement('small'); sm.textContent = 'ルーム ' + room; r.appendChild(sm);
+        r.hidden = false;
+      }
+    } catch (e) { /* 保存が使えない端末では出さない */ }
     document.getElementById('hostBtn').addEventListener('click', function () { location.href = '/host'; });
     document.getElementById('host3dBtn').addEventListener('click', function () { location.href = '/host3d'; });
     document.getElementById('joinForm').addEventListener('submit', function (e) {

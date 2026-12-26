@@ -6,6 +6,11 @@
   <meta name="theme-color" content="#0f0c29">
   <title>人生ゲーム</title>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="人生ゲーム">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@400;700;800&display=swap">
@@ -19,7 +24,7 @@
   <section id="join" class="screen join">
     <img class="join-mark" src="/favicon.svg" alt="">
     <h1>人生ゲーム</h1>
-    <p class="sub">ニックネームを入れて参加しよう</p>
+    <p class="sub" id="joinSub">ニックネームを入れて参加しよう</p>
     <form id="joinForm" class="join-form" autocomplete="off">
       <label id="roomField">ルームコード
         <input id="roomInput" maxlength="4" inputmode="latin" autocapitalize="characters" placeholder="ABCD">
@@ -31,6 +36,11 @@
       <div id="joinError" class="error" role="alert" hidden></div>
       <button type="submit" class="pink big" id="joinBtn">参加する！</button>
     </form>
+    <div id="seat" class="join-form" hidden>
+      <p class="seat-name" id="seatName"></p>
+      <button type="button" class="pink big" id="seatBack">続きに戻る</button>
+      <button type="button" class="ghost big" id="seatNew">別の人として参加する</button>
+    </div>
   </section>
 
   <!-- ゲーム画面 -->

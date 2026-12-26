@@ -7,13 +7,21 @@
   var urlRoom = (new URLSearchParams(location.search).get('room') || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4);
   var pid = J.store.get('jg_pid');
   if (!pid || !/^[a-f0-9]{16,}$/.test(pid)) { pid = J.randomId(12); J.store.set('jg_pid', pid); }
+  // 参加後のURLの # には自分の席を入れておく（# から後ろはサーバーに送られない）。LINEの中のブラウザから
+  // Safari に移ったときや、ホーム画面のアイコンから開いたときのように、保存場所が別でも同じ人として戻れる
+  var seat = (function () {
+    var q = new URLSearchParams(location.hash.slice(1)), id = q.get('me') || '';
+    return urlRoom && /^[a-f0-9]{16,64}$/.test(id) && id !== pid && J.store.get('jg_joined') !== urlRoom ? { pid: id, name: Array.from(q.get('n') || '').slice(0, 12).join('') } : null;
+  })();
 
   var socket = io({ reconnectionDelayMax: 4000 });
   var joined = null, myId = null, linked = false; // linked … 再接続後、参加し直しまで終わっている
   var state = null, me = null, def = null, first = true;
   var wheel = new J.Wheel($('#wheelBox'));
   var retryTimer = null, retryCount = 0, wakeLock = null, wasOff = false;
-  var view = null, sheetKey = null, sel = { id: null }, armedCard = null, toastTimer = null, lastToast = null, resultKey = null, lastSound = null, seenLog = 0;
+  var view = null, sheetKey = null, sel = { id: null }, armedCard = null, toastTimer = null, lastToast = null, resultKey = null, lastSound = null;
+  var greet = false, savedUi = null; // 戻ってきたときの声かけと、離れる前に開いていた画面
+  try { savedUi = JSON.parse(J.store.get('jg_ui') || 'null'); } catch (e) { savedUi = null; }
 
   window.__jg = { get state() { return state; }, get me() { return me; }, get myId() { return myId; }, wheel: wheel, get linked() { return linked; } };
 
@@ -28,41 +36,76 @@
     $('#game').hidden = name !== 'game';
     if (name !== 'game') { $('#result').hidden = true; hideSheet(); closeView(); }
   }
-  function join(roomCode, name, auto) {
+  function askRoom() { $('#roomField').hidden = false; $('#roomShow').hidden = true; if (!$('#roomInput').value) $('#roomInput').value = urlRoom; }
+  function join(roomCode, name, auto, onReply) {
     $('#joinBtn').disabled = true;
-    socket.emit('player:join', { code: roomCode, pid: pid, name: name }, function (res) {
+    socket.timeout(8000).emit('player:join', { code: roomCode, pid: pid, name: name }, function (err, res) {
       $('#joinBtn').disabled = false;
+      if (err) { // 返事がない＝実は切れている。自動の参加はつなぎ直したときにやり直される
+        if (onReply) return; // 確認だけの送信は J.revive がつなぎ直す
+        if (!auto) showError('電波が不安定なようです。もう一度押してね');
+        J.relink(socket);
+        return;
+      }
+      if (onReply) onReply();
       if (!res || !res.ok) {
         // サーバー再起動の直後は、大画面がルームを戻すまで少し待って入り直す（最大2分）
         if (auto && res && res.reason === 'no_room' && retryCount < 40) {
           retryCount++;
-          if (!joined) showError('大画面の再接続を待っています…');
+          if (!joined) { showError('ルーム ' + roomCode + ' の大画面を待っています…別のルームに入るときは、コードを入れ直してね'); askRoom(); }
           conn('wait', 'sync', '大画面を待っています');
           clearTimeout(retryTimer);
           retryTimer = setTimeout(function () { join(roomCode, name, true); }, 3000);
           return;
         }
         if (auto) { joined = null; J.store.del('jg_joined'); showScreen('join'); }
+        if (res && res.reason === 'no_room') askRoom();
         showError(res ? res.error : '参加できませんでした');
         return;
       }
       if (res.boardId !== 'kamakura-72-v2') { J.store.set('jg_joined', res.code); location.replace('/play?room=' + res.code); return; }
       showError('');
       retryCount = 0;
+      if (!joined && auto && res.rejoined) greet = true; // ページを開き直して戻ってきた
       joined = res.code; myId = res.playerId; linked = true;
-      J.store.set('jg_joined', res.code); J.store.set('jg_name', res.name);
+      J.remember(res.code, res.name);
+      keepSeatInUrl(res.code, res.name);
       $('#roomTag').textContent = res.code;
       showScreen('game');
-      if (wasOff) { toast('つながりました。続きから遊べます'); wasOff = false; }
+      if (wasOff && !greet) toast('つながりました。続きから遊べます');
+      wasOff = false;
       connView();
       requestWakeLock();
       if (state) render();
     });
   }
+  function keepSeatInUrl(room, name) {
+    var q = new URLSearchParams(location.search);
+    q.set('room', room);
+    try { history.replaceState(null, '', location.pathname + '?' + q + '#' + new URLSearchParams({ me: pid, n: name })); } catch (e) { /* noop */ }
+  }
+  if (seat) {
+    $('#joinForm').hidden = true; $('#joinSub').hidden = true; $('#seat').hidden = false;
+    $('#seatName').textContent = (seat.name || '前の参加者') + 'さんの続きがあります';
+    $('#seatBack').addEventListener('click', function () {
+      J.Sfx.unlock();
+      var name = seat.name;
+      pid = seat.pid; J.store.set('jg_pid', pid); J.store.set('jg_name', name); J.store.set('jg_joined', urlRoom);
+      seatDone();
+      if (socket.connected) join(urlRoom, name, true); // 未接続なら、つながったときに自動で参加する
+    });
+    $('#seatNew').addEventListener('click', seatDone);
+  }
+  function seatDone() {
+    seat = null; $('#seat').hidden = true; $('#joinSub').hidden = false; $('#joinForm').hidden = false;
+    $('#nameInput').value = J.store.get('jg_name') || '';
+    try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { /* noop */ }
+  }
   $('#joinForm').addEventListener('submit', function (e) {
     e.preventDefault();
     J.Sfx.unlock();
-    var roomCode = urlRoom || $('#roomInput').value.trim().toUpperCase(), name = $('#nameInput').value.trim();
+    clearTimeout(retryTimer);
+    var roomCode = ($('#roomField').hidden ? urlRoom : $('#roomInput').value.trim().toUpperCase()), name = $('#nameInput').value.trim();
     if (!/^[A-Z]{4}$/.test(roomCode)) return showError('ルームコード（英字4文字）を入れてね');
     if (!name) return showError('ニックネームを入れてね');
     if (!socket.connected) return showError('今つながっていません。電波を確認して、もう一度押してね');
@@ -103,14 +146,33 @@
   socket.on('state', function (st) {
     if (!joined) return;
     state = st;
+    if (savedUi) restoreUi();
     try { render(); } finally { first = false; }
+    sayHello();
   });
   socket.on('me', function (m) { me = m; if (state && joined) { renderHandCount(); renderSheet(); renderView(true); renderSpin(); } });
-  document.addEventListener('visibilitychange', function () {
-    if (document.visibilityState !== 'visible') return;
-    if (!socket.connected && navigator.onLine !== false) socket.connect();
-    if (joined) requestWakeLock();
+  // 画面に戻ったら、つながっているかを確かめて今の状態を取り直す
+  J.onReturn(function (away) {
+    if (!joined) { if (away > 5000 && !seat) J.revive(socket); return; }
+    if (away >= 4000) greet = true;
+    J.revive(socket, function (alive) { join(joined, J.store.get('jg_name') || '', true, alive); });
+    requestWakeLock();
   });
+  function sayHello() {
+    var p = mine();
+    if (!greet || !linked || !p) return;
+    greet = false;
+    var n = p.turnsUntil, my = state.phase === 'playing' && ((state.currentId === myId && state.stage !== 'moving' && state.stage !== 'spinning') || (state.event && state.event.actorId === myId && state.stage === 'choice'));
+    toast('おかえりなさい。' + (state.phase === 'over' ? '結果が出ています' : state.phase === 'lobby' ? 'もうすぐ始まります' : my ? 'あなたの番です' : p.goaled ? 'ゴール済みです' : n === 1 ? '次はあなたの番です' : n > 1 ? 'あと' + n + '人であなたの番です' : '続きから遊べます'));
+  }
+  // ページが閉じられても戻せるように、開いている画面と選びかけの内容を覚えておく
+  function saveUi() { J.store.set('jg_ui', JSON.stringify({ room: joined, me: myId, at: Date.now(), view: view, id: sel.id, key: sel.key })); }
+  function restoreUi() {
+    var u = savedUi; savedUi = null;
+    if (!u || u.room !== joined || u.me !== myId || Date.now() - u.at > 30 * 60 * 1000) return;
+    if (state.event && u.id === state.event.id && typeof u.key === 'string') sel = { id: u.id, key: u.key };
+    if (['status', 'hand', 'log'].indexOf(u.view) >= 0 && state.phase === 'playing') openView(u.view);
+  }
   function requestWakeLock() {
     if (!('wakeLock' in navigator) || (wakeLock && !wakeLock.released)) return;
     navigator.wakeLock.request('screen').then(function (l) { wakeLock = l; }).catch(function () {});
@@ -144,6 +206,7 @@
   function settings() {
     var b = J.clear($('#btnSound')), v = J.clear($('#btnVib'));
     b.appendChild(I.svg(J.Sfx.enabled ? 'sound' : 'mute')); b.setAttribute('aria-label', '効果音：' + (J.Sfx.enabled ? 'オン' : 'オフ')); b.setAttribute('aria-pressed', String(J.Sfx.enabled));
+    v.hidden = !canVib; // iPhone のブラウザは振動に対応していない
     v.appendChild(I.svg(canVib && vibOn ? 'vibrate' : 'vibrateOff')); v.setAttribute('aria-label', canVib ? '番が来たときの振動：' + (vibOn ? 'オン' : 'オフ') : 'この端末は振動に対応していません'); v.setAttribute('aria-pressed', String(canVib && vibOn));
   }
   settings();
@@ -324,7 +387,7 @@
       if (fn() === false) each(bs, function (b, i) { b.disabled = was[i]; });
     } }, label);
   }
-  function redraw() { sheetKey = null; renderSheet(); }
+  function redraw() { sheetKey = null; renderSheet(); saveUi(); }
   function pickRow(o) {
     return h('button', { class: 'pick' + (o.card ? ' card' : ''), 'aria-pressed': String(!!o.on), disabled: !!o.disabled, dataset: { key: o.key }, onclick: o.fn },
       o.icon ? h('span', { class: 'pi' }, I.svg(o.icon)) : null,
@@ -336,7 +399,7 @@
   // 就職・転職：候補の一覧＋選んだカードの詳細
   function jobSheet(body, foot, ev) {
     var d = ev.detail, jobs = d.jobs;
-    if (!sel.key) sel.key = 'j:' + jobs[0].id;
+    if (!jobs.some(function (x) { return 'j:' + x.id === sel.key; })) sel.key = 'j:' + jobs[0].id;
     var list = h('div', { class: 'picks', role: 'group', 'aria-label': '候補' });
     jobs.forEach(function (j) {
       var v = j.after || (j.payType === 'fixed' ? { type: 'fixed', amount: j.fixedSalary } : { type: 'variable', bands: j.payBands });
@@ -427,8 +490,8 @@
   $('#vwClose').addEventListener('click', closeView);
   $('#vwTurn').addEventListener('click', closeView);
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeView(); });
-  function openView(v) { if (!state) return; view = v; armedCard = null; $('#viewer').hidden = false; renderView(false); $('#vwBody').scrollTop = 0; }
-  function closeView() { view = null; armedCard = null; $('#viewer').hidden = true; }
+  function openView(v) { if (!state) return; view = v; armedCard = null; $('#viewer').hidden = false; renderView(false); $('#vwBody').scrollTop = 0; saveUi(); }
+  function closeView() { view = null; armedCard = null; $('#viewer').hidden = true; if (joined) saveUi(); }
   var viewKey = null;
   function renderView(keep) {
     if (!view || !state) return;
