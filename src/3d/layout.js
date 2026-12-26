@@ -9,10 +9,11 @@
 import { ROUTES } from './routes.js';
 import Money from '../../public/shared/money.js';
 
-export const RIBBON_W = 0.9;      // マス帯の幅
+export const RIBBON_W = 1.02;     // マス帯の幅
+export const EDGE = (RIBBON_W - 0.9) / 2; // 帯を広げた分。道から物までの間隔に足す
 // 盤面の高さはここだけで決める（板・下地・コマ・リング・矢印・柵・文字がすべてこれを使う）
-export const PLATE_TOP = 0.172;   // 地表からマス上面まで（帯の幅の 0.19 倍）
-export const PLATE_T = 0.105;     // 見える板の厚み（帯の幅の 0.12 倍）
+export const PLATE_TOP = 0.194;   // 地表からマス上面まで（帯の幅の 0.19 倍）
+export const PLATE_T = 0.12;      // 見える板の厚み（帯の幅の 0.12 倍）
 export const UNDER_TOP = PLATE_TOP - PLATE_T; // 下地の上面
 export const SEA_Y = 0;
 
@@ -137,7 +138,7 @@ function order(tiles, byId, prev) {
 export function buildLayout(def) {
   const route = ROUTES[def.boardId] || null;
   const raw = (x, z) => rawHeight(x, z, route && route.hills);
-  const own = (route && route.scenery) || {}, scenery = Object.assign({}, SCENERY, own, own.r304 ? { r304: smoothLine(own.r304) } : null);
+  const own = (route && route.scenery) || {}, scenery = Object.assign({}, SCENERY, own, own.r304 ? { r304: smoothLine(own.r304) } : null), net = network(scenery);
   const prev = new Map(def.tiles.map((t) => [t.id, []]));
   for (const t of def.tiles) for (const n of t.next) prev.get(n).push(t.id);
 
@@ -290,36 +291,45 @@ export function buildLayout(def) {
   function baseHeight(x, z) {
     const h = raw(x, z), n = nearestPath(x, z);
     if (n.d === Infinity) return h;
-    if (route && n.d > 0.75 && n.d < 2.1) n.y = lerp(n.y, softPathY(x, z), smoothstep(0.75, 1.0, n.d));
-    return lerp(n.y - 0.02, h, smoothstep(route ? 0.82 : 0.62, 2.1, n.d));
+    if (route && n.d > 0.75 + EDGE && n.d < 2.1) n.y = lerp(n.y, softPathY(x, z), smoothstep(0.75 + EDGE, 1.0 + EDGE, n.d));
+    return lerp(n.y - 0.02, h, smoothstep((route ? 0.82 : 0.62) + EDGE, 2.1, n.d));
   }
-  // 道路の下の地形：道に沿ってなめらかな高さに切り盛りする（道が壁のように浮かないように）
+  // 道路と線路の下の地形：道に沿ってなめらかな高さに切り盛りする（道が壁のように浮いたり、地面に隠れたりしないように）
   const roadGrid = new Map();
-  for (const poly of [scenery.r304, ROADS.wakamiya]) {
-    const pts = resample(poly, 0.15);
-    const base = pts.map((p) => {
-      let m = 0, n = 0;
-      for (const o of [-0.5, -0.25, 0, 0.25, 0.5]) { m += baseHeight(p.x - p.dz * o, p.z + p.dx * o); n++; }
-      return m / n;
-    });
-    pts.forEach((p, i) => {
-      let sum = 0, n = 0;
-      for (let k = -6; k <= 6; k++) { const j = Math.max(0, Math.min(pts.length - 1, i + k)); sum += base[j]; n++; }
-      const r = { x: p.x, z: p.z, y: Math.max(0.07, sum / n) };
-      const k2 = key(Math.floor(p.x / CELL), Math.floor(p.z / CELL));
-      if (!roadGrid.has(k2)) roadGrid.set(k2, []);
-      roadGrid.get(k2).push(r);
-    });
-  }
+  net.beds.forEach((bed, line) => {
+    const pts = resample(bed.pts, 0.15), avg = (a, w) => a.map((_, i) => { let q = 0; for (let k = -w; k <= w; k++) q += a[Math.max(0, Math.min(a.length - 1, i + k))]; return q / (w * 2 + 1); });
+    const base = pts.map((p) => { let m = 0; for (const o of [-0.5, -0.25, 0, 0.25, 0.5]) m += baseHeight(p.x - p.dz * o, p.z + p.dx * o); return m / 5; });
+    if (bed.cap) { // 線路は急な坂にしない：丘は低い側に合わせて切り通す
+      const d = bed.cap * 0.15;
+      for (let i = 1; i < base.length; i++) base[i] = Math.min(base[i], base[i - 1] + d);
+      for (let i = base.length - 2; i >= 0; i--) base[i] = Math.min(base[i], base[i + 1] + d);
+    }
+    const ys = avg(avg(base, 6), bed.soft || 1);
+    bed.line = pts.map((p, i) => ({ x: p.x, z: p.z, dx: p.dx, dz: p.dz, y: Math.max(bed.min || 0.07, ys[i]), line, flat: bed.flat || 0.5 }));
+    for (const q of bed.line) { const k = key(Math.floor(q.x / CELL), Math.floor(q.z / CELL)); if (!roadGrid.has(k)) roadGrid.set(k, []); roadGrid.get(k).push(q); }
+  });
+  for (const t of net.tunnels) { const l = net.beds[t.bed].line; t.y = l[t.end ? l.length - 1 : 0].y; }
+  // いちばん近い道の高さ。合流する所では、近さで重みをつけて混ぜる（段差を作らない）
   function nearestRoad(x, z) {
-    const ix = Math.floor(x / CELL), iz = Math.floor(z / CELL);
-    let best = Infinity, by = 0;
+    const ix = Math.floor(x / CELL), iz = Math.floor(z / CELL), best = new Map();
     for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++) {
       const list = roadGrid.get(key(ix + a, iz + b));
-      if (!list) continue;
-      for (const s of list) { const d = (s.x - x) ** 2 + (s.z - z) ** 2; if (d < best) { best = d; by = s.y; } }
+      if (list) for (const q of list) { const d = Math.max(0, Math.hypot(q.x - x, q.z - z) - q.flat + 0.5), o = best.get(q.line); if (!o || d < o.d) best.set(q.line, { d, y: q.y }); }
     }
-    return { d: Math.sqrt(best), y: by };
+    let d = Infinity, y = 0, w = 0;
+    for (const o of best.values()) { const k = 1 / (o.d ** 4 + 0.004); d = Math.min(d, o.d); y += o.y * k; w += k; }
+    return { d, y: w ? y / w : 0 };
+  }
+  // トンネルの山：坑口の後ろだけ、地面を盛り上げる
+  const inTunnel = (t, x, z) => ({ u: (x - t.x) * t.dx + (z - t.z) * t.dz, a: Math.abs((z - t.z) * t.dx - (x - t.x) * t.dz) });
+  function mound(h, x, z) {
+    for (const t of net.tunnels) {
+      const { u, a } = inTunnel(t, x, z), side = Math.max(0, a - t.w / 2);
+      if (u < 0.3 || u > t.len || side > 2.4) continue;
+      const k = smoothstep(0.34, 0.62, u - 0.6 * side) * (1 - smoothstep(0.25, 2.4, side)) * (1 - smoothstep(t.len * 0.5, t.len, u)) * smoothstep(0.75 + EDGE, 1.5, nearestPath(x, z).d);
+      h = Math.max(h, lerp(h, t.y + t.h + 0.3 + 0.55 * smoothstep(0.5, 2.4, u), k));
+    }
+    return h;
   }
 
   // 宅地：水平にならした四角い土地
@@ -327,22 +337,23 @@ export function buildLayout(def) {
 
   // 実際の地形の高さ（経路の帯を最優先、その次に道路）
   function height(x, z) {
-    const h = roadHeight(x, z);
+    const sea = z - coastZ(x), h = sea > -0.15 && sea < 1.2 ? Math.max(roadHeight(x, z), 0.13 - 0.27 * Math.max(0, sea)) : roadHeight(x, z);
     let f = null, d = 0.45;
     for (const q of flats) { const k = Math.max(Math.abs(x - q.x), Math.abs(z - q.z)) - q.half; if (k < d) { d = k; f = q; } } // いちばん近い区画だけに合わせる（隣の区画の斜面が食い込まないように）
     if (f) {
-      return lerp(h, lerp(f.y, h, smoothstep(0.12, 0.45, d)), smoothstep(route ? 0.68 : 0.58, route ? 0.82 : 0.72, nearestPath(x, z, 1).d)); // マスの帯の下は動かさない
+      return lerp(h, lerp(f.y, h, smoothstep(0.12, 0.45, d)), smoothstep((route ? 0.68 : 0.58) + EDGE, (route ? 0.82 : 0.72) + EDGE, nearestPath(x, z, 1).d)); // マスの帯の下は動かさない
     }
     return h;
   }
   function roadHeight(x, z) {
     const h = baseHeight(x, z);
     const r = nearestRoad(x, z);
-    if (r.d >= 1.5) return h;
+    if (!(r.d < 1.5)) return mound(h, x, z);
     const n = nearestPath(x, z);
-    const keepRoute = 1 - smoothstep(0.55, 0.8, n.d);
-    const w = Math.max(smoothstep(0.5, 1.5, r.d), keepRoute);
-    return lerp(r.y - 0.01, h, w);
+    const keepRoute = 1 - smoothstep(0.55 + EDGE, 0.8 + EDGE, n.d);
+    let w = Math.max(smoothstep(0.5, 1.5, r.d), keepRoute);
+    for (const t of net.tunnels) { const { u, a } = inTunnel(t, x, z); if (u > 0.34 && u < t.len && a < t.w / 2 + 2) w = Math.max(w, smoothstep(0.34, 0.7, u)); }
+    return mound(lerp(r.y - 0.01, h, w), x, z);
   }
 
   function nearestTile(x, z) {
@@ -358,7 +369,7 @@ export function buildLayout(def) {
   const bounds = { minX: Math.min(...xs), maxX: Math.max(...xs), minZ: Math.min(...zs), maxZ: Math.max(...zs) };
 
   return {
-    def, tiles, byId, prev, tileY, slope, tangent, corners, street: !!route, scenery, fences: (route && route.fences) || [], hills: route ? HILLS.concat(route.hills) : HILLS, edges, edgeMap, samples, nearestPath, height, nearestTile, bounds, flats,
+    def, tiles, byId, prev, tileY, slope, tangent, corners, street: !!route, scenery, net, fences: (route && route.fences) || [], hills: route ? HILLS.concat(route.hills) : HILLS, edges, edgeMap, samples, nearestPath, height, nearestTile, bounds, flats,
     edge: (a, b) => edgeMap.get(a + '>' + b) || null,
     tilePos: (id) => { const t = byId.get(id); return { x: t.anchor.x, y: tileY.get(id), z: t.anchor.z }; }
   };
@@ -380,18 +391,47 @@ function smoothLine(P, n = 8) {
 }
 export const ROADS = {
   r304: smoothLine([[-14.8, 10.2], [-14.2, 6.9], [-12.6, 3.05], [-10.95, 0.1], [-8.6, -1.7], [-8.15, -4.5], [-8.9, -7.1], [-8.2, -9.0], [-7.5, -12.0], [-6.35, -14.3], [-6.2, -19.5]]),
-  wakamiya: [[4.95, 11.6], [4.95, -0.9]],
+  wakamiya: [[4.95, coastZ(4.95) - 0.62], [4.95, -0.1]],
 };
-export const MONORAIL = [[-8.6, -19.6], [-11.8, -17.4], [-15.4, -14.6], [-16.2, -9.6], [-15.9, -5.2], [-15.6, -0.6], [-14.4, 2.4], [-13.0, 3.8], [-15.0, 5.6], [-19.5, 7.6]];
+export const MONORAIL = [[-8.55, -18.36], [-9.6, -18.26], [-10.9, -17.9], [-12.6, -16.9], [-15.2, -14.4], [-16.2, -9.6], [-15.9, -5.2], [-15.6, -0.6], [-14.4, 2.4], [-14.3, 5.0], [-15.7, 6.05], [-17.0, 6.75], [-18.2, 6.95], [-19.2, 7.0]];
 // 目印の建物の位置。schools: [x, z, グラウンドの位置（校舎から見て）]
 const SCENERY = {
   r304: ROADS.r304, wakamiya: ROADS.wakamiya, monorail: MONORAIL, stationWest: [-14.3, 5.0], kamakura: [-0.3, 3.2], temples: [[1.9, -14.9, 0.4, true], [2.6, -10.2, -0.3, false]],
   schools: { nishi: [-14.3, -4.3, [0.3, 1.25]], tebiro: [-14.6, -7.6, [0.2, -1.35]], kamakura: [-14.7, 7.0, null], shichiri: [-8.4, 5.2, [0.1, -1.25]] }
 };
-export function coastRoad(offset, x0 = -24, x1 = 16, step = 0.5) {
+export function coastRoad(offset, x0 = -19.2, x1 = 9.6, step = 0.3) {
   const pts = [];
   for (let x = x0; x <= x1; x += step) pts.push([x, coastZ(x) - offset]);
   return pts;
+}
+
+/*
+ * 道路と線路の網。どの端も「ほかの道に合流」「駅前広場」「鳥居の前の広場」「トンネル」のどれかで終える（野原や海で途切れさせない）。
+ *   roads  … 車道 { pts, w, cut:[始点側, 終点側]（中央線を手前で止める長さ） }
+ *   rails  … 線路 { pts }
+ *   beds   … 道の下の地面をならす線（並んで走る海岸の道路と線路は、1本の広い路盤にまとめる）
+ *   tunnels… 坑口 { x, z, 山へ入る向き dx,dz, 幅 w, 高さ h, 山の長さ len, holes:[[中心の点, 半幅]] }
+ */
+const COAST_X = [-19.2, 9.6], COAST_ROAD = 0.62, COAST_RAIL = 1.32, COAST_MID = 0.95;
+function network(sc) {
+  const [cx0, cx1] = COAST_X, shore = (o, a = cx0, b = cx1) => { const n = Math.ceil((b - a) / 0.3), l = []; for (let i = 0; i <= n; i++) { const x = a + (b - a) * i / n; l.push([x, coastZ(x) - o]); } return l; };
+  const near = (poly, z) => poly.reduce((m, p) => (Math.abs(p[1] - z) < Math.abs(m[1] - z) ? p : m));
+  // 県道：海岸の道から、大船駅前の広場まで
+  const x0 = sc.r304[0][0], plaza = [-6.25, -16.35];
+  sc.r304 = [[x0, coastZ(x0) - COAST_ROAD]].concat(sc.r304.filter((p) => p[1] < coastZ(p[0]) - COAST_ROAD - 0.3 && p[1] > plaza[1] + 0.3), [plaza]);
+  const loop = smoothLine([near(sc.r304, -11.2), [-6.3, -10.95], [-4.75, -10.7], [-3.95, -11.3], [-3.95, -12.5], [-4.7, -13.15], [-5.9, -13.2], near(sc.r304, -13.2)]);
+  const coast = shore(COAST_ROAD), coastRail = shore(COAST_RAIL);
+  const main = smoothLine([[-16.6, -19.8], [-14.2, -19.45], [-10.5, -19.38], [-6.6, -19.38], [-2.4, -19.34], [0.4, -19.3]]);
+  const kama = smoothLine([[-0.86, -2.3], [-1.02, -1.0], [-1.1, 0.3], [-1.1, 2.2], [-1.1, 4.0], [-1.1, 5.6], [-1.2, 7.2], [-1.62, 8.75], [-2.4, 9.85], [-3.35, coastZ(-3.35) - COAST_RAIL - 0.12], [-4.1, coastZ(-4.1) - COAST_RAIL]]);
+  const beds = [{ pts: sc.r304, flat: 0.66 }, { pts: [sc.wakamiya[0], [4.95, -0.9]], flat: 0.62 }, { pts: loop, flat: 0.62 }, { pts: shore(COAST_MID), flat: 0.86, min: 0.2, soft: 9 }, { pts: main, soft: 6, flat: 0.62, cap: 0.14 }, { pts: kama, soft: 5, flat: 0.62, cap: 0.16 }];
+  const mouth = (bed, end, o) => { const l = beds[bed].pts, a = end ? l[l.length - 1] : l[0], b = end ? l[l.length - 2] : l[1], d = Math.hypot(a[0] - b[0], a[1] - b[1]); return Object.assign({ bed, end, x: a[0], z: a[1], dx: (a[0] - b[0]) / d, dz: (a[1] - b[1]) / d, holes: [[a, 0.25]] }, o); };
+  const both = (e) => [[e ? coast[coast.length - 1] : coast[0], 0.36], [e ? coastRail[coastRail.length - 1] : coastRail[0], 0.23]];
+  const tunnels = [mouth(3, 0, { w: 1.86, h: 0.86, len: 6, holes: both(0) }), mouth(3, 1, { w: 1.86, h: 0.86, len: 6, holes: both(1) }), mouth(4, 0, { w: 1.0, h: 0.78, len: 4 }), mouth(4, 1, { w: 1.0, h: 0.78, len: 4 }), mouth(5, 0, { w: 0.95, h: 0.74, len: 3 })];
+  return {
+    roads: [{ pts: sc.r304, w: 0.56, cut: [0.75, 0.9] }, { pts: sc.wakamiya, w: 0.6, cut: [0.75, 0] }, { pts: coast, w: 0.62, cut: [0, 0] }, { pts: loop, w: 0.46, cut: [0.6, 0.6] }],
+    rails: [coastRail, main, kama], coast, coastRail, main, kama, loop, plaza, beds, tunnels,
+    coastX: COAST_X
+  };
 }
 
 // 折れ線を一定間隔の点列（接線つき）にする

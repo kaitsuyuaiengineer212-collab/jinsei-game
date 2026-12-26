@@ -32,6 +32,15 @@ ok('鎌倉山：登って尾根を越えて下る。高低差は幅の1.0〜1.5�
   let g = 0; for (const e of L.edges) for (let i = 0; i <= 50; i++) g = Math.max(g, deg(e.gradF(i / 50))); console.log('     最大勾配', g.toFixed(1) + '°'); assert(g <= 18);
 });
 ok('分岐のどちらを通っても、合流の高さが同じ', () => { for (const [a, m] of [['T17', 'T22'], ['T21', 'T22'], ['T41', 'T47'], ['T46', 'T47']]) { const e = L.edge(a, m); assert(Math.abs(e.atF(0.999).y - L.tileY.get(m)) < 1e-3, a); } });
+ok('道路と線路の端は、合流・広場・トンネルのどれかで終わる（途切れない）', () => {
+  const N = L.net, lines = N.roads.map((r) => r.pts).concat(N.rails), xz = ([x, z]) => ({ x, z }), away = (p, l) => { let d = 9; for (let i = 0; i + 1 < l.length; i++) for (let k = 0; k <= 10; k++) d = Math.min(d, Math.hypot(l[i][0] + (l[i + 1][0] - l[i][0]) * k / 10 - p.x, l[i][1] + (l[i + 1][1] - l[i][1]) * k / 10 - p.z)); return d; };
+  lines.forEach((l, i) => [l[0], l[l.length - 1]].map(xz).forEach((p) => {
+    const joined = lines.some((o, j) => j !== i && away(p, o) < 0.12), square = dist(p, xz(N.plaza)) < 0.05 || dist(p, { x: 4.95, z: -0.1 }) < 0.05, tunnel = N.tunnels.some((t) => t.holes.some(([c]) => dist(p, xz(c)) < 0.05));
+    assert(joined || square || tunnel, `線 ${i} の端 ${p.x.toFixed(2)},${p.z.toFixed(2)}`);
+  }));
+});
+ok('トンネルの上に山があり、坑口の手前は平ら', () => { for (const t of L.net.tunnels) { const at = (u) => L.height(t.x + t.dx * u, t.z + t.dz * u); assert(at(1.4) > t.y + t.h, `${t.x},${t.z} 山 ${(at(1.4) - t.y).toFixed(2)}`); for (const u of [0, -0.3, -0.6]) assert(Math.abs(at(u) - t.y) < 0.12, `${t.x},${t.z} 手前 ${(at(u) - t.y).toFixed(2)}`); } });
+ok('道路と線路の幅のなかで、地面が盛り上がって道を隠さない', () => { for (const [l, hw] of L.net.roads.map((r) => [r.pts, r.w / 2]).concat(L.net.rails.map((r) => [r, 0.17]))) for (let i = 1; i + 1 < l.length; i++) { const [x, z] = l[i], dx = l[i + 1][0] - l[i - 1][0], dz = l[i + 1][1] - l[i - 1][1], q = Math.hypot(dx, dz) || 1; if (L.nearestPath(x, z).d < 1.6) continue; const c = L.height(x, z); for (const o of [-hw, hw]) assert(Math.abs(L.height(x - dz / q * o, z + dx / q * o) - c) < 0.09, `${x.toFixed(2)},${z.toFixed(2)}`); } });
 ok('板の下で地形が浮いたり突き抜けたりしない', () => { for (const e of L.edges) for (let i = 0; i <= 20; i++) for (const o of [-0.45, 0, 0.45]) { const p = e.atF(i / 20, o), g = L.height(p.x, p.z); assert(g < p.y + 0.055 && g > p.y - 0.13, `${e.from}>${e.to} ${i / 20} ${o}: ${(g - p.y).toFixed(3)}`); } });
 }
 ok('名前は最大3行・1行5文字以内、3行は例外だけ。金額は盤面の通貨で書く', () => { for (const D of [D1, D2, D3]) { const three = []; for (const t of D.tiles) { const l = titleLines(t.event.title); assert(l.length <= 3 && l.every((x) => x.length <= 5), t.id + l); if (l.length > 2) three.push(t.id); const a = amountText(t.event, currencyOf(D)); assert(a && !/undefined|NaN/.test(a), t.id); if (D === D3) assert(!/万|円/.test(a), a); if (D === D3 && t.event.type === 'money') assert(/^[+−]\$[\d,]+$/.test(a), a); } assert(three.length <= 3, three.join()); } });

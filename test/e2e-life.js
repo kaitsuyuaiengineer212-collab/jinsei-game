@@ -125,12 +125,13 @@ const emojiFn = () => {
             await wait(60);
             await check(name + '-picked');
             await press('#confirmBtn:not([disabled])', 0);
+          } else if (s.stage === 'choice' && s.ev.kind === 'house' && s.ev.step !== 'design' && ph.poor) { await press('#sheet .sh-btns .alt', 0); // お金が足りない家だけだった：地域まで戻って見送る
           } else if (s.stage === 'choice' && s.ev.kind === 'house' && s.ev.step !== 'design') {
             const n = await page.locator('#sheet .pick:not([disabled])').count();
             if (n) await press('#sheet .pick:not([disabled])', Math.min(n - 1, width >= 360 && width < 400 ? 1 : 0)); else await press('#sheet .sh-btns button:not([disabled])', 0);
           } else if (s.stage === 'choice' && s.ev.kind === 'house') {
             if (!ph.colored) { ph.colored = true; await press('#sheet .sws >> nth=1 >> .sw', 3); await wait(700); await check(name + '-colored'); }
-            await press('#confirmBtn:not([disabled])', 0);
+            if (await page.locator('#confirmBtn:not([disabled])').count()) await press('#confirmBtn:not([disabled])', 0); else { ph.poor = true; await press('#sheet .sh-btns .alt', 0); }
           } else if (s.stage === 'choice' && s.ev.kind === 'insurance') { // 1人目は全部入る、2人目は入らない
             if (width >= 360 && width < 400) { for (const i of [0, 1]) await press('#sheet .pick:not([disabled])', i); await wait(60); await check(name + '-picked'); if (!(await page.locator('#confirmBtn:not([disabled])').count())) await press('#sheet .sh-btns .alt', 0); await press('#confirmBtn:not([disabled])', 0); } else await press('#sheet .sh-btns .alt', 0);
           } else if (s.stage === 'choice' && await page.locator('#sheet .vs:not([disabled])').count()) { const n = await page.locator('#sheet .vs:not([disabled])').count(); await press('#sheet .vs:not([disabled])', Math.min(n - 1, PICK));

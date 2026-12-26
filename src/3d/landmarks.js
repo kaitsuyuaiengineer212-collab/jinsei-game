@@ -4,6 +4,7 @@
  *   北鎌倉の寺・学校
  */
 import * as THREE from 'three';
+import { EDGE } from './layout.js';
 import { std, rbox as rbox0, place, merge, hipRoofGeo, gableRoofGeo, gableFillGeo, curvedRoofGeo, toriiGroup, clockTexture, fieldTexture, broadleafGeo, pineGeo, trunkGeo } from './models.js';
 
 const C = {
@@ -12,6 +13,7 @@ const C = {
 };
 // 小さな部品は面取りを1段にして軽くする
 const rbox = (w, h, d, r) => (Math.max(w, h, d) > 0.7 && Math.min(w, h, d) > 0.2 ? rbox0(w, h, d, r, 2) : Math.min(w, h, d) < 0.045 ? new THREE.BoxGeometry(w, h, d) : rbox0(w, h, d, r, 1));
+const clearOf = (L, x, z) => ({ d: L.nearestPath(x, z).d - EDGE });
 const M = new Map();
 function mat(color, o) {
   const k = color + JSON.stringify(o || {});
@@ -92,32 +94,45 @@ export function buildLandmarks(env) {
     label('鎌倉駅', cx, y + 1.5, cz);
   }
 
-  // ===== 西鎌倉駅：懸垂式モノレールの高架駅（かまぼこ屋根のホーム） =====
-  {
-    const [cx, cz] = L.scenery.stationWest; // T00・T53 のマスを隠さない位置
-    const by = env.monoY(cx, cz);
-    const d = env.monoDir(cx, cz);
-    const ry = Math.atan2(d.x, d.z);
-    const W = frame(cx, cz, ry);
-    const deckY = by - 0.78;
-    add(rbox(0.9, 0.08, 1.9, 0.03), '#e8e4da', cx, deckY, cz, ry);
-    for (const s of [-1, 1]) { const [x, z] = W(s * 0.42, 0); add(rbox(0.03, 0.22, 1.85, 0.012), '#a9c4cf', x, deckY + 0.15, z, ry, { transparent: true, opacity: 0.6, roughness: 0.1 }); }
+  // ===== 懸垂式モノレールの高架駅（かまぼこ屋根のホーム）。両端の駅は、桁を駅舎の中で受けて終わらせる =====
+  // end：終点の駅で、線路が終わる向き（1＝monoDir の向き、-1＝逆）。途中の駅は 0
+  const monoStation = (cx, cz, name, end = 0) => {
+    const by = env.monoY(cx, cz), d = env.monoDir(cx, cz), ry = Math.atan2(d.x, d.z), W = frame(cx, cz, ry), deckY = by - 0.78, glass = { transparent: true, opacity: 0.6, roughness: 0.1 };
+    const part = (geo, c, lx, y, lz, o) => { const [x, z] = W(lx, lz); return add(geo, c, x, y, z, ry, o); };
+    part(rbox(0.9, 0.08, 1.9, 0.03), '#e8e4da', 0, deckY, 0);
+    for (const s of [-1, 1]) part(rbox(0.03, 0.22, 1.85, 0.012), '#a9c4cf', s * 0.42, deckY + 0.15, 0, glass);
     const vault = new THREE.CylinderGeometry(0.5, 0.5, 2.0, 24, 1, true, -Math.PI / 2, Math.PI);
     vault.rotateZ(Math.PI / 2); vault.rotateY(Math.PI / 2);
-    const vm = add(vault, '#2f7d74', cx, by - 0.05, cz, ry, { side: THREE.DoubleSide, roughness: 0.55 });
-    vm.scale.set(1, 0.55, 1);
-    for (const [lx, lz] of [[-0.4, -0.8], [0.4, -0.8], [-0.4, 0.8], [0.4, 0.8]]) {
-      const [x, z] = W(lx, lz);
-      const y0 = H(x, z);
-      add(rbox(0.1, deckY - y0, 0.1, 0.03), '#c7cbd1', x, (y0 + deckY) / 2, z);
+    part(vault, '#2f7d74', 0, by - 0.05, 0, { side: THREE.DoubleSide, roughness: 0.55 }).scale.set(1, 0.55, 1);
+    const legs = end ? [[-0.4, -end * 0.8], [0.4, -end * 0.8]] : [[-0.4, -0.8], [0.4, -0.8], [-0.4, 0.8], [0.4, 0.8]];
+    for (const [lx, lz] of legs) { const [x, z] = W(lx, lz), y0 = H(x, z); add(rbox(0.1, deckY - y0, 0.1, 0.03), '#c7cbd1', x, (y0 + deckY) / 2, z); }
+    if (end) {
+      // 終点の駅舎：地上の入口から屋根まで1棟。桁とホームはこの中に入って終わる
+      const lz = end * 1.2, [x, z] = W(0, lz), y0 = Math.min(H(x, z), H(...W(0.5, lz)), H(...W(-0.5, lz))) - 0.05, top = by + 0.34, h = top - y0;
+      part(rbox(1.2, h, 0.72, 0.05), '#f1ece0', 0, y0 + h / 2, lz);
+      part(rbox(1.3, 0.08, 0.82, 0.03), '#2f7d74', 0, top + 0.03, lz);
+      part(rbox(1.22, 0.07, 0.74, 0.02), '#2f7d74', 0, deckY - 0.02, lz);
+      for (const s of [-1, 1]) for (const [y, hh] of [[deckY + 0.42, 0.34], [(y0 + deckY) / 2 + 0.12, 0.26]]) part(rbox(0.02, hh, 0.44, 0.008), C.glass, s * 0.602, y, lz, { roughness: 0.2, metalness: 0.2 });
+      part(rbox(0.86, 0.34, 0.02, 0.008), C.glass, 0, deckY + 0.42, lz + end * 0.362, { roughness: 0.2, metalness: 0.2 });
+      part(rbox(0.5, 0.36, 0.03, 0.01), '#4a5a63', 0, H(x, z) + 0.2, lz + end * 0.362);
+      part(rbox(0.8, 0.04, 0.26, 0.015), '#2f7d74', 0, H(x, z) + 0.44, lz + end * 0.46);
+      part(rbox(0.5, 0.5, 0.02, 0.01), '#2b333a', 0, by - 0.3, lz - end * 0.362); // ホーム側の開口（車両止めの奥）
+      part(rbox(0.34, 0.12, 0.03, 0.01), '#e6b93e', 0, by - 0.42, lz - end * 0.378);
+      occupy(...W(0, lz), 0.75); occupy(...W(0, 0), 0.6); occupy(...W(0, -end * 0.7), 0.5);
+    } else {
+      // 階段室と地上の入口
+      const [sx, sz] = W(0.75, 0.3), sy = H(sx, sz);
+      add(rbox(0.36, deckY - sy + 0.2, 0.5, 0.05), '#e9e6df', sx, (sy + deckY + 0.2) / 2, sz, ry);
+      add(rbox(0.42, 0.04, 0.56, 0.02), '#2f7d74', sx, deckY + 0.22, sz, ry);
+      occupy(cx, cz, 0.6); occupy(sx, sz, 0.35);
     }
-    // 階段室と地上の入口
-    const [sx, sz] = W(0.75, 0.3);
-    const sy = H(sx, sz);
-    add(rbox(0.36, deckY - sy + 0.2, 0.5, 0.05), '#e9e6df', sx, (sy + deckY + 0.2) / 2, sz, ry);
-    add(rbox(0.42, 0.04, 0.56, 0.02), '#2f7d74', sx, deckY + 0.22, sz, ry);
-    occupy(cx, cz, 0.6); occupy(sx, sz, 0.35);
-    label('西鎌倉駅', cx, by + 0.55, cz);
+    label(name, cx, by + 0.55, cz);
+  };
+  {
+    const m = env.mono, a = m[5], b = m[m.length - 6];
+    monoStation(L.scenery.stationWest[0], L.scenery.stationWest[1], '西鎌倉駅');
+    monoStation(a.x, a.z, '大船駅（モノレール）', -1);
+    monoStation(b.x, b.z, '湘南江の島駅', 1);
   }
 
   // ===== 鶴岡八幡宮：段葛の先の鳥居、源平池、舞殿、大石段、楼門・回廊・本宮 =====
@@ -337,7 +352,7 @@ export function buildLandmarks(env) {
     // 参道の石段（地面の傾きに沿って、道の手前まで）
     for (let i = 0, d = gate ? 1.62 : 0.66; i < 16; i++, d += 0.15) {
       const [sx, sz] = W(0, d);
-      if (L.nearestPath(sx, sz).d < 0.74) break;
+      if (clearOf(L, sx, sz).d < 0.74) break;
       const sy = H(sx, sz);
       add(rbox(0.6, 0.09, 0.165, 0.01), i % 2 ? '#c9c4b6' : '#b5b0a3', sx, sy + 0.035, sz, ry);
       for (const e of [-0.35, 0.35]) { const [ex, ez] = W(e, d); add(rbox(0.07, 0.14, 0.17, 0.01), '#9c988c', ex, H(ex, ez) + 0.05, ez, ry); }
@@ -356,7 +371,7 @@ export function buildLandmarks(env) {
     // 体育館（かまぼこ屋根）・時計・プール・校門の桜
     { const [gx, gz] = W(-1.28, 0.05), gy = H(gx, gz); add(rbox(0.5, 0.36, 0.7, 0.03), '#efe6d2', gx, gy + 0.18, gz, ry); const v = new THREE.CylinderGeometry(0.29, 0.29, 0.76, 20, 1, false, 0, Math.PI); v.rotateZ(Math.PI / 2); v.rotateY(Math.PI / 2); v.scale(1, 0.5, 1); add(v, roofC, gx, gy + 0.35, gz, ry); occupy(gx, gz, 0.45); }
     { const [cx2, cz2] = W(0.75, 0.19); const cf = add(new THREE.CylinderGeometry(0.075, 0.075, 0.02, 20).rotateX(Math.PI / 2), '#ffffff', cx2, y + 0.77, cz2, ry); cf.name = 'clock'; add(rbox(0.012, 0.05, 0.024, 0.003), '#333b42', ...(() => { const [a, b] = W(0.75, 0.195); return [a, y + 0.79, b]; })(), ry); }
-    for (const lx of [-0.8, -0.45, 0.35]) { const [tx, tz] = W(lx, 0.52); if (L.nearestPath(tx, tz).d > 0.75) tree(tx, tz, 0.13, treeC); }
+    for (const lx of [-0.8, -0.45, 0.35]) { const [tx, tz] = W(lx, 0.52); if (clearOf(L, tx, tz).d > 0.75) tree(tx, tz, 0.13, treeC); }
     for (let f = 0; f < 3; f++) {
       for (const s of [-1, 1]) { const [wx, wz] = W(0, s * 0.302); add(rbox(1.8, 0.07, 0.01, 0.004), C.glass, wx, y + 0.14 + f * 0.19, wz, ry, { roughness: 0.2, metalness: 0.2 }); }
     }

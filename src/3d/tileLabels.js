@@ -7,14 +7,14 @@
 import * as THREE from 'three';
 import { TILE_STYLE, TILE_ICON, tileStyleKey, tileAmount, currencyOf } from './layout.js';
 
-// 文字の大きさの共通ルール（ワールド単位。帯の幅 0.9 ＝ 300px と見たときの px を併記）
+// 文字の大きさの共通ルール（ワールド単位。帯の幅 1.02 に合わせる）
 export const LABEL = {
-  size: 0.84,    // ラベルの一辺
-  title: 0.16,   // 名前 800
-  amount: 0.166, // 金額・給料・STOP 800
-  icon: 0.196,
+  size: 0.95,    // ラベルの一辺
+  title: 0.181,  // 名前 800
+  amount: 0.188, // 金額・給料・STOP 800
+  icon: 0.222,
   line: 1.05,    // 行の高さ
-  pillH: 0.186, pillPad: 0.05
+  pillH: 0.21, pillPad: 0.056
 };
 const CELL = 304, PX = CELL / LABEL.size; // 1ラベルの画素数
 const FAMILY = '"M PLUS Rounded 1c"', FALLBACK = '"Hiragino Maru Gothic ProN", "Hiragino Sans", "Yu Gothic", "Meiryo", "Noto Sans JP", sans-serif';

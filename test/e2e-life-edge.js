@@ -85,7 +85,11 @@ const ok = (c, m) => { if (c) pass++; else fail++; console.log((c ? '  ✔ ' : '
       const sold = await host.evaluate(() => { const e = document.querySelector('.k3d-house'); return e ? e.className + ' ' + e.textContent : ''; });
       ok(/sold/.test(sold), 'ゴール後も家が残り、売却済みと分かる：' + sold);
       // 資源：リセットと新しい家を繰り返しても増え続けない
-      const mem = () => host.evaluate(() => { const i = window.__jg.view.renderer.info.memory; return [i.geometries, i.textures]; });
+      const mem = () => host.evaluate(() => { // 部品は初めて映ったときに数えられるので、全部を一度描いてから数える（カメラの向きで結果が変わらない）
+        const v = window.__jg.view, l = []; v.scene.traverse((o) => { if (o.isMesh && o.frustumCulled) { o.frustumCulled = false; l.push(o); } });
+        v.renderer.render(v.scene, v.camera); l.forEach((o) => { o.frustumCulled = true; });
+        const i = v.renderer.info.memory; return [i.geometries, i.textures];
+      });
       const sizes = [];
       for (let i = 0; i < 4; i++) {
         await host.evaluate(() => { const b = document.querySelector('#resetGo'); if (b) b.click(); });
@@ -94,7 +98,7 @@ const ok = (c, m) => { if (c) pass++; else fail++; console.log((c ? '  ✔ ' : '
         await until(() => a.st.phase === 'lobby'); await wait(400); sizes.push((await mem()).join('/'));
         await host.click('#btnStart'); a.go(); await until(() => a.st.phase === 'over'); await wait(300);
       }
-      const grow = (k) => sizes[3].split('/')[k] - sizes[1].split('/')[k]; // 初めて映った場所の読み込みで1〜2個ふえるのは問題ない
+      const grow = (k) => sizes[3].split('/')[k] - sizes[1].split('/')[k];
       ok(grow(0) <= 2 && grow(1) <= 2, '4回あそび直しても3Dの部品が増え続けない（形/画像 ' + sizes.join(' → ') + '）');
       a.s.close(); await host.context().close();
     })();

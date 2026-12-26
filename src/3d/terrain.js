@@ -63,11 +63,11 @@ export function buildTerrain(L, opts = {}) {
     const ny = 1 / Math.hypot(gx, 1, gz);
     const s = z - coastZ(x);
     const n1 = noise(x * 0.9, z * 0.9), n2 = noise(x * 3.1 + 7, z * 3.1 - 3);
-    if (s > 0.05) {
+    if (s > 0.62 && y < 0.3) {
       tmp.copy(SEABED).lerp(C('#3f8fa6'), Math.min(1, s / 3));
-    } else if (s > -1.1 || y < 0.12) {
+    } else if ((s > -1.1 && y < 0.5) || y < 0.12) {
       tmp.copy(SAND).lerp(C('#f3e6bd'), n2 * 0.5);
-      if (s > -0.3) tmp.lerp(WET_SAND, smoothstep(-0.3, 0.05, s) * 0.8);
+      if (s > 0.2) tmp.lerp(WET_SAND, smoothstep(0.2, 0.5, s) * 0.8);
     } else {
       tmp.copy(zoneTint(x, z));
       // 草地のまだら（低周波ノイズで、明るい草地と濃い草地）
@@ -75,9 +75,9 @@ export function buildTerrain(L, opts = {}) {
       tmp.offsetHSL(0, -0.04, (n2 - 0.5) * 0.05);
       const aw = autumnW(x, z);
       const hi = smoothstep(1.0, 2.4, y);
-      const forest = FOREST_SPRING.clone().lerp(AUTUMN_FOREST, aw * 0.8);
+      const forest = FOREST_SPRING.clone().lerp(AUTUMN_FOREST, aw * 0.3);
       tmp.lerp(forest, hi * 0.8);
-      if (ny < 0.82) tmp.lerp(ROCK, smoothstep(0.82, 0.62, ny) * 0.6);
+      if (ny < 0.82) tmp.lerp(ROCK, smoothstep(0.76, 0.56, ny) * 0.55);
       for (const u of urban) {
         const d = Math.hypot(x - u[0], z - u[1]);
         if (d < u[2]) tmp.lerp(PAVE, smoothstep(u[2], u[2] * 0.55, d) * 0.8);
