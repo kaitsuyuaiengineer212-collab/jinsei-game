@@ -79,7 +79,7 @@ export function buildRibbon(L, renderer) {
   // ---------- 板 ----------
   const plates = new Mesher(), spots = [];
   for (const t of L.tiles) {
-    const c = L.tilePos(t.id), st = style(t), fill = shade(st.fill, -0.02, 1.16), edge = shade(st.fill, -0.2), lip = shade(st.fill, -0.07), rim = shade(st.fill, -0.1);
+    const c = L.tilePos(t.id), st = style(t), fill = shade(st.fill, -0.02, 1.16), edge = shade(st.fill, -0.2), lip = shade(st.fill, -0.07), rim = st.rim ? new THREE.Color(st.rim) : shade(st.fill, -0.1);
     if (roundR.has(t.id)) {
       const R = roundR.get(t.id), y = c.y + PLATE_TOP, ring = st.border ? new THREE.Color(st.border) : null, rings = [
         { pts: circle(c, R, y + SIDE), c: edge }, { pts: circle(c, R, y - BEVEL * 0.8), c: edge }, { pts: circle(c, R - BEVEL, y), c: lip }, { pts: circle(c, R - BEVEL, y), c: ring || rim, seam: true }

@@ -2,7 +2,7 @@
 /* phone-ui.js の場面の並び。撮影のたびに、はみ出し・押しやすさ・廃止した表示が残っていないかを調べる */
 module.exports = async ({ run, ok, wait }) => {
   const one = async (w, hh) => {
-    const c = await run(w, hh), { T, p, g, D, me, other, calls, shot, card, at, go, home, roll } = c, $ = (f, a) => p.evaluate(f, a);
+    const c = await run(w, hh), { T, p, g, D, me, other, calls, shot, card, at, go, home, villa, roll } = c, $ = (f, a) => p.evaluate(f, a);
     const until = async (f, a) => { for (let i = 0; i < 60; i++) { if (await $(f, a)) return true; await wait(50); } return false; };
     const spin = (v) => { g.testSpin = () => v; g.stage = 'await_spin'; g.pending = { purpose: 'move' }; g.doSpin(me.id, false); g.testSpin = null; g.resolveSpin(); g.emit(); };
     const job = (ab) => D.jobs.find((j) => j.ability.id === ab).id;
@@ -64,7 +64,7 @@ module.exports = async ({ run, ok, wait }) => {
     ok(await $(() => { const t = document.querySelector('#sheet').innerText; return /損失\s*−\$1,500/.test(t) && /自動車保険\s*\+\$1,200/.test(t) && /実際の支払い\s*−\$300/.test(t); }), T + '損失・保険・実際の支払いが1画面');
     home(); me.insurance.fire = undefined; go('T79', { money: 700 }, [1]); await shot('A-保険なし・約束手形');
     ok(g.owed(me).length === 2 && await $(() => /約束手形2枚/.test(document.querySelector('#sheet').innerText)), T + '足りない分は約束手形 ' + g.owed(me).length);
-    me.house = null; me.stock = { shares: 1, cost: 1000, realized: 0, trades: 1 }; go('T73'); await shot('株の取引');
+    me.properties = { primary: null, villa: null }; me.stock = { shares: 1, cost: 1000, realized: 0, trades: 1 }; go('T73'); await shot('株の取引');
     go('T78', {}, [8]); await shot('株価の変動と取引');
     ok(await $((v) => document.querySelector('#sheet').innerText.includes(v), '$' + g.market.price.toLocaleString('en-US')), T + '株価がサーバーと同じ');
     // ---- 仕事・家 ----
@@ -73,9 +73,18 @@ module.exports = async ({ run, ok, wait }) => {
     go(D.tiles.find((t) => t.event.review).id); if (g.stage !== 'choice') { g.advance(); } await shot('キャリアの見直し');
     await $(() => { const b = document.querySelectorAll('#sheet .pick:not([disabled])'); b[Math.min(1, b.length - 1)].click(); }); await shot('キャリアを選んだところ');
     go(D.tiles.find((t) => t.event.type === 'training').id, { with: () => card('C06') }); await shot('C-研修');
-    go('T47', { money: 30000 }); await shot('家-地域'); g.choose(me.id, false, g.event.options[0].key, g.event.id); await shot('家-大きさ'); g.choose(me.id, false, g.event.options.find((o) => !o.disabled).key, g.event.id); await shot('家-色と確認', 1500);
+    const pick = (key) => { const o = g.event.options.find((x) => !x.disabled && x.key.startsWith(key)); ok(o, T + '選べる：' + key + ' / ' + g.event.options.map((x) => x.key)); if (o) g.choose(me.id, false, o.key, g.event.id); g.emit(); };
+    const text = () => $(() => document.querySelector('#sheet').innerText.replace(/\s+/g, ' ')), drain = () => { for (let i = 0; i < 6 && g.event && g.event.options; i++) { const o = g.event.options.find((x) => ['skip', 'none', 'no'].includes(x.key)); if (!o) break; g.choose(me.id, false, o.key, g.event.id); } g.emit(); };
+    go('T47', { money: 30000 }); await shot('自宅-種類'); pick('k:house'); await shot('家-地域'); pick(''); await shot('家-大きさ'); pick(''); await shot('家-色と確認', 1500);
+    go('T47', { money: 30000 }); pick('k:condo'); await shot('マンション-確認', 1500); pick('buy'); ok(me.properties.primary && me.properties.primary.type === 'condo' && me.money === 21000, T + 'マンションを買った ' + me.money); await shot('マンションを買った', 900);
+    go('T56', { money: 5000 }); await shot('別荘-お金が足りない'); ok(!me.properties.villa && await $(() => /別荘は見送り：所持金が足りません/.test(document.body.innerText)), T + '足りないときは買えない理由が出る');
+    go('T56', { money: 40000 }); await shot('別荘-種類'); pick('v:'); await shot('別荘-確認', 1500); pick('buy'); ok(me.properties.villa, T + '別荘を買った'); await shot('別荘を買ったあとの保険'); drain();
+    // ---- 家族 ----
+    me.family = { relationship: 'single', partner: null, kids: 0 }; const m0 = 5000;
+    for (const [id, n] of [['T82', '出会い'], ['T83', '交際'], ['T84', '結婚'], ['T85', '家族']]) { go(id, { money: m0 }); await shot('家族-' + n); pick('yes'); if (g.stage === 'moving') { g.land(me); g.emit(); } await shot('家族-' + n + 'の結果'); }
+    ok(me.family.relationship === 'married' && me.family.kids >= 1 && me.money === m0, T + '家族が増えてもお金は変わらない ' + me.money);
     // ---- 閲覧 ----
-    at('T55', { money: 8200 }); home(); g.stage = 'await_spin'; g.askId = g.nid(); card('C01'); card('C04'); me.treasures = [{ id: 'R05', tileId: 'T75' }, { id: 'R02', tileId: 'T81' }]; me.insurance = { life: 'used', auto: 'active' }; me.stock = { shares: 2, cost: 2100, realized: 100, trades: 3 }; g.owed(me).length || me.debts.push({ id: 1, tileId: 'T54', principal: 1000, face: 1100, paid: false }); other.tileId = 'T55'; g.emit();
+    at('T55', { money: 8200 }); home(); villa(); g.stage = 'await_spin'; g.askId = g.nid(); card('C01'); card('C04'); me.treasures = [{ id: 'R05', tileId: 'T75' }, { id: 'R02', tileId: 'T81' }]; me.insurance = { life: 'used', auto: 'active' }; me.stock = { shares: 2, cost: 2100, realized: 100, trades: 3 }; g.owed(me).length || me.debts.push({ id: 1, tileId: 'T54', principal: 1000, face: 1100, paid: false }); other.tileId = 'T55'; g.emit();
     await wait(150); await shot('自分の番・使えるカードあり');
     await p.click('#nav [data-view=status]'); await shot('ステータス（資産の内訳）');
     const a = g.assetsOf(me); ok(a.estimate === a.cash + a.house + a.treasure + a.stock - a.due - a.debt && await $((v) => document.querySelector('.facts .total').innerText.includes(v), '$' + a.estimate.toLocaleString('en-US')), T + '純資産の見込みが内訳の合計');
@@ -84,7 +93,7 @@ module.exports = async ({ run, ok, wait }) => {
     const sent = JSON.stringify(calls);
     await p.click('.vw-tabs [data-view=map]'); await until(() => window.__jgmap && window.__jgmap.M.w > 0); await shot('マップ・全体', 500);
     const all = await $(() => { const m = window.__jgmap, M = m.M; return m.L.tiles.filter((t) => { const q = m.screen(t.id); return q[0] < 4 || q[1] < 4 || q[0] > M.w - 4 || q[1] > M.h - 4; }).map((t) => t.id); });
-    ok(!all.length, T + '最初に全82マスが見える（外：' + all + '）');
+    ok(!all.length, T + '最初に全86マスが見える（外：' + all + '）');
     // すべてのマスを、拡大して実際に押して開く
     const opened = await $(async () => { const m = window.__jgmap, cv = document.querySelector('.mp-cv'), bad = []; m.zoomBy(3); for (const t of m.L.tiles) { m.close(); m.M.ox += m.M.w / 2 - m.screen(t.id)[0]; m.M.oz += m.M.h / 2 - m.screen(t.id)[1]; const r = cv.getBoundingClientRect(), q = m.screen(t.id), o = { bubbles: true, pointerId: 1, isPrimary: true, clientX: r.left + q[0] + 3, clientY: r.top + q[1] - 3 }; cv.dispatchEvent(new PointerEvent('pointerdown', o)); cv.dispatchEvent(new PointerEvent('pointerup', o)); const h = document.querySelector('.mp-panel h3'); if (m.M.sel !== t.id || !h || h.textContent !== t.event.title) bad.push(t.id + '→' + m.M.sel); } m.close(); m.fitAll(); return bad; });
     ok(!opened.length, T + '全マスを押して詳細が開く ' + opened.slice(0, 6));
@@ -97,7 +106,7 @@ module.exports = async ({ run, ok, wait }) => {
     // 指2本で拡大しても、縦横の比は変わらない
     const pin = await $(() => { const m = window.__jgmap, cv = document.querySelector('.mp-cv'), r = cv.getBoundingClientRect(), k0 = m.M.k, f = (t, id, x, y) => cv.dispatchEvent(new PointerEvent(t, { bubbles: true, pointerId: id, clientX: r.left + x, clientY: r.top + y })); m.close(); f('pointerdown', 1, 100, 100); f('pointerdown', 2, 140, 140); f('pointermove', 1, 90, 90); f('pointermove', 1, 60, 60); f('pointermove', 2, 190, 190); f('pointerup', 1, 60, 60); f('pointerup', 2, 190, 190); const a = m.screen('T00'), b = m.screen('T30'), A = m.L.byId.get('T00').anchor, B = m.L.byId.get('T30').anchor; return [m.M.k / k0, Math.abs((b[0] - a[0]) / (B.x - A.x) - (b[1] - a[1]) / (B.z - A.z)), m.M.sel]; });
     ok(pin[0] > 1.5 && pin[1] < 1e-6 && pin[2] === null, T + '2本指で拡大・縦横比は固定・誤って開かない ' + pin);
-    await p.click('.mp-list-btn'); await shot('マップ・一覧', 200); ok(await $(() => document.querySelectorAll('.mp-row').length === 82), T + '一覧に82マス'); await p.click('.mp-list-btn');
+    await p.click('.mp-list-btn'); await shot('マップ・一覧', 200); ok(await $(() => document.querySelectorAll('.mp-row').length === 86), T + '一覧に86マス'); await p.click('.mp-list-btn');
     await $(() => window.__jgmap.fitAll()); me.tileId = 'T56'; me.progress = g.board.progressOf('T56', me.forkChoices); g.emit(); ok(await until(() => window.__jgmap.M.rel.at === 'T56'), T + 'サーバーの位置が変わると地図も変わる');
     await c.ctx.setOffline(true); ok(await until(() => !document.querySelector('.mp-sync').hidden), T + '切断中は「未同期」'); await shot('マップ・未同期', 200); await c.ctx.setOffline(false); ok(await until(() => document.querySelector('.mp-sync').hidden), T + '再接続で消える');
     ok(JSON.stringify(calls) === sent, T + 'マップの操作はサーバーに何も送らない');
@@ -105,7 +114,9 @@ module.exports = async ({ run, ok, wait }) => {
     // 古い保存（できごと）からの復帰
     await $(() => { const u = JSON.parse(localStorage.getItem('jg_ui')); u.view = 'log'; localStorage.setItem('jg_ui', JSON.stringify(u)); window.addEventListener('pagehide', () => 0); }); await p.reload(); ok(await until(() => window.__jg && window.__jg.state && document.querySelector('.vw-tabs [data-view=status]').getAttribute('aria-selected') === 'true' && !document.querySelector('#viewer').hidden), T + '以前の「できごと」の保存からはステータスに戻る'); await p.click('#vwClose');
     // ---- ゴールと結果 ----
-    go('T71', { money: 8200 }); await shot('ゴールの精算');
+    go('T71', { money: 8200 }); await shot('査定-はじめ'); ok(g.event.kind === 'appraisal' && await $(() => !document.querySelector('#spinBtn').disabled || /回/.test(document.querySelector('#sheet').innerText)), T + '査定のルーレットを自分で回せる');
+    for (let n = 1; g.event && g.event.kind === 'appraisal'; n++) { const x = me.properties[g.event.detail.slot]; g.doSpin(me.id, false); g.emit(); await shot('査定' + n + '-回転', 900); g.resolveSpin(); g.emit(); await shot('査定' + n + '-結果', 900); ok((await text()).includes('$' + x.appraisal.value.toLocaleString('en-US')), T + '査定額がサーバーと同じ'); g.advance(); g.emit(); }
+    await shot('ゴールの精算');
     ok(await $((v) => document.querySelector('.sh-num b').innerText === v, '$' + me.result.total.toLocaleString('en-US')), T + '精算の合計がサーバーと同じ');
     other.goaled = true; other.finishOrder = 2; other.result = { cash: 5000, sale: 0, treasure: 0, stock: 0, bonus: 1500, debt: 0, total: 6500 }; other.money = 6500; g.finish(); g.emit(); await shot('最終結果', 800);
     ok(await $(() => window.__vib === 0), T + '保存が残っていても振動しない');

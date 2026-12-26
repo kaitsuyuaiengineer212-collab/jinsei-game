@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   var J = window.JG, U = window.LifeUI, I = window.JGIcons, h = J.h, $ = J.$;
-  var BOARDS = ['kamakura-82-v3', 'kamakura-72-v2', 'kamakura-72-v1']; // 先頭が標準
+  var BOARDS = ['kamakura-86-v4', 'kamakura-82-v3', 'kamakura-72-v2', 'kamakura-72-v1']; // 先頭が標準
   var params = new URLSearchParams(location.search);
   var wantBoard = BOARDS.indexOf(params.get('board')) >= 0 ? params.get('board') : BOARDS[0]; // 新しく作る部屋の盤面（旧盤面は ?board=kamakura-72-v2 など）
   var socket = io({ reconnectionDelayMax: 4000 });
@@ -23,7 +23,7 @@
 
   // ---------- 盤面データと3D ----------
   // 部屋の盤面が分かってから読み込む（前の部屋が旧盤面なら、旧盤面のまま表示する）
-  var loading = null;
+  var loading = null, online = false, waitTimer = null, waited = null;
   function load(id) {
     if (loading) { if (loading !== id) location.reload(); return; }
     loading = id;
@@ -44,6 +44,7 @@
         view.on('contextlost', function () { switchTo2D('3D表示が止まったため、2D地図に切り替えました'); });
         view.on('frame', function (d) { window.__k3dDiag = d; drawMini(); watchFps(); });
         view.on('house', showHouseInfo);
+        view.on('estate', showEstateInfo);
         view.on('built', function () { J.Sfx.fanfare(); });
       } catch (e) {
         console.error(e);
@@ -111,6 +112,7 @@
     });
   }
   socket.on('connect', function () {
+    online = true; renderConn();
     var key = code && J.store.get('jg_hostkey_' + code);
     if (code && key) {
       var snap = state;
@@ -126,7 +128,7 @@
   });
   // 手札などを含む控え（中身はサーバーだけが読める暗号文）。サーバーが再起動したときに返す
   socket.on('host:vault', function (v) { if (code && typeof v === 'string') J.store.set('jg_vault_' + code, v); });
-  socket.on('disconnect', function () { $('#banner').textContent = '再接続中…'; });
+  socket.on('disconnect', function () { online = false; renderConn(); });
   var saveTimer = null;
   socket.on('state', function (st) {
     prev = state; state = st;
@@ -157,36 +159,37 @@
   function life() { return !!(state && state.ruleset === 'life'); }
 
   // ---------- HUD ----------
+  // 左上は、いまの番の人の「名前・車・職業・所持金」だけ
+  var hudWho = null, hudCash = null;
   function renderHud() {
-    var cur = J.findPlayer(state, state.currentId);
-    var t = L.byId.get(cur ? cur.tileId : 'T00');
-    $('#areaSeason').textContent = (ZONES[t.zone] || {}).season || '';
-    $('#hudArea').style.setProperty('--zc', zoneColor(t.zone));
-    $('#turnNo').textContent = state.phase === 'playing' ? 'ターン ' + state.turnId : state.phase === 'over' ? '結果発表' : '参加受付中';
-    var banner = $('#banner');
-    banner.textContent = J.statusText(state);
-    banner.classList.toggle('turn', state.phase === 'playing' && state.stage === 'await_spin');
-    var me = $('#hudMe');
+    var cur = state.phase === 'playing' ? J.findPlayer(state, state.currentId) : null, me = $('#hudMe');
     me.hidden = !cur;
     if (cur) {
       me.style.setProperty('--pc', cur.color);
-      var mc = $('#meCar'), key = J.carKey(cur, false);
+      var mc = $('#meCar'), key = J.carKey(cur, false), job = $('#meJob'), mm = $('#meMoney');
       if (mc.dataset.key !== key) { mc.dataset.key = key; J.clear(mc).appendChild(J.car(cur)); }
-      $('#meName').textContent = cur.name + 'さんの番';
-      $('#meJob').textContent = J.jobText(cur) + (life() ? '・手札' + cur.handCount + '枚' : '') + (cur.house && !cur.house.sold ? ' 🏡' : '');
-      $('#meTile').textContent = 'ゴールまで ' + cur.left + 'マス';
-      var mm = $('#meMoney');
-      J.clear(mm); mm.appendChild(h('small', null, '現金')); mm.appendChild(document.createTextNode(J.money(cur.money)));
-      mm.className = 'me-money' + (cur.money < 0 ? ' minus' : '');
-    }
-    $('#proxySpin').hidden = !(state.phase === 'playing' && state.stage === 'await_spin' && !state.event);
-    // 次の人と、いま効いているカードの効果
-    var nx = life() && state.phase === 'playing' ? state.players.filter(function (p) { return p.turnsUntil === 1; })[0] : null, mod = life() && state.mods && state.mods.moveAdd;
-    var ne = $('#meNext'); ne.hidden = !(nx || mod);
-    ne.textContent = (mod ? '出目 +' + mod + '　' : '') + (nx ? '次は ' + nx.name + 'さん' : '');
+      $('#meName').textContent = cur.name;
+      job.hidden = !cur.job; job.textContent = cur.job ? cur.job.name : '';
+      mm.textContent = J.money(cur.money);
+      mm.classList.toggle('minus', cur.money < 0);
+      if (hudWho !== cur.id) again(me, 'in'); else if (hudCash !== cur.money) again(mm, cur.money > hudCash ? 'up' : 'down');
+      hudWho = cur.id; hudCash = cur.money;
+    } else hudWho = null;
+    renderConn();
   }
-  function zoneColor(z) {
-    return { west: '#1f8a80', tebiro: '#3b73b0', ofuna: '#7660ad', kitakamakura: '#a8693f', yama: '#4d8f4f', coastwest: '#c4664a', shichiri: '#25809a', central: '#946238' }[z] || '#1f6b3a';
+  function again(el, c) { if (first) return; el.classList.remove('in', 'up', 'down'); void el.offsetWidth; el.classList.add(c); }
+  // 接続のお知らせと、代わりに回すボタン（本人のスマホがつながっていない・長く動きがないときだけ）
+  function renderConn() {
+    var el = $('#conn'), cur = state && state.phase === 'playing' ? J.findPlayer(state, state.currentId) : null, away = cur && !cur.connected;
+    var text = !online ? (state ? '再接続中…' : '接続中…') : !state ? '接続中…' : away ? cur.name + 'さんのスマホがつながっていません' : '';
+    if (el.textContent !== text) el.textContent = text;
+    el.hidden = !text;
+    var ask = state && state.phase === 'playing' && state.stage === 'await_spin' && !state.event ? state.askId || state.turnId : null;
+    if (ask !== waited) {
+      waited = ask; clearTimeout(waitTimer); $('#proxySpin').dataset.late = '';
+      if (ask) waitTimer = setTimeout(function () { $('#proxySpin').dataset.late = '1'; renderConn(); }, 30000);
+    }
+    $('#proxySpin').hidden = !(ask && (away || $('#proxySpin').dataset.late));
   }
 
   var playersOpen = false;
@@ -198,10 +201,10 @@
     state.players.forEach(function (p) {
       var name = h('div', { class: 'pname' }, p.name,
         p.goaled ? h('span', { class: 'tag goal' }, '🏁' + p.finishOrder + '着') : null,
-        !p.connected ? h('span', { class: 'tag' }, 'オフライン') : null);
+        !p.connected ? h('span', { class: 'tag' }, '切断') : null);
       box.appendChild(h('div', { class: 'prow' + (p.id === state.currentId ? ' turn' : '') + (p.connected ? '' : ' offline') },
         h('span', { class: 'pcar' }, J.car(p)),
-        h('div', { class: 'pinfo' }, name, h('div', { class: 'pjob' }, J.jobText(p) + '・' + (p.tileTitle || '') + (life() ? '・手札' + p.handCount : ''))),
+        h('div', { class: 'pinfo' }, name, p.job ? h('div', { class: 'pjob' }, p.job.name) : null),
         h('div', { class: 'pmoney ' + (p.money < 0 ? 'minus' : '') }, h('small', null, p.goaled ? '最終' : '現金'), J.money(p.money))));
     });
     var log = J.clear($('#log'));
@@ -226,7 +229,7 @@
   function kick(p) { if (confirm(p.name + 'さんを外しますか？')) socket.emit('host:kick', { pid: p.id }); }
 
   // ---------- ルーレット ----------
-  var purposeLabel = { move: '進むマス数', job: '職業', gamble: 'チャンス' };
+  var purposeLabel = { move: '進むマス数', job: '職業', gamble: 'チャンス', appraisal: '不動産査定' };
   function renderSpin() {
     var sp = state.spin;
     if (sp && sp.id !== wheel.lastSpinId) {
@@ -263,12 +266,12 @@
     $('#eventLayer').classList.toggle('wide', wide || big);
     $('#eventLayer').classList.toggle('big', big);
     // 住宅・働き方は項目が多いので、縦いっぱいに使う（その間だけ地図をしまう）
-    document.body.classList.toggle('ev-tall', !!(visible && state.stage === 'choice' && (ev.kind === 'house' || ev.kind === 'career')));
+    document.body.classList.toggle('ev-tall', !!(visible && state.stage === 'choice' && (ev.kind === 'house' || ev.kind === 'villa' || ev.kind === 'career')));
     document.body.classList.toggle('ev-on', !!visible);
     if (view) view.setInsetRight(visible && !wide && !big ? $('#eventLayer').getBoundingClientRect().width : 0);
-    if (!visible || ev.kind !== 'house' || !ev.detail || ev.detail.step !== 'design') dropPreview();
+    if (!visible || !ev.detail || !ev.detail.quote || state.stage !== 'choice') dropPreview();
     if (!visible) { lastEventKey = null; return; }
-    var key = ev.id + ':' + state.stage + (ev.detail && ev.detail.wall ? ev.detail.wall + ev.detail.roof : '');
+    var key = ev.id + ':' + state.stage + (ev.detail && ev.detail.wall ? ev.detail.wall + ev.detail.roof : '') + (ev.detail && ev.detail.unit || '');
     if (key === lastEventKey) return;
     var isNewEvent = !lastEventKey || lastEventKey.split(':')[0] !== String(ev.id);
     lastEventKey = key;
@@ -277,10 +280,12 @@
     card.className = 'event-card ' + (ev.tone || 'neutral');
     card.appendChild(h('div', { class: 'ev-who' }, h('span', { class: 'dot', style: { background: p.color } }, J.initial(p.name)), p.name + 'さん'));
     if (ev.kind === 'jobDone' && ev.detail) card.appendChild(U.jobCard(ev.detail.job));
-    else if (!(life() && state.stage === 'choice' && ev.detail)) card.appendChild(ev.icon ? h('div', { class: 'ev-icon' }, I.svg(ev.icon)) : h('div', { class: 'ev-emoji' }, ev.emoji || '✨'));
+    else if (ev.kind === 'family' || ev.kind === 'familyDone' || !(life() && ev.detail && (state.stage === 'choice' || ev.kind === 'appraisal' || ev.kind === 'appraisalDone'))) card.appendChild(ev.icon ? h('div', { class: 'ev-icon' }, I.svg(ev.icon)) : h('div', { class: 'ev-emoji' }, ev.emoji || '✨'));
     card.appendChild(h('div', { class: 'ev-title' }, ev.title));
     if (ev.text) card.appendChild(h('div', { class: 'ev-text' }, ev.text));
     if (ev.delta) card.appendChild(h('div', { class: 'ev-delta ' + (ev.delta > 0 ? 'plus' : 'minus') }, J.delta(ev.delta)));
+    if (ev.kind === 'appraisal' && ev.detail) { card.appendChild(U.facts([['基準査定額', U.yen(ev.detail.base), 'strong']])); card.appendChild(U.appraisalTable(ev.detail.table)); }
+    if (ev.kind === 'appraisalDone' && ev.detail) card.appendChild(U.appraisalView(ev.detail));
     if (ev.kind === 'goal' && ev.detail && ev.detail.result) card.appendChild(U.facts(U.resultRows(ev.detail.result)));
     if (ev.note && ev.kind !== 'jobDone') card.appendChild(h('div', { class: 'ev-note' }, ev.note));
     var rich = life() && state.stage === 'choice' && ev.detail && choicePanel(card, ev);
@@ -302,7 +307,7 @@
     var btns = h('div', { class: 'ev-btns' });
     if (state.stage === 'event' && !ev.auto) btns.appendChild(h('button', { class: 'ghost', onclick: function () { socket.emit('host:next', { eventId: ev.id }); } }, '次へ ▶'));
     if (state.stage === 'await_spin') btns.appendChild(h('button', { class: 'ghost', onclick: function () { socket.emit('host:spin', { askId: state.askId }); } }, '代わりに回す'));
-    var plain = life() && state.stage === 'choice' && !rich, listed = plain || (rich && ['jobPick', 'insurance', 'stock'].indexOf(ev.kind) < 0 && !(ev.detail && ev.detail.step === 'design')); // 一覧の行を押せるときは、残りの操作だけ並べる
+    var plain = life() && state.stage === 'choice' && !rich, listed = plain || (rich && ['jobPick', 'insurance', 'stock'].indexOf(ev.kind) < 0 && !(ev.detail && ev.detail.quote)); // 一覧の行を押せるときは、残りの操作だけ並べる
     if (listed) btns.appendChild(h('small', { class: 'ev-hint' }, '代わりに選ぶときは、項目を押します'));
     if (state.stage === 'choice' && ev.options) ev.options.filter(function (o) { return !listed || (!plain && (o.key === 'back' || o.key === 'skip')); }).forEach(function (o) {
       btns.appendChild(h('button', { class: 'ghost', disabled: !!o.disabled, onclick: function () { socket.emit('host:choose', { key: o.key, eventId: ev.id }); } }, (o.short || o.label) + '（代理）'));
@@ -334,25 +339,26 @@
       card.appendChild(h('div', { class: 'ev-stock' }, h('div', null, h('small', null, '今の株価'), h('b', null, U.yen(d.price)), d.last ? U.move(d.last.delta) : null), U.spark(d.history, 200, 70)));
       return true;
     }
-    if (ev.kind !== 'house') return false;
-    if (d.step !== 'design') {
+    if (ev.kind !== 'house' && ev.kind !== 'villa') return false;
+    if (!d.quote) {
       card.appendChild(h('div', { class: 'ev-list' }, ev.options.filter(function (o) { return o.key !== 'back' && o.key !== 'skip'; }).map(function (o) {
         var q = o.quote;
-        return listRow(ev, o, q ? '点検 ' + U.short(q.maintenance) + '×2・売却 ' + U.short(q.resale) + '・損益 ' + U.signed(q.profit) : o.text, '');
+        return listRow(ev, o, q && q.table ? 'ゴールの査定 ' + U.yen(q.low) + '〜' + U.yen(q.high) + (o.left ? '・あと' + o.left + '棟' : '') : q ? '点検 ' + U.short(q.maintenance) + '×2・売却 ' + U.short(q.resale) + '・損益 ' + U.signed(q.profit) : o.text, '');
       })));
       return true;
     }
-    var H = def.housing, q = d.quote, w = U.colorOf(def, 'wallColors', d.wall), f = U.colorOf(def, 'roofColors', d.roof), P = J.findPlayer(state, ev.playerId);
+    var H = def.housing, q = d.quote, own = d.step === 'design', w = own && U.colorOf(def, 'wallColors', d.wall), f = own && U.colorOf(def, 'roofColors', d.roof), P = J.findPlayer(state, ev.playerId);
     var box = housePrev ? housePrev.box : h('div', { class: 'ev-house' });
     card.appendChild(box);
-    var look = { regionId: d.regionId, gradeId: d.gradeId, wall: w.hex, roof: f.hex, color: P ? P.color : '#fff' };
+    var look = Object.assign({ color: P ? P.color : '#fff', name: P ? P.name : '' }, own ? { regionId: d.regionId, gradeId: d.gradeId, wall: w.hex, roof: f.hex } : { estate: d.unit || d.listingId });
     if (housePrev) housePrev.set(look);
     else {
       var v = view ? K3D.createHousePreview(look) : null;
       if (v) { box.appendChild(v.canvas); v.start(); housePrev = { box: box, set: v.set, dispose: v.dispose }; }
-      else { var flat = function (o) { J.clear(box).appendChild(U.houseSvg(o.gradeId, o.wall, o.roof)); }; flat(look); housePrev = { box: box, set: flat, dispose: function () {} }; }
+      else { var flat = function (o) { J.clear(box).appendChild(o.estate ? U.estateSvg(o.estate) : U.houseSvg(o.gradeId, o.wall, o.roof)); }; flat(look); housePrev = { box: box, set: flat, dispose: function () {} }; }
     }
-    card.appendChild(h('div', { class: 'ev-colors' }, h('i', { style: { background: w.hex } }), '外壁 ' + w.name, h('i', { style: { background: f.hex } }), '屋根 ' + f.name));
+    if (own) card.appendChild(h('div', { class: 'ev-colors' }, h('i', { style: { background: w.hex } }), '外壁 ' + w.name, h('i', { style: { background: f.hex } }), '屋根 ' + f.name));
+    if (q.table) { card.appendChild(U.facts(U.termRows(q))); return true; }
     card.appendChild(U.facts([['購入額', U.yen(q.price), 'strong'], ['点検（2回分）', U.yen(q.maintenance * 2)], ['ゴールで売却', U.yen(q.resale)], ['差引の損益', U.signed(q.profit), 'up'], ['買ったあとの所持金', U.yen(q.balance)]]));
     return !!H;
   }
@@ -368,6 +374,12 @@
     if (!hs || !def.housing) return;
     var r = def.housing.regions.filter(function (x) { return x.id === hs.regionId; })[0], g = def.housing.grades.filter(function (x) { return x.id === hs.gradeId; })[0];
     toast(p.name + 'さんの家：' + (r ? r.name : '') + '・' + (g ? g.name : '') + (hs.sold ? '（売却済み）' : ''));
+  }
+
+  // マンションの旗・別荘の表札
+  function showEstateInfo(o) {
+    var p = J.findPlayer(state, o.playerId), x = p && p.properties && p.properties[o.slot];
+    if (x) toast(p.name + 'さんの' + U.SLOT[o.slot] + '：' + x.name + (x.sold ? '（売却済み）' : ''));
   }
 
   // ---------- 演出：サーバーが確定した出来事を、番号ごとに1回だけ再生する ----------
@@ -386,6 +398,8 @@
       if (seenFx[f.id]) return;
       seenFx[f.id] = 1;
       if (f.type === 'house') { if (view) view.playHouse(f.playerId); else J.Sfx.fanfare(); }
+      else if (f.type === 'estate') { J.Sfx.fanfare(); if (view) view.playEstate(f.playerId, f.propertyId); }
+      else if (f.type === 'family') { J.Sfx.fanfare(); if (view) view.playFamily(f.playerId, f.join); if (f.join === 'married' || f.join === 'kids') party(40); }
       else if (f.type === 'goal') { J.Sfx.fanfare(); party(90); }
       else if (f.type === 'job') { J.Sfx.fanfare(); party(60); }
       else if (f.type === 'treasure') { J.Sfx.fanfare(); party(30); }

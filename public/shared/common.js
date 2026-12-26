@@ -68,7 +68,7 @@
   function jobText(p) {
     if (p && p.job && p.job.ability) { // ルール第2版：給料は固定額か3段階
       var v = p.job.salary;
-      if (cur) return p.job.name + '／' + (v.type === 'fixed' ? cur.fmt(v.amount) : cur.list(v.bands));
+      if (cur) return p.job.name + '／' + (v.type === 'fixed' ? cur.fmt(v.amount) : cur.fmt(v.bands[0]) + '〜' + cur.fmt(v.bands[2]));
       return p.job.name + '／' + (v.type === 'fixed' ? v.amount : v.bands.join('・')) + '万';
     }
     return p && p.job ? p.job.emoji + ' ' + p.job.name + '／' + p.job.salary + '万' : '無職';
@@ -88,6 +88,7 @@
     switch (state.stage) {
       case 'await_spin':
         if (purpose === 'job') return me ? 'ルーレットを回して職業を決めよう！' : who + 'の職業をルーレットで決めるよ！';
+        if (purpose === 'appraisal') return me ? '不動産を査定しよう！' : who + 'の不動産査定';
         if (purpose === 'gamble') return me ? '運命のルーレットを回そう！' : who + 'の運命のルーレット！';
         return me ? 'あなたの番！' : who + 'の番！スマホで回してね';
       case 'spinning': return 'ルーレット回転中…';
@@ -392,7 +393,7 @@
     }
     var kids = Math.max(0, p.kids || 0);
     for (var k = 0; k < Math.min(kids, 4); k++) peg(2 + k, 7, KID_COLORS[k % KID_COLORS.length]);
-    if (p.married) peg(1, 8.6, '#ff7eb3');
+    if (rides(p)) peg(1, 8.6, '#ff7eb3');
     peg(0, 10.5, '#f7f5ff');
     var t = s('text', { x: heads[0].x, y: heads[0].y + 0.6, 'text-anchor': 'middle', 'dominant-baseline': 'central', class: 'car-initial' });
     t.textContent = initial(p.name);
@@ -407,11 +408,12 @@
     svg.appendChild(s('defs', null, grads));
     parts.forEach(function (el) { svg.appendChild(el); });
     var label = s('title');
-    label.textContent = (p.name || '') + 'の車' + (p.married ? '・配偶者' : '') + (kids ? '・子ども' + kids + '人' : '');
+    label.textContent = (p.name || '') + 'の車' + (p.married ? '・配偶者' : rides(p) ? '・パートナー' : '') + (kids ? '・子ども' + kids + '人' : '');
     svg.insertBefore(label, svg.firstChild);
     return svg;
   }
-  function carKey(p, flip) { return [p.color, p.name, !!p.married, p.kids || 0, !!flip].join('|'); }
+  function rides(p) { return !!(p.married || (p.family && p.family.relationship === 'partner')); } // となりに乗る人がいるか
+  function carKey(p, flip) { return [p.color, p.name, rides(p), p.kids || 0, !!flip].join('|'); }
 
   // ---------- 紙吹雪 ----------
   function confetti(root, n) {

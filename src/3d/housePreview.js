@@ -1,6 +1,7 @@
 // 選んでいる家の3Dプレビュー（スマホと大画面で共通）
 import * as THREE from 'three';
-import { makeHouse, LOT } from './house.js';
+import { makeHouse } from './house.js';
+import { makeEstate, estateSpec } from './estates.js';
 
 export function createHousePreview(o) {
   let renderer;
@@ -20,11 +21,15 @@ export function createHousePreview(o) {
   const pivot = new THREE.Group(); scene.add(pivot);
   const lawn = new THREE.Mesh(new THREE.CylinderGeometry(0.72, 0.75, 0.05, 48), new THREE.MeshStandardMaterial({ color: '#8fc163', roughness: 1 }));
   lawn.position.y = -0.026; lawn.receiveShadow = true; pivot.add(lawn);
-  let house = null, raf = 0, yaw = 0.5, drag = null, idle = 0, last = 0;
+  let house = null, far = 1, eye = 0.24, raf = 0, yaw = 0.5, drag = null, idle = 0, last = 0;
   const still = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function drop() { if (!house) return; pivot.remove(house); if (house.geometry) house.geometry.dispose(); else house.userData.dispose(); house = null; }
   function set(x) {
-    if (house) { pivot.remove(house); house.geometry.dispose(); }
-    house = makeHouse(x.regionId, x.gradeId, x.wall, x.roof, x.color);
+    drop();
+    house = x.estate ? makeEstate(x.estate, x.color) : makeHouse(x.regionId, x.gradeId, x.wall, x.roof, x.color);
+    // 別荘・マンションは敷地が広いので、少し引いて全体を見せる
+    const s = x.estate ? estateSpec(x.estate) : null; far = s ? (s.top > 1.2 ? 1.75 : 1.42) : 1; eye = s ? s.top * 0.42 : 0.24;
+    lawn.scale.set(s ? 1.5 : 1, 1, s ? 1.5 : 1); Object.assign(sun.shadow.camera, { left: -far, right: far, top: far, bottom: -far }); sun.shadow.camera.updateProjectionMatrix();
     pivot.add(house);
   }
   set(o);
@@ -41,12 +46,12 @@ export function createHousePreview(o) {
     if (cv.dataset.s !== w + 'x' + h) { cv.dataset.s = w + 'x' + h; renderer.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); }
     if (!still && drag == null && idle > 1.5) yaw += dt * 0.35;
     pivot.rotation.y = yaw;
-    cam.position.set(0, 1.5, 2.35); cam.lookAt(0, 0.24, 0);
+    cam.position.set(0, eye + 1.26 * far, 2.35 * far); cam.lookAt(0, eye, 0);
     renderer.render(scene, cam);
   }
   return {
     canvas: cv, set,
     start() { last = performance.now(); raf = requestAnimationFrame(frame); },
-    dispose() { cancelAnimationFrame(raf); if (house) house.geometry.dispose(); lawn.geometry.dispose(); lawn.material.dispose(); renderer.dispose(); renderer.forceContextLoss && renderer.forceContextLoss(); }
+    dispose() { cancelAnimationFrame(raf); drop(); lawn.geometry.dispose(); lawn.material.dispose(); renderer.dispose(); renderer.forceContextLoss && renderer.forceContextLoss(); }
   };
 }

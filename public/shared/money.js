@@ -28,5 +28,9 @@
       signedList: function (a) { return a.map(sg).join('／') + '万円'; }
     };
   }
-  return { make: make, usd: make('USD'), yen: make('JPY') };
+  // 給与ルーレットの区切り。支払い（サーバー）と表（画面）が同じ定義を使う
+  var PAY_ROLLS = [[1, 3], [4, 7], [8, 10]];
+  var bandOf = function (r) { return r <= PAY_ROLLS[0][1] ? 0 : r <= PAY_ROLLS[1][1] ? 1 : 2; };
+  var rollText = function (k) { return PAY_ROLLS[k][0] + '〜' + PAY_ROLLS[k][1]; };
+  return { make: make, usd: make('USD'), yen: make('JPY'), PAY_ROLLS: PAY_ROLLS, bandOf: bandOf, rollText: rollText };
 });

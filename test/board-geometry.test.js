@@ -3,9 +3,10 @@
 const fs = require('fs'), path = require('path'), assert = require('assert'), esbuild = require('esbuild');
 const load = (f) => { const r = esbuild.buildSync({ entryPoints: [path.join(__dirname, '../src/3d', f)], bundle: true, write: false, format: 'cjs', platform: 'node', logLevel: 'error' }), m = { exports: {} }; new Function('module', 'exports', 'require', r.outputFiles[0].text)(m, m.exports, require); return m.exports; };
 const { buildLayout, RIBBON_W, PLATE_TOP, PLATE_T, TILE_STYLE, TILE_ICON, tileStyleKey, currencyOf } = load('layout.js'), { titleLines, LABEL, amountText } = load('tileLabels.js');
+const { planPlots } = load('props.js');
 const def = (n) => JSON.parse(fs.readFileSync(path.join(__dirname, '../public/shared/boards', n + '.json')));
-const D2 = def('kamakura-72-v2'), D1 = def('kamakura-72-v1'), D3 = def('kamakura-82-v3'), O = buildLayout(D1);
-const USD = currencyOf(D3), BOARDS = [[D2, 72, 62], [D3, 82, 72]];
+const D2 = def('kamakura-72-v2'), D1 = def('kamakura-72-v1'), D3 = def('kamakura-82-v3'), D4 = def('kamakura-86-v4'), O = buildLayout(D1);
+const USD = currencyOf(D3), BOARDS = [[D2, 72, 62], [D3, 82, 72], [D4, 86, 76]];
 let L;
 let n = 0;
 const ok = (name, f) => { f(); n++; console.log('  ok', name); };
@@ -43,12 +44,26 @@ ok('トンネルの上に山があり、坑口の手前は平ら', () => { for (
 ok('道路と線路の幅のなかで、地面が盛り上がって道を隠さない', () => { for (const [l, hw] of L.net.roads.map((r) => [r.pts, r.w / 2]).concat(L.net.rails.map((r) => [r, 0.17]))) for (let i = 1; i + 1 < l.length; i++) { const [x, z] = l[i], dx = l[i + 1][0] - l[i - 1][0], dz = l[i + 1][1] - l[i - 1][1], q = Math.hypot(dx, dz) || 1; if (L.nearestPath(x, z).d < 1.6) continue; const c = L.height(x, z); for (const o of [-hw, hw]) assert(Math.abs(L.height(x - dz / q * o, z + dx / q * o) - c) < 0.09, `${x.toFixed(2)},${z.toFixed(2)}`); } });
 ok('板の下で地形が浮いたり突き抜けたりしない', () => { for (const e of L.edges) for (let i = 0; i <= 20; i++) for (const o of [-0.45, 0, 0.45]) { const p = e.atF(i / 20, o), g = L.height(p.x, p.z); assert(g < p.y + 0.055 && g > p.y - 0.13, `${e.from}>${e.to} ${i / 20} ${o}: ${(g - p.y).toFixed(3)}`); } });
 }
-ok('名前は最大3行・1行5文字以内、3行は例外だけ。金額は盤面の通貨で書く', () => { for (const D of [D1, D2, D3]) { const three = []; for (const t of D.tiles) { const l = titleLines(t.event.title); assert(l.length <= 3 && l.every((x) => x.length <= 5), t.id + l); if (l.length > 2) three.push(t.id); const a = amountText(t.event, currencyOf(D)); assert(a && !/undefined|NaN/.test(a), t.id); if (D === D3) assert(!/万|円/.test(a), a); if (D === D3 && t.event.type === 'money') assert(/^[+−]\$[\d,]+$/.test(a), a); } assert(three.length <= 3, three.join()); } });
+ok('マンションと別荘は5棟とも地図にあり、道・線路・マスの帯・宅地・お互いと重ならず、土地は平ら', () => {
+  const M = buildLayout(D4); planPlots(M); assert.deepEqual(M.estates.map((e) => e.id), ['condo', 'coast-0', 'coast-1', 'hill-0', 'hill-1']); for (const r of ['west', 'tebiro', 'yama']) assert.equal(M.plots[r].length, 8, r);
+  const inside = (e, x, z, m) => Math.abs(x - e.x) < e.hx + m && Math.abs(z - e.z) < e.hz + m;
+  const walk = (l, hw, f) => { for (let i = 1; i < l.length; i++) { const [ax, az] = l[i - 1], [bx, bz] = l[i], n = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / 0.05)); for (let k = 0; k <= n; k++) f(ax + (bx - ax) * k / n, az + (bz - az) * k / n, hw); } };
+  for (const e of M.estates) {
+    for (const g of M.edges) for (let i = 0; i <= 20; i++) { const p = g.atF(i / 20); assert(!inside(e, p.x, p.z, RIBBON_W / 2), `${e.id} と ${g.from}>${g.to}`); }
+    for (const r of M.net.roads) walk(r.pts, r.w / 2, (x, z, w) => assert(!inside(e, x, z, w), e.id + ' と道')); for (const r of M.net.rails) walk(r, 0.17, (x, z, w) => assert(!inside(e, x, z, w), e.id + ' と線路'));
+    for (const o of M.estates) assert(o === e || Math.abs(o.x - e.x) > o.hx + e.hx || Math.abs(o.z - e.z) > o.hz + e.hz, e.id + o.id); for (const [k, l] of Object.entries(M.plots)) l.forEach((q, i) => assert(!inside(e, q.x, q.z, 0.4), `${e.id} と ${k}-${i}`));
+    for (const u of [-1, 0, 1]) for (const v of [-1, 0, 1]) { const y = M.height(e.x + u * e.hx * 0.95, e.z + v * e.hz * 0.95); assert(Math.abs(y - (e.y - 0.05)) < 0.03, `${e.id} の土地 ${(y - e.y).toFixed(3)}`); }
+  }
+});
+ok('若宮大路は、八幡宮や池の土地に埋もれない（道の両端と中央の高さがそろう）', () => {
+  const M = buildLayout(D4); planPlots(M); for (let z = 0.3; z < 7; z += 0.1) { const c = M.height(4.95, z); for (const x of [4.55, 5.35]) assert(M.height(x, z) - c < 0.04, `z=${z.toFixed(1)} x=${x} ${(M.height(x, z) - c).toFixed(3)}`); }
+});
+ok('名前は最大3行・1行5文字以内、3行は例外だけ。金額は盤面の通貨で書く', () => { for (const D of [D1, D2, D3, D4]) { const three = []; for (const t of D.tiles) { const l = titleLines(t.event.title); assert(l.length <= 3 && l.every((x) => x.length <= 5), t.id + l); if (l.length > 2) three.push(t.id); const a = amountText(t.event, currencyOf(D)); assert(a && !/undefined|NaN/.test(a), t.id); if (D === D3) assert(!/万|円/.test(a), a); if (D === D3 && t.event.type === 'money') assert(/^[+−]\$[\d,]+$/.test(a), a); } assert(three.length <= 3, three.join()); } });
 ok('板の厚みと高さは指示書の範囲（帯の幅に対して 0.10〜0.16・0.18〜0.22）', () => { const r = [PLATE_T / RIBBON_W, PLATE_TOP / RIBBON_W]; console.log('     厚み', r[0].toFixed(3), '高さ', r[1].toFixed(3)); assert(r[0] >= 0.1 && r[0] <= 0.16 && r[1] >= 0.18 && r[1] <= 0.22); });
 ok('どの種類にも色と専用アイコンがあり、文字と地の明るさの差は 4.5 以上', () => {
   const lum = (h) => { const c = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };
   const cr = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
   const Icons = require('../public/shared/icons.js');
-  for (const t of D3.tiles) { const s = TILE_STYLE[tileStyleKey(t.event)]; assert(s && TILE_ICON[t.event.type], t.id); assert(cr(s.fill, s.ink) >= 4.5, t.event.type + ' ' + cr(s.fill, s.ink).toFixed(2)); if (s.pill) assert(cr(s.pill, '#ffffff') >= 4.5); assert(Icons.has ? Icons.has(TILE_ICON[t.event.type]) : true, TILE_ICON[t.event.type]); }
+  for (const t of D4.tiles) { const s = TILE_STYLE[tileStyleKey(t.event)]; assert(s && TILE_ICON[t.event.type], t.id); assert(cr(s.fill, s.ink) >= 4.5, t.event.type + ' ' + cr(s.fill, s.ink).toFixed(2)); if (s.pill) assert(cr(s.pill, '#ffffff') >= 4.5); assert(Icons.has ? Icons.has(TILE_ICON[t.event.type]) : true, TILE_ICON[t.event.type]); }
 });
 console.log(`盤面の形: ${n}件すべて成功`);

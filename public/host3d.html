@@ -20,16 +20,19 @@
     <canvas class="fallback" id="fallback" hidden></canvas>
   </div>
 
-  <!-- 左上：エリア・ターン -->
-  <div class="hud hud-area" id="hudArea">
-    <div class="area-name" id="turnNo">準備中</div>
-    <div class="area-sub" id="areaSeason">春</div>
+  <!-- 左上：いまの番の人（名前・車・職業・所持金だけ） -->
+  <div class="hud hud-me" id="hudMe" hidden>
+    <span class="pcar" id="meCar"></span>
+    <div class="me-info">
+      <div class="me-top"><span class="me-name" id="meName"></span><span class="me-job" id="meJob" hidden></span></div>
+      <div class="me-money" id="meMoney"></div>
+    </div>
   </div>
 
-  <!-- 上中央：状況 -->
-  <div class="hud hud-status" id="banner">接続中…</div>
+  <!-- 接続のお知らせ（困ったときだけ出る） -->
+  <div class="hud hud-conn" id="conn" role="status">接続中…</div>
 
-  <!-- 右上：ルーム・操作・現在の手番 -->
+  <!-- 右上：ルーム・操作 -->
   <div class="hud-right-col">
     <div class="hud hud-room">
       <button class="qr-mini" id="qrMiniBtn" title="参加用QRを大きく表示"><img id="qrSmall" alt="参加用QRコード"></button>
@@ -38,16 +41,6 @@
       <button class="hud-btn" id="btnSound" title="効果音ON/OFF">🔊</button>
       <button class="hud-btn" id="btnFull" title="全画面">⛶</button>
       <button class="hud-btn" id="btnReset" title="最初からやり直す">↺</button>
-    </div>
-    <div class="hud hud-me" id="hudMe" hidden>
-      <span class="pcar" id="meCar"></span>
-      <div class="me-info">
-        <div class="me-name" id="meName"></div>
-        <div class="me-job" id="meJob"></div>
-        <div class="me-tile" id="meTile"></div>
-        <div class="me-next" id="meNext" hidden></div>
-      </div>
-      <div class="me-money" id="meMoney"></div>
     </div>
   </div>
 
@@ -97,7 +90,7 @@
       <div class="lobby-right">
         <div class="lobby-kicker" id="boardSize">人生ゲーム・鎌倉</div>
         <h1>スマホでQRを読み込んで参加！</h1>
-        <p class="muted">西鎌倉駅から鎌倉駅まで。仕事を選び、カードを使い、好きな街に家を建てよう。お宝や株で、最後の資産が変わる。1〜8人。</p>
+        <p class="muted">西鎌倉駅から鎌倉駅まで。仕事を選び、好きな街に住まいを持とう。家族、お宝、株。最後の査定まで、だれが勝つかわからない。1〜8人。</p>
         <div class="lobby-code">ルームコード <b id="lobbyCode">----</b></div>
         <div class="chips" id="chips"></div>
         <button class="pink start-btn" id="btnStart" disabled>ゲームスタート！</button>

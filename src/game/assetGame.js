@@ -136,6 +136,10 @@ class AssetGame extends LifeGame {
     const list = this.insOffers(p, t);
     if (!list.length) { f.msg = '住宅を持っていないので対象外です'; return; }
     if (!list.some((x) => p.money >= x.premium)) { f.msg = '保険料に足りないので見送りました'; this.note(p, 'info', '保険は見送り', '保険料に所持金が足りませんでした'); return; }
+    this.askInsurance(p, list, t.event.title);
+    return 'wait';
+  }
+  askInsurance(p, list, title) {
     const priv = [];
     for (let m = 1; m < 1 << list.length; m++) {
       const s = list.filter((_, i) => m & (1 << i)), cost = s.reduce((a, x) => a + x.premium, 0), balance = p.money - cost;
@@ -143,11 +147,10 @@ class AssetGame extends LifeGame {
     }
     this.ask(p, 'insurance', {
       event: {
-        kind: 'insurance', title: t.event.title, text: '対応する出費に1回だけ、自動で使われます', options: [{ key: 'no', label: '加入しない' }],
+        kind: 'insurance', title, text: '対応する出費に1回だけ、自動で使われます', options: [{ key: 'no', label: '加入しない' }],
         detail: { offers: list.map(({ id, name, premium, loss, cover, event, iconKey }) => ({ id, name, premium, loss, cover, event, iconKey })) }
       }, priv, def: 'no', ms: MS.trade
     }, { ids: list.map((x) => x.id) });
-    return 'wait';
   }
   on_insurance(p, key, d) {
     const f = this.flow;

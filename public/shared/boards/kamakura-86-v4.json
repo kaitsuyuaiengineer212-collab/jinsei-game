@@ -1,0 +1,2841 @@
+{
+ "boardId": "kamakura-86-v4",
+ "boardVersion": 4,
+ "status": "active",
+ "language": "ja",
+ "startTileId": "T00",
+ "goalTileId": "T71",
+ "unit": "abstract board-space; not latitude/longitude/meters",
+ "currency": "USD",
+ "startMoney": 5000,
+ "zones": [
+  {
+   "id": "west",
+   "label": "西鎌倉",
+   "tileIds": [
+    "T00",
+    "T01",
+    "T02",
+    "T03",
+    "T04",
+    "T05",
+    "T06",
+    "T07",
+    "T08",
+    "T09",
+    "T10",
+    "T11"
+   ],
+   "season": "春"
+  },
+  {
+   "id": "tebiro",
+   "label": "手広",
+   "tileIds": [
+    "T12",
+    "T72",
+    "T13",
+    "T14",
+    "T15",
+    "T16",
+    "T17",
+    "T18",
+    "T19",
+    "T20",
+    "T21",
+    "T22"
+   ],
+   "season": "初夏"
+  },
+  {
+   "id": "ofuna",
+   "label": "大船",
+   "tileIds": [
+    "T82",
+    "T23",
+    "T24",
+    "T25",
+    "T26",
+    "T27",
+    "T28"
+   ],
+   "season": "夏"
+  },
+  {
+   "id": "kitakamakura",
+   "label": "北鎌倉",
+   "tileIds": [
+    "T29",
+    "T73",
+    "T30",
+    "T74",
+    "T31",
+    "T32",
+    "T83",
+    "T75",
+    "T33"
+   ],
+   "season": "秋"
+  },
+  {
+   "id": "yama",
+   "label": "鎌倉山",
+   "tileIds": [
+    "T34",
+    "T35",
+    "T84",
+    "T36",
+    "T37",
+    "T38",
+    "T39",
+    "T40",
+    "T41",
+    "T42",
+    "T43",
+    "T44",
+    "T45",
+    "T46",
+    "T47"
+   ],
+   "season": "春"
+  },
+  {
+   "id": "coastwest",
+   "label": "腰越・鎌倉高校周辺",
+   "tileIds": [
+    "T48",
+    "T49",
+    "T76",
+    "T50",
+    "T51",
+    "T52",
+    "T77",
+    "T53",
+    "T54",
+    "T55",
+    "T78"
+   ],
+   "season": "夏"
+  },
+  {
+   "id": "shichiri",
+   "label": "七里ガ浜・稲村ヶ崎",
+   "tileIds": [
+    "T56",
+    "T85",
+    "T57",
+    "T58",
+    "T59",
+    "T79",
+    "T60",
+    "T61"
+   ],
+   "season": "夏"
+  },
+  {
+   "id": "central",
+   "label": "由比ヶ浜・若宮大路・鎌倉駅",
+   "tileIds": [
+    "T62",
+    "T63",
+    "T64",
+    "T65",
+    "T66",
+    "T80",
+    "T67",
+    "T81",
+    "T68",
+    "T69",
+    "T70",
+    "T71"
+   ],
+   "season": "秋"
+  }
+ ],
+ "jobs": [
+  {
+   "id": "J01",
+   "name": "会社員",
+   "field": "ビジネス",
+   "category": "business",
+   "payType": "fixed",
+   "fixedSalary": 2000,
+   "iconKey": "job-office",
+   "ability": {
+    "id": "bonus",
+    "name": "ボーナス",
+    "trigger": "move",
+    "text": "移動ルーレットで5か10を出すと、次の給料が2倍",
+    "limit": 1,
+    "on": [
+     5,
+     10
+    ]
+   }
+  },
+  {
+   "id": "J02",
+   "name": "医師",
+   "field": "医療",
+   "category": "medical",
+   "payType": "fixed",
+   "fixedSalary": 2100,
+   "iconKey": "job-doctor",
+   "ability": {
+    "id": "allowance",
+    "name": "特別手当",
+    "trigger": "pay",
+    "text": "就職後2回目の給料日に +$1,300",
+    "limit": 1,
+    "payNo": 2,
+    "amount": 1300
+   }
+  },
+  {
+   "id": "J03",
+   "name": "研究者",
+   "field": "研究・教育",
+   "category": "edu",
+   "payType": "fixed",
+   "fixedSalary": 2200,
+   "iconKey": "job-research",
+   "ability": {
+    "id": "retryMove",
+    "name": "再実験",
+    "trigger": "move",
+    "text": "移動ルーレットで1〜3を出したとき、回し直せる",
+    "limit": 1,
+    "on": [
+     1,
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "id": "J04",
+   "name": "大学教授",
+   "field": "研究・教育",
+   "category": "edu",
+   "payType": "fixed",
+   "fixedSalary": 2000,
+   "iconKey": "job-professor",
+   "ability": {
+    "id": "everyPay",
+    "name": "教授手当",
+    "trigger": "pay",
+    "text": "給料日のたびに +$300",
+    "limit": null,
+    "amount": 300
+   }
+  },
+  {
+   "id": "J05",
+   "name": "高校の先生",
+   "field": "研究・教育",
+   "category": "edu",
+   "payType": "fixed",
+   "fixedSalary": 2000,
+   "iconKey": "job-teacher",
+   "ability": {
+    "id": "moveMoney",
+    "name": "補習手当",
+    "trigger": "move",
+    "text": "移動ルーレットで1〜3を出すと +$700",
+    "limit": 3,
+    "on": [
+     1,
+     2,
+     3
+    ],
+    "amount": 700
+   }
+  },
+  {
+   "id": "J06",
+   "name": "弁護士",
+   "field": "法律",
+   "category": "law",
+   "payType": "variable",
+   "payBands": [
+    1100,
+    2100,
+    3000
+   ],
+   "iconKey": "job-lawyer",
+   "ability": {
+    "id": "payRoll",
+    "name": "最低報酬保証",
+    "trigger": "pay",
+    "text": "給与ルーレットで1〜3を出すと +$800",
+    "limit": 2,
+    "on": [
+     1,
+     2,
+     3
+    ],
+    "amount": 800
+   }
+  },
+  {
+   "id": "J07",
+   "name": "アニメーター",
+   "field": "クリエイティブ",
+   "category": "creative",
+   "payType": "fixed",
+   "fixedSalary": 2000,
+   "iconKey": "job-animator",
+   "ability": {
+    "id": "moveMoney",
+    "name": "制作報酬",
+    "trigger": "move",
+    "text": "移動ルーレットで偶数を出すと +$400",
+    "limit": 5,
+    "on": [
+     2,
+     4,
+     6,
+     8,
+     10
+    ],
+    "amount": 400
+   }
+  },
+  {
+   "id": "J08",
+   "name": "デザイナー",
+   "field": "クリエイティブ",
+   "category": "creative",
+   "payType": "variable",
+   "payBands": [
+    1200,
+    2100,
+    3000
+   ],
+   "iconKey": "job-designer",
+   "ability": {
+    "id": "payRoll",
+    "name": "デザイン料",
+    "trigger": "pay",
+    "text": "給与ルーレットで4〜7を出すと +$400",
+    "limit": 3,
+    "on": [
+     4,
+     5,
+     6,
+     7
+    ],
+    "amount": 400
+   }
+  },
+  {
+   "id": "J09",
+   "name": "タレント",
+   "field": "エンターテインメント",
+   "category": "stage",
+   "payType": "variable",
+   "payBands": [
+    700,
+    1800,
+    3600
+   ],
+   "iconKey": "job-talent",
+   "ability": {
+    "id": "payRoll",
+    "name": "人気ボーナス",
+    "trigger": "pay",
+    "text": "給与ルーレットで9か10を出すと +$1,500",
+    "limit": 1,
+    "on": [
+     9,
+     10
+    ],
+    "amount": 1500
+   }
+  },
+  {
+   "id": "J10",
+   "name": "ダンサー",
+   "field": "エンターテインメント",
+   "category": "stage",
+   "payType": "variable",
+   "payBands": [
+    1000,
+    2000,
+    3000
+   ],
+   "iconKey": "job-dancer",
+   "ability": {
+    "id": "moveMoney",
+    "name": "公演ボーナス",
+    "trigger": "move",
+    "text": "移動ルーレットで7〜10を出すと +$400",
+    "limit": 4,
+    "on": [
+     7,
+     8,
+     9,
+     10
+    ],
+    "amount": 400
+   }
+  },
+  {
+   "id": "J11",
+   "name": "俳優",
+   "field": "エンターテインメント",
+   "category": "stage",
+   "payType": "variable",
+   "payBands": [
+    800,
+    2000,
+    3400
+   ],
+   "iconKey": "job-actor",
+   "ability": {
+    "id": "retryPay",
+    "name": "オーディション再挑戦",
+    "trigger": "pay",
+    "text": "給与ルーレットで1〜3を出したとき、回し直せる",
+    "limit": 1,
+    "on": [
+     1,
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "id": "J12",
+   "name": "動画クリエイター",
+   "field": "デジタル",
+   "category": "digital",
+   "payType": "variable",
+   "payBands": [
+    600,
+    2000,
+    3600
+   ],
+   "iconKey": "job-video",
+   "ability": {
+    "id": "moveMoney",
+    "name": "大バズ",
+    "trigger": "move",
+    "text": "移動ルーレットで10を出すと +$1,000",
+    "limit": 1,
+    "on": [
+     10
+    ],
+    "amount": 1000
+   }
+  },
+  {
+   "id": "J13",
+   "name": "サッカー選手",
+   "field": "スポーツ",
+   "category": "sports",
+   "payType": "variable",
+   "payBands": [
+    1000,
+    2200,
+    3400
+   ],
+   "iconKey": "job-soccer",
+   "ability": {
+    "id": "moveStep",
+    "name": "スプリント",
+    "trigger": "move",
+    "text": "移動ルーレットで9か10を出すと、さらに2マス進む",
+    "limit": 2,
+    "on": [
+     9,
+     10
+    ],
+    "steps": 2
+   }
+  },
+  {
+   "id": "J14",
+   "name": "パティシエ",
+   "field": "職人",
+   "category": "craft",
+   "payType": "fixed",
+   "fixedSalary": 2100,
+   "iconKey": "job-patissier",
+   "ability": {
+    "id": "turnMoney",
+    "name": "人気商品発売",
+    "trigger": "turn",
+    "text": "就職後3・6・9回目の自分の番で +$400",
+    "limit": 3,
+    "turns": [
+     3,
+     6,
+     9
+    ],
+    "amount": 400
+   }
+  },
+  {
+   "id": "J15",
+   "name": "花火職人",
+   "field": "職人",
+   "category": "craft",
+   "payType": "variable",
+   "payBands": [
+    1200,
+    2000,
+    3000
+   ],
+   "iconKey": "job-firework",
+   "ability": {
+    "id": "payRoll",
+    "name": "大成功",
+    "trigger": "pay",
+    "text": "給与ルーレットで8〜10を出すと +$600",
+    "limit": 2,
+    "on": [
+     8,
+     9,
+     10
+    ],
+    "amount": 600
+   }
+  },
+  {
+   "id": "J16",
+   "name": "宇宙飛行士",
+   "field": "宇宙関連",
+   "category": "space",
+   "payType": "fixed",
+   "fixedSalary": 2300,
+   "iconKey": "job-astronaut",
+   "ability": {
+    "id": "moveStep",
+    "name": "ロケットブースト",
+    "trigger": "move",
+    "text": "移動ルーレットで1を出すと、さらに5マス進む",
+    "limit": 1,
+    "on": [
+     1
+    ],
+    "steps": 5
+   }
+  },
+  {
+   "id": "J17",
+   "name": "個人投資家",
+   "field": "金融",
+   "category": "finance",
+   "payType": "variable",
+   "payBands": [
+    200,
+    2000,
+    3900
+   ],
+   "iconKey": "job-investor",
+   "ability": {
+    "id": "linkPay",
+    "name": "連動収益",
+    "trigger": "pay",
+    "text": "最初の給料日に、直前の番の人の直近給料の半額を上乗せ（最大$1,500・相手は減らない）",
+    "limit": 1,
+    "payNo": 1,
+    "max": 1500
+   }
+  }
+ ],
+ "housing": {
+  "definitionVersion": 2,
+  "maxPerPlayer": 1,
+  "fictionalPrices": true,
+  "plotsPerRegion": 8,
+  "regions": [
+   {
+    "id": "west",
+    "name": "西鎌倉",
+    "note": "バランス型",
+    "defaultWall": "ivory",
+    "defaultRoof": "charcoal"
+   },
+   {
+    "id": "tebiro",
+    "name": "手広",
+    "note": "買いやすい",
+    "defaultWall": "sand",
+    "defaultRoof": "redbrown"
+   },
+   {
+    "id": "yama",
+    "name": "鎌倉山",
+    "note": "資産が残りやすい",
+    "defaultWall": "sage",
+    "defaultRoof": "deepgreen"
+   }
+  ],
+  "grades": [
+   {
+    "id": "compact",
+    "name": "コンパクト"
+   },
+   {
+    "id": "standard",
+    "name": "スタンダード"
+   },
+   {
+    "id": "premium",
+    "name": "ゆとりのある住宅"
+   }
+  ],
+  "prices": {
+   "west": {
+    "compact": {
+     "purchase": 10000,
+     "maintenance": 400,
+     "resale": 11600
+    },
+    "standard": {
+     "purchase": 13000,
+     "maintenance": 600,
+     "resale": 15300
+    },
+    "premium": {
+     "purchase": 16000,
+     "maintenance": 900,
+     "resale": 19200
+    }
+   },
+   "tebiro": {
+    "compact": {
+     "purchase": 8000,
+     "maintenance": 400,
+     "resale": 9400
+    },
+    "standard": {
+     "purchase": 11000,
+     "maintenance": 600,
+     "resale": 13100
+    },
+    "premium": {
+     "purchase": 14000,
+     "maintenance": 900,
+     "resale": 17000
+    }
+   },
+   "yama": {
+    "compact": {
+     "purchase": 12000,
+     "maintenance": 400,
+     "resale": 13800
+    },
+    "standard": {
+     "purchase": 15000,
+     "maintenance": 600,
+     "resale": 17500
+    },
+    "premium": {
+     "purchase": 18000,
+     "maintenance": 900,
+     "resale": 21400
+    }
+   }
+  },
+  "wallColors": [
+   {
+    "id": "ivory",
+    "name": "アイボリー",
+    "hex": "#f8f1dd"
+   },
+   {
+    "id": "sand",
+    "name": "サンドベージュ",
+    "hex": "#e3cda4"
+   },
+   {
+    "id": "bluegrey",
+    "name": "淡いブルーグレー",
+    "hex": "#c3d2de"
+   },
+   {
+    "id": "sage",
+    "name": "セージグリーン",
+    "hex": "#bccfb0"
+   }
+  ],
+  "roofColors": [
+   {
+    "id": "charcoal",
+    "name": "チャコール",
+    "hex": "#454a52"
+   },
+   {
+    "id": "redbrown",
+    "name": "赤茶",
+    "hex": "#9a4b35"
+   },
+   {
+    "id": "deepgreen",
+    "name": "深緑",
+    "hex": "#2f5a45"
+   },
+   {
+    "id": "slate",
+    "name": "ブルーグレー",
+    "hex": "#58738c"
+   }
+  ]
+ },
+ "finishBonus": [
+  2000,
+  1200,
+  800,
+  500,
+  500,
+  500,
+  500,
+  500
+ ],
+ "landmarkNote": "Motifs are approximate placement; not real-world navigation or actual school geometry.",
+ "tiles": [
+  {
+   "id": "T00",
+   "zone": "west",
+   "anchor": {
+    "x": -11,
+    "z": 2
+   },
+   "next": [
+    "T01"
+   ],
+   "landmarkMotifs": [
+    "湘南モノレール西鎌倉駅"
+   ],
+   "event": {
+    "title": "西鎌倉駅から出発",
+    "tileLabel": "スタート",
+    "type": "start"
+   }
+  },
+  {
+   "id": "T01",
+   "zone": "west",
+   "anchor": {
+    "x": -12.3,
+    "z": 2
+   },
+   "next": [
+    "T02"
+   ],
+   "landmarkMotifs": [],
+   "event": {
+    "title": "街角の朝市",
+    "tileLabel": "掘り出し物を売る",
+    "type": "money",
+    "delta": 600,
+    "tags": [
+     "local"
+    ]
+   }
+  },
+  {
+   "id": "T02",
+   "zone": "west",
+   "anchor": {
+    "x": -13.6,
+    "z": 1.8
+   },
+   "next": [
+    "T03"
+   ],
+   "landmarkMotifs": [],
+   "event": {
+    "title": "空中散歩の思い出",
+    "tileLabel": "乗り物の思い出を話そう",
+    "type": "talk",
+    "prompt": "好きな乗り物や旅の思い出を一つ。パスもOK。"
+   }
+  },
+  {
+   "id": "T03",
+   "zone": "west",
+   "anchor": {
+    "x": -14.3,
+    "z": 0.6
+   },
+   "next": [
+    "T04"
+   ],
+   "landmarkMotifs": [
+    "西鎌倉並木通り（沿道）"
+   ],
+   "event": {
+    "title": "靴の修理",
+    "tileLabel": "長く使うために修理",
+    "type": "money",
+    "delta": -500
+   }
+  },
+  {
+   "id": "T04",
+   "zone": "west",
+   "anchor": {
+    "x": -14.2,
+    "z": -0.8
+   },
+   "next": [
+    "T05"
+   ],
+   "landmarkMotifs": [
+    "西鎌倉並木通り"
+   ],
+   "event": {
+    "title": "並木の写真展",
+    "tileLabel": "写真が入選",
+    "type": "money",
+    "delta": 800
+   }
+  },
+  {
+   "id": "T05",
+   "zone": "west",
+   "anchor": {
+    "x": -13.4,
+    "z": -2
+   },
+   "next": [
+    "T06"
+   ],
+   "landmarkMotifs": [],
+   "event": {
+    "title": "地域フリーマーケット",
+    "tileLabel": "品物が売れた",
+    "type": "money",
+    "delta": 1000,
+    "tags": [
+     "local"
+    ]
+   }
+  },
+  {
+   "id": "T06",
+   "zone": "west",
+   "anchor": {
+    "x": -12,
+    "z": -2.3
+   },
+   "next": [
+    "T07"
+   ],
+   "landmarkMotifs": [
+    "西鎌倉小学校（外観モチーフ）"
+   ],
+   "event": {
+    "title": "勉強の準備",
+    "tileLabel": "ノートと本を購入",
+    "type": "money",
+    "delta": -400
+   }
+  },
+  {
+   "id": "T07",
+   "zone": "west",
+   "anchor": {
+    "x": -10.6,
+    "z": -2.7
+   },
+   "next": [
+    "T08"
+   ],
+   "landmarkMotifs": [],
+   "event": {
+    "title": "友人のお手伝い",
+    "tileLabel": "お礼にカードをもらう",
+    "type": "card"
+   }
+  },
+  {
+   "id": "T08",
+   "zone": "west",
+   "anchor": {
+    "x": -9.4,
+    "z": -3.5
+   },
+   "next": [
+    "T09"
+   ],
+   "landmarkMotifs": [],
+   "event": {
+    "title": "将来の仕事を決める",
+    "tileLabel": "3つの候補から選ぶ",
+    "type": "job",
+    "stop": true
+   }
+  },
+  {
+   "id": "T09",
+   "zone": "west",
+   "anchor": {
+    "x": -9.4,
+    "z": -4.9
+   },
+   "next": [
+    "T10"
+   ],
+   "landmarkMotifs": [
+    "県道304号線沿い"
+   ],
+   "event": {
+    "title": "暮らしの整理",
+    "tileLabel": "不要品を整理",
+    "type": "money",
+    "delta": 500
+   }
+  },
+  {
+   "id": "T10",
+   "zone": "west",
+   "anchor": {
+    "x": -10.5,
+    "z": -5.8
+   },
+   "next": [
+    "T11"
+   ],
+   "landmarkMotifs": [],
+   "event": {
+    "title": "最初の給料日",
+    "tileLabel": "職業の給料",
+    "type": "pay"
+   }
+  },
+  {
+   "id": "T11",
+   "zone": "west",
+   "anchor": {
+    "x": -11.9,
+    "z": -6.1
+   },
+   "next": [
+    "T12"
+   ],
+   "landmarkMotifs": [],
+   "event": {
+    "title": "自転車の点検",
+    "tileLabel": "メンテナンス代",
+    "type": "money",
+    "delta": -800
+   }
+  },
+  {
+   "id": "T12",
+   "zone": "tebiro",
+   "anchor": {
+    "x": -12,
+    "z": -7.5
+   },
+   "next": [
+    "T72"
+   ],
+   "landmarkMotifs": [
+    "手広中学校（外観モチーフ）"
+   ],
+   "event": {
+    "title": "手広の思い出",
+    "tileLabel": "懐かしい話をしよう",
+    "type": "talk",
+    "prompt": "学生時代の楽しい思い出を一つ。パスもOK。"
+   }
+  },
+  {
+   "id": "T13",
+   "zone": "tebiro",
+   "anchor": {
+    "x": -12,
+    "z": -9
+   },
+   "next": [
+    "T14",
+    "T18"
+   ],
+   "landmarkMotifs": [],
+   "event": {
+    "title": "手広の分岐",
+    "tileLabel": "地域活動／創作挑戦",
+    "type": "fork",
+    "stop": true,
+    "options": [
+     {
+      "key": "community",
+      "to": "T14",
+      "label": "地域活動コース"
+     },
+     {
+      "key": "creative",
+      "to": "T18",
+      "label": "創作挑戦コース"
+     }
+    ]
+   }
+  },
+  {
+   "id": "T14",
+   "zone": "tebiro",
+   "anchor": {
+    "x": -13.3,
+    "z": -9.6
+   },
+   "next": [
+    "T15"
+   ],
+   "landmarkMotifs": [],
+   "event": {
+    "title": "地域の活動",
+    "tileLabel": "活動に協力したお礼",
+    "type": "money",
+    "delta": 600,
+    "tags": [
+     "local"
+    ]
+   }
+  },
+  {
+   "id": "T15",
+   "zone": "tebiro",
+   "anchor": {
+    "x": -13.5,
+    "z": -11
+   },
+   "next": [
+    "T16"
+   ],
+   "landmarkMotifs": [],
+   "event": {
+    "title": "日用品の買い物",
+    "tileLabel": "必要な物を購入",
+    "type": "money",
+    "delta": -500
+   }
+  },
+  {
+   "id": "T16",
+   "zone": "tebiro",
+   "anchor": {
+    "x": -12.6,
+    "z": -12.2
+   },
+   "next": [
+    "T17"
+   ],
+   "landmarkMotifs": [],
+   "event": {
+    "title": "地域企画の成功",
+    "tileLabel": "企画の謝礼",
+    "type": "money",
+    "delta": 1000,
+    "tags": [
+     "local"
+    ]
+   }
+  },
+  {
+   "id": "T17",
+   "zone": "tebiro",
+   "anchor": {
+    "x": -11.1,
+    "z": -12.4
+   },
+   "next": [
+    "T22"
+   ],
+   "landmarkMotifs": [],
+   "event": {
+    "title": "手づくり市",
+    "tileLabel": "売上が伸びた",
+    "type": "money",
+    "delta": 700,
+    "tags": [
+     "local"
+    ]
+   }
+  },
+  {
+   "id": "T18",
+   "zone": "tebiro",
+   "anchor": {
+    "x": -10.6,
+    "z": -9.2
+   },
+   "next": [
+    "T19"
+   ],
+   "landmarkMotifs": [],
+   "event": {
+    "title": "新企画の試運転",
+    "tileLabel": "出目6以上で成功",
+    "type": "chance",
+    "threshold": 6,
+    "win": 2400,
+    "lose": -800
+   }
+  },
+  {
+   "id": "T19",
+   "zone": "tebiro",
+   "anchor": {
+    "x": -9.35,
+    "z": -9.8
+   },
+   "next": [
+    "T20"
+   ],
+   "landmarkMotifs": [],
+   "event": {
+    "title": "機材の整備",
+    "tileLabel": "追加の費用",
+    "type": "money",
+    "delta": -800
+   }
+  },
+  {
+   "id": "T20",
+   "zone": "tebiro",
+   "anchor": {
+    "x": -8.8,
+    "z": -11.1
+   },
+   "next": [
+    "T21"
+   ],
+   "landmarkMotifs": [],
+   "event": {
+    "title": "展示の反響",
+    "tileLabel": "奇数で成功",
+    "type": "chance",
+    "parity": "odd",
+    "win": 2000,
+    "lose": -400
+   }
+  },
+  {
+   "id": "T21",
+   "zone": "tebiro",
+   "anchor": {
+    "x": -8.6,
+    "z": -12.5
+   },
+   "next": [
+    "T22"
+   ],
+   "landmarkMotifs": [],
+   "event": {
+    "title": "短期の依頼",
+    "tileLabel": "作業のお礼",
+    "type": "money",
+    "delta": 800,
+    "tags": [
+     "local"
+    ]
+   }
+  },
+  {
+   "id": "T22",
+   "zone": "tebiro",
+   "anchor": {
+    "x": -9.8,
+    "z": -12.6
+   },
+   "next": [
+    "T82"
+   ],
+   "landmarkMotifs": [
+    "手広交差点モチーフ（県道304号・32号）"
+   ],
+   "event": {
+    "title": "地域コース合流",
+    "tileLabel": "給料日",
+    "type": "pay",
+    "stageUp": 1
+   }
+  },
+  {
+   "id": "T23",
+   "zone": "ofuna",
+   "anchor": {
+    "x": -9,
+    "z": -14
+   },
+   "next": [
+    "T24"
+   ],
+   "landmarkMotifs": [],
+   "event": {
+    "title": "駅前のランチ",
+    "tileLabel": "食事代",
+    "type": "money",
+    "delta": -400
+   }
+  },
+  {
+   "id": "T24",
+   "zone": "ofuna",
+   "anchor": {
+    "x": -8.3,
+    "z": -15.3
+   },
+   "next": [
+    "T25"
+   ],
+   "landmarkMotifs": [],
+   "event": {
+    "title": "新しい技能",
+    "tileLabel": "技術の報酬",
+    "type": "money",
+    "delta": 1000
+   }
+  },
+  {
+   "id": "T25",
+   "zone": "ofuna",
+   "anchor": {
+    "x": -7.1,
+    "z": -16.1
+   },
+   "next": [
+    "T26"
+   ],
+   "landmarkMotifs": [
+    "大船駅周辺"
+   ],
+   "event": {
+    "title": "技能を磨く",
+    "tileLabel": "研修する？",
+    "type": "training"
+   }
+  },
+  {
+   "id": "T26",
+   "zone": "ofuna",
+   "anchor": {
+    "x": -5.7,
+    "z": -16.1
+   },
+   "next": [
+    "T27"
+   ],
+   "landmarkMotifs": [],
+   "event": {
+    "title": "臨時の仕事",
+    "tileLabel": "出目6以上で成功",
+    "type": "chance",
+    "threshold": 6,
+    "win": 2000,
+    "lose": -500
+   }
+  },
+  {
+   "id": "T27",
+   "zone": "ofuna",
+   "anchor": {
+    "x": -4.3,
+    "z": -15.9
+   },
+   "next": [
+    "T28"
+   ],
+   "landmarkMotifs": [],
+   "event": {
+    "title": "ちょっとした贈り物",
+    "tileLabel": "贈り物のカードを引く",
+    "type": "card"
+   }
+  },
+  {
+   "id": "T28",
+   "zone": "ofuna",
+   "anchor": {
+    "x": -3,
+    "z": -15.1
+   },
+   "next": [
+    "T29"
+   ],
+   "landmarkMotifs": [],
+   "event": {
+    "title": "大船の給料日",
+    "tileLabel": "給料日とキャリア見直し",
+    "type": "pay",
+    "stop": true,
+    "review": true
+   }
+  },
+  {
+   "id": "T29",
+   "zone": "kitakamakura",
+   "anchor": {
+    "x": -1.9,
+    "z": -14.2
+   },
+   "next": [
+    "T73"
+   ],
+   "landmarkMotifs": [],
+   "event": {
+    "title": "緑の道",
+    "tileLabel": "お気に入りの景色を話そう",
+    "type": "talk",
+    "prompt": "好きな季節や風景を一つ。パスもOK。"
+   }
+  },
+  {
+   "id": "T30",
+   "zone": "kitakamakura",
+   "anchor": {
+    "x": -0.7,
+    "z": -13.5
+   },
+   "next": [
+    "T74"
+   ],
+   "landmarkMotifs": [
+    "北鎌倉駅周辺"
+   ],
+   "event": {
+    "title": "生活道具の故障",
+    "tileLabel": "修理代",
+    "type": "money",
+    "delta": -800
+   }
+  },
+  {
+   "id": "T31",
+   "zone": "kitakamakura",
+   "anchor": {
+    "x": 0.5,
+    "z": -12.8
+   },
+   "next": [
+    "T32"
+   ],
+   "landmarkMotifs": [],
+   "event": {
+    "title": "絵手紙の作品",
+    "tileLabel": "作品が売れた",
+    "type": "money",
+    "delta": 700,
+    "tags": [
+     "local"
+    ]
+   }
+  },
+  {
+   "id": "T32",
+   "zone": "kitakamakura",
+   "anchor": {
+    "x": 1.1,
+    "z": -11.5
+   },
+   "next": [
+    "T83"
+   ],
+   "landmarkMotifs": [],
+   "event": {
+    "title": "読書会",
+    "tileLabel": "おすすめを一つ",
+    "type": "talk",
+    "prompt": "最近興味を持った本、映画、出来事を一つ。パスもOK。"
+   }
+  },
+  {
+   "id": "T33",
+   "zone": "kitakamakura",
+   "anchor": {
+    "x": 0.8,
+    "z": -10.1
+   },
+   "next": [
+    "T34"
+   ],
+   "landmarkMotifs": [],
+   "event": {
+    "title": "休息の時間",
+    "tileLabel": "ひと休みでカードを引く",
+    "type": "card"
+   }
+  },
+  {
+   "id": "T34",
+   "zone": "yama",
+   "anchor": {
+    "x": -0.4,
+    "z": -8.7
+   },
+   "next": [
+    "T35"
+   ],
+   "landmarkMotifs": [
+    "鎌倉山の丘陵"
+   ],
+   "event": {
+    "title": "坂道の準備",
+    "tileLabel": "移動の装備代",
+    "type": "money",
+    "delta": -600
+   }
+  },
+  {
+   "id": "T35",
+   "zone": "yama",
+   "anchor": {
+    "x": -1.8,
+    "z": -7.6
+   },
+   "next": [
+    "T84"
+   ],
+   "landmarkMotifs": [],
+   "event": {
+    "title": "丘の給料日",
+    "tileLabel": "職業の給料",
+    "type": "pay",
+    "stageUp": 2
+   }
+  },
+  {
+   "id": "T36",
+   "zone": "yama",
+   "anchor": {
+    "x": -3.2,
+    "z": -6.9
+   },
+   "next": [
+    "T37",
+    "T42"
+   ],
+   "landmarkMotifs": [],
+   "event": {
+    "title": "鎌倉山の分岐",
+    "tileLabel": "自然活用／仕事挑戦",
+    "type": "fork",
+    "stop": true,
+    "options": [
+     {
+      "key": "green",
+      "to": "T37",
+      "label": "自然活用コース"
+     },
+     {
+      "key": "business",
+      "to": "T42",
+      "label": "仕事挑戦コース"
+     }
+    ]
+   }
+  },
+  {
+   "id": "T37",
+   "zone": "yama",
+   "anchor": {
+    "x": -4.6,
+    "z": -7.6
+   },
+   "next": [
+    "T38"
+   ],
+   "landmarkMotifs": [],
+   "event": {
+    "title": "緑地のお手伝い",
+    "tileLabel": "活動のお礼",
+    "type": "money",
+    "delta": 600,
+    "tags": [
+     "local"
+    ]
+   }
+  },
+  {
+   "id": "T38",
+   "zone": "yama",
+   "anchor": {
+    "x": -5.9,
+    "z": -6.7
+   },
+   "next": [
+    "T39"
+   ],
+   "landmarkMotifs": [],
+   "event": {
+    "title": "庭の手入れ",
+    "tileLabel": "資材代",
+    "type": "money",
+    "delta": -400
+   }
+  },
+  {
+   "id": "T39",
+   "zone": "yama",
+   "anchor": {
+    "x": -6.5,
+    "z": -5.4
+   },
+   "next": [
+    "T40"
+   ],
+   "landmarkMotifs": [
+    "鎌倉山の桜並木モチーフ"
+   ],
+   "event": {
+    "title": "小さな案内企画",
+    "tileLabel": "案内の謝礼",
+    "type": "money",
+    "delta": 900,
+    "tags": [
+     "local"
+    ]
+   }
+  },
+  {
+   "id": "T40",
+   "zone": "yama",
+   "anchor": {
+    "x": -6.7,
+    "z": -4
+   },
+   "next": [
+    "T41"
+   ],
+   "landmarkMotifs": [],
+   "event": {
+    "title": "クラフト市",
+    "tileLabel": "作品が売れた",
+    "type": "money",
+    "delta": 1000,
+    "careerOption": true,
+    "tags": [
+     "local"
+    ]
+   }
+  },
+  {
+   "id": "T41",
+   "zone": "yama",
+   "anchor": {
+    "x": -6.2,
+    "z": -2.7
+   },
+   "next": [
+    "T47"
+   ],
+   "landmarkMotifs": [],
+   "event": {
+    "title": "丘の眺め",
+    "tileLabel": "行ってみたい場所を語ろう",
+    "type": "talk",
+    "prompt": "将来訪れてみたい場所を一つ。パスもOK。"
+   }
+  },
+  {
+   "id": "T42",
+   "zone": "yama",
+   "anchor": {
+    "x": -2.8,
+    "z": -5.4
+   },
+   "next": [
+    "T43"
+   ],
+   "landmarkMotifs": [],
+   "event": {
+    "title": "小さな商い",
+    "tileLabel": "偶数で成功",
+    "type": "chance",
+    "parity": "even",
+    "win": 2200,
+    "lose": -800
+   }
+  },
+  {
+   "id": "T43",
+   "zone": "yama",
+   "anchor": {
+    "x": -2.5,
+    "z": -4
+   },
+   "next": [
+    "T44"
+   ],
+   "landmarkMotifs": [],
+   "event": {
+    "title": "工房の利用",
+    "tileLabel": "制作費",
+    "type": "money",
+    "delta": -600
+   }
+  },
+  {
+   "id": "T44",
+   "zone": "yama",
+   "anchor": {
+    "x": -3.2,
+    "z": -2.6
+   },
+   "next": [
+    "T45"
+   ],
+   "landmarkMotifs": [],
+   "event": {
+    "title": "デザインの依頼",
+    "tileLabel": "制作報酬",
+    "type": "money",
+    "delta": 1200,
+    "tags": [
+     "local"
+    ]
+   }
+  },
+  {
+   "id": "T45",
+   "zone": "yama",
+   "anchor": {
+    "x": -4.1,
+    "z": -1.5
+   },
+   "next": [
+    "T46"
+   ],
+   "landmarkMotifs": [],
+   "event": {
+    "title": "新しい仕事の応募",
+    "tileLabel": "出目7以上で採用",
+    "type": "chance",
+    "threshold": 7,
+    "win": 3000,
+    "lose": -600,
+    "careerOption": true
+   }
+  },
+  {
+   "id": "T46",
+   "zone": "yama",
+   "anchor": {
+    "x": -5.4,
+    "z": -1.2
+   },
+   "next": [
+    "T47"
+   ],
+   "landmarkMotifs": [],
+   "event": {
+    "title": "知り合いの紹介",
+    "tileLabel": "紹介のお礼",
+    "type": "money",
+    "delta": 400
+   }
+  },
+  {
+   "id": "T47",
+   "zone": "yama",
+   "anchor": {
+    "x": -6.7,
+    "z": -1.1
+   },
+   "next": [
+    "T48"
+   ],
+   "landmarkMotifs": [],
+   "event": {
+    "title": "暮らす街を選ぶ",
+    "tileLabel": "自宅の購入・見送り",
+    "type": "house",
+    "stop": true
+   }
+  },
+  {
+   "id": "T48",
+   "zone": "coastwest",
+   "anchor": {
+    "x": -8.2,
+    "z": -0.6
+   },
+   "next": [
+    "T49"
+   ],
+   "landmarkMotifs": [
+    "腰越大船線モチーフ（県道304号）"
+   ],
+   "event": {
+    "title": "丘を下る給料日",
+    "tileLabel": "職業の給料",
+    "type": "pay"
+   }
+  },
+  {
+   "id": "T49",
+   "zone": "coastwest",
+   "anchor": {
+    "x": -9.6,
+    "z": 0.2
+   },
+   "next": [
+    "T76"
+   ],
+   "landmarkMotifs": [],
+   "event": {
+    "title": "県道沿いの小旅行",
+    "tileLabel": "交通費",
+    "type": "money",
+    "delta": -400
+   }
+  },
+  {
+   "id": "T50",
+   "zone": "coastwest",
+   "anchor": {
+    "x": -10.2,
+    "z": 1.4
+   },
+   "next": [
+    "T51"
+   ],
+   "landmarkMotifs": [],
+   "event": {
+    "title": "街角のパン屋さん",
+    "tileLabel": "地域企画の謝礼",
+    "type": "money",
+    "delta": 700,
+    "tags": [
+     "local"
+    ]
+   }
+  },
+  {
+   "id": "T51",
+   "zone": "coastwest",
+   "anchor": {
+    "x": -10.3,
+    "z": 2.9
+   },
+   "next": [
+    "T52"
+   ],
+   "landmarkMotifs": [],
+   "event": {
+    "title": "ドライブの準備",
+    "tileLabel": "準備してカードを引く",
+    "type": "card"
+   }
+  },
+  {
+   "id": "T52",
+   "zone": "coastwest",
+   "anchor": {
+    "x": -11.6,
+    "z": 4
+   },
+   "next": [
+    "T77"
+   ],
+   "landmarkMotifs": [
+    "鎌倉高等学校（周辺景観）"
+   ],
+   "event": {
+    "title": "空と海の記憶",
+    "tileLabel": "思い出を語ろう",
+    "type": "talk",
+    "prompt": "好きな海や街の思い出。パスもOK。"
+   }
+  },
+  {
+   "id": "T53",
+   "zone": "coastwest",
+   "anchor": {
+    "x": -12.8,
+    "z": 5.1
+   },
+   "next": [
+    "T54"
+   ],
+   "landmarkMotifs": [
+    "国道134号・鎌倉高校前駅周辺"
+   ],
+   "event": {
+    "title": "海辺のピクニック",
+    "tileLabel": "好きな休日を話そう",
+    "type": "talk",
+    "prompt": "理想の休日を一つ。パスもOK。"
+   }
+  },
+  {
+   "id": "T54",
+   "zone": "coastwest",
+   "anchor": {
+    "x": -12.5,
+    "z": 6.5
+   },
+   "next": [
+    "T55"
+   ],
+   "landmarkMotifs": [],
+   "event": {
+    "title": "住まいの点検",
+    "tileLabel": "所有住宅の維持費",
+    "type": "maintenance"
+   }
+  },
+  {
+   "id": "T55",
+   "zone": "coastwest",
+   "anchor": {
+    "x": -11.1,
+    "z": 7.2
+   },
+   "next": [
+    "T78"
+   ],
+   "landmarkMotifs": [],
+   "event": {
+    "title": "海辺のワークショップ",
+    "tileLabel": "作品の報酬",
+    "type": "money",
+    "delta": 1000,
+    "tags": [
+     "local"
+    ]
+   }
+  },
+  {
+   "id": "T56",
+   "zone": "shichiri",
+   "anchor": {
+    "x": -9.6,
+    "z": 7.2
+   },
+   "next": [
+    "T85"
+   ],
+   "landmarkMotifs": [
+    "七里ガ浜高等学校（周辺景観）"
+   ],
+   "event": {
+    "title": "七里ガ浜の給料日",
+    "tileLabel": "職業の給料",
+    "type": "pay",
+    "stageUp": 3,
+    "villaOffer": true
+   }
+  },
+  {
+   "id": "T57",
+   "zone": "shichiri",
+   "anchor": {
+    "x": -8.2,
+    "z": 7.4
+   },
+   "next": [
+    "T58"
+   ],
+   "landmarkMotifs": [
+    "七里ヶ浜・国道134号"
+   ],
+   "event": {
+    "title": "海の景色を描く",
+    "tileLabel": "作品が入選",
+    "type": "money",
+    "delta": 800
+   }
+  },
+  {
+   "id": "T58",
+   "zone": "shichiri",
+   "anchor": {
+    "x": -6.7,
+    "z": 7.7
+   },
+   "next": [
+    "T59"
+   ],
+   "landmarkMotifs": [],
+   "event": {
+    "title": "海岸の清掃活動",
+    "tileLabel": "活動のお礼",
+    "type": "money",
+    "delta": 600,
+    "tags": [
+     "local"
+    ]
+   }
+  },
+  {
+   "id": "T59",
+   "zone": "shichiri",
+   "anchor": {
+    "x": -5.2,
+    "z": 7.9
+   },
+   "next": [
+    "T79"
+   ],
+   "landmarkMotifs": [],
+   "event": {
+    "title": "趣味の道具",
+    "tileLabel": "道具を購入",
+    "type": "money",
+    "delta": -500
+   }
+  },
+  {
+   "id": "T60",
+   "zone": "shichiri",
+   "anchor": {
+    "x": -3.7,
+    "z": 8.2
+   },
+   "next": [
+    "T61"
+   ],
+   "landmarkMotifs": [
+    "稲村ヶ崎"
+   ],
+   "event": {
+    "title": "海辺のカフェ企画",
+    "tileLabel": "出目5以上で成功",
+    "type": "chance",
+    "threshold": 5,
+    "win": 1800,
+    "lose": -700
+   }
+  },
+  {
+   "id": "T61",
+   "zone": "shichiri",
+   "anchor": {
+    "x": -2.2,
+    "z": 8.5
+   },
+   "next": [
+    "T62"
+   ],
+   "landmarkMotifs": [],
+   "event": {
+    "title": "風景の作品展",
+    "tileLabel": "作品が選ばれた",
+    "type": "money",
+    "delta": 900,
+    "tags": [
+     "local"
+    ]
+   }
+  },
+  {
+   "id": "T62",
+   "zone": "central",
+   "anchor": {
+    "x": 0,
+    "z": 8.5
+   },
+   "next": [
+    "T63"
+   ],
+   "landmarkMotifs": [
+    "由比ヶ浜"
+   ],
+   "event": {
+    "title": "二度目の住まい点検",
+    "tileLabel": "所有住宅の維持費",
+    "type": "maintenance"
+   }
+  },
+  {
+   "id": "T63",
+   "zone": "central",
+   "anchor": {
+    "x": 2,
+    "z": 8.5
+   },
+   "next": [
+    "T64"
+   ],
+   "landmarkMotifs": [],
+   "event": {
+    "title": "地域サービス",
+    "tileLabel": "お手伝いの報酬",
+    "type": "money",
+    "delta": 800,
+    "tags": [
+     "local"
+    ]
+   }
+  },
+  {
+   "id": "T64",
+   "zone": "central",
+   "anchor": {
+    "x": 3.5,
+    "z": 7.3
+   },
+   "next": [
+    "T65"
+   ],
+   "landmarkMotifs": [
+    "若宮大路（海側）"
+   ],
+   "event": {
+    "title": "最後の給料日",
+    "tileLabel": "職業の給料",
+    "type": "pay"
+   }
+  },
+  {
+   "id": "T65",
+   "zone": "central",
+   "anchor": {
+    "x": 3.6,
+    "z": 5.6
+   },
+   "next": [
+    "T66"
+   ],
+   "landmarkMotifs": [
+    "若宮大路"
+   ],
+   "event": {
+    "title": "まちを歩く",
+    "tileLabel": "今回の思い出を話そう",
+    "type": "talk",
+    "prompt": "このゲームで印象に残ったこと。パスもOK。"
+   }
+  },
+  {
+   "id": "T66",
+   "zone": "central",
+   "anchor": {
+    "x": 3.7,
+    "z": 4
+   },
+   "next": [
+    "T80"
+   ],
+   "landmarkMotifs": [
+    "若宮大路"
+   ],
+   "event": {
+    "title": "小さな市のお手伝い",
+    "tileLabel": "作業報酬",
+    "type": "money",
+    "delta": 700,
+    "tags": [
+     "local"
+    ]
+   }
+  },
+  {
+   "id": "T67",
+   "zone": "central",
+   "anchor": {
+    "x": 3.8,
+    "z": 2.3
+   },
+   "next": [
+    "T81"
+   ],
+   "landmarkMotifs": [],
+   "event": {
+    "title": "旅の記念品",
+    "tileLabel": "思い出の品を購入",
+    "type": "money",
+    "delta": -400
+   }
+  },
+  {
+   "id": "T68",
+   "zone": "central",
+   "anchor": {
+    "x": 3.9,
+    "z": 0.7
+   },
+   "next": [
+    "T69"
+   ],
+   "landmarkMotifs": [
+    "鶴岡八幡宮（モチーフ）"
+   ],
+   "event": {
+    "title": "古都の景観",
+    "tileLabel": "未来の目標を話そう",
+    "type": "talk",
+    "prompt": "これから実現したいことを一つ。パスもOK。"
+   }
+  },
+  {
+   "id": "T69",
+   "zone": "central",
+   "anchor": {
+    "x": 2.5,
+    "z": 0.4
+   },
+   "next": [
+    "T70"
+   ],
+   "landmarkMotifs": [],
+   "event": {
+    "title": "駅周辺で買い物",
+    "tileLabel": "買い物代",
+    "type": "money",
+    "delta": -800
+   }
+  },
+  {
+   "id": "T70",
+   "zone": "central",
+   "anchor": {
+    "x": 1.6,
+    "z": 1.5
+   },
+   "next": [
+    "T71"
+   ],
+   "landmarkMotifs": [],
+   "event": {
+    "title": "人生の振り返り",
+    "tileLabel": "達成の報酬",
+    "type": "money",
+    "delta": 1000
+   }
+  },
+  {
+   "id": "T71",
+   "zone": "central",
+   "anchor": {
+    "x": 1.4,
+    "z": 3
+   },
+   "next": [],
+   "landmarkMotifs": [
+    "鎌倉駅周辺"
+   ],
+   "event": {
+    "title": "鎌倉駅に到着",
+    "tileLabel": "資産精算・ゴール",
+    "type": "goal",
+    "stop": true
+   }
+  },
+  {
+   "id": "T72",
+   "zone": "tebiro",
+   "anchor": {
+    "x": -12,
+    "z": -8.25
+   },
+   "next": [
+    "T13"
+   ],
+   "landmarkMotifs": [],
+   "event": {
+    "title": "もしもの備え",
+    "tileLabel": "生命・自動車保険に加入できる",
+    "type": "insurance",
+    "timing": "pass",
+    "offers": [
+     "life",
+     "auto"
+    ]
+   }
+  },
+  {
+   "id": "T73",
+   "zone": "kitakamakura",
+   "anchor": {
+    "x": -1.3,
+    "z": -13.85
+   },
+   "next": [
+    "T30"
+   ],
+   "landmarkMotifs": [],
+   "event": {
+    "title": "まちづくり株",
+    "tileLabel": "株を1株ずつ売り買いできる",
+    "type": "stock",
+    "timing": "pass",
+    "update": false
+   }
+  },
+  {
+   "id": "T74",
+   "zone": "kitakamakura",
+   "anchor": {
+    "x": -0.1,
+    "z": -13.15
+   },
+   "next": [
+    "T31"
+   ],
+   "landmarkMotifs": [],
+   "event": {
+    "title": "休養の出費",
+    "tileLabel": "体調をくずすと出費",
+    "type": "accident",
+    "timing": "pass",
+    "insurance": "life"
+   }
+  },
+  {
+   "id": "T75",
+   "zone": "kitakamakura",
+   "anchor": {
+    "x": 0.95,
+    "z": -10.8
+   },
+   "next": [
+    "T33"
+   ],
+   "landmarkMotifs": [],
+   "event": {
+    "title": "限定のお宝",
+    "tileLabel": "限定お宝を1個獲得",
+    "type": "treasure",
+    "timing": "pass"
+   }
+  },
+  {
+   "id": "T76",
+   "zone": "coastwest",
+   "anchor": {
+    "x": -9.9,
+    "z": 0.8
+   },
+   "next": [
+    "T50"
+   ],
+   "landmarkMotifs": [],
+   "event": {
+    "title": "車のトラブル",
+    "tileLabel": "車が故障すると修理代",
+    "type": "accident",
+    "timing": "pass",
+    "insurance": "auto"
+   }
+  },
+  {
+   "id": "T77",
+   "zone": "coastwest",
+   "anchor": {
+    "x": -12.2,
+    "z": 4.55
+   },
+   "next": [
+    "T53"
+   ],
+   "landmarkMotifs": [],
+   "event": {
+    "title": "住まいの備え",
+    "tileLabel": "家がある人は火災保険に加入できる",
+    "type": "insurance",
+    "timing": "pass",
+    "offers": [
+     "fire"
+    ]
+   }
+  },
+  {
+   "id": "T78",
+   "zone": "coastwest",
+   "anchor": {
+    "x": -10.35,
+    "z": 7.2
+   },
+   "next": [
+    "T56"
+   ],
+   "landmarkMotifs": [],
+   "event": {
+    "title": "株価の変動",
+    "tileLabel": "株価が動いてから売り買い",
+    "type": "stock",
+    "timing": "pass",
+    "update": true
+   }
+  },
+  {
+   "id": "T79",
+   "zone": "shichiri",
+   "anchor": {
+    "x": -4.45,
+    "z": 8.05
+   },
+   "next": [
+    "T60"
+   ],
+   "landmarkMotifs": [],
+   "event": {
+    "title": "住まいの修繕",
+    "tileLabel": "家がある人は小さな火災で修繕費",
+    "type": "accident",
+    "timing": "pass",
+    "insurance": "fire"
+   }
+  },
+  {
+   "id": "T80",
+   "zone": "central",
+   "anchor": {
+    "x": 3.75,
+    "z": 3.15
+   },
+   "next": [
+    "T67"
+   ],
+   "landmarkMotifs": [],
+   "event": {
+    "title": "株の追加取引",
+    "tileLabel": "止まると株価が動き、売り買い",
+    "type": "stock",
+    "timing": "land",
+    "update": true
+   }
+  },
+  {
+   "id": "T81",
+   "zone": "central",
+   "anchor": {
+    "x": 3.85,
+    "z": 1.5
+   },
+   "next": [
+    "T68"
+   ],
+   "landmarkMotifs": [],
+   "event": {
+    "title": "追加のお宝",
+    "tileLabel": "止まると限定お宝を1個獲得",
+    "type": "treasure",
+    "timing": "land"
+   }
+  },
+  {
+   "id": "T82",
+   "zone": "ofuna",
+   "anchor": {
+    "x": -9.4,
+    "z": -13.3
+   },
+   "next": [
+    "T23"
+   ],
+   "landmarkMotifs": [],
+   "event": {
+    "title": "新しい出会い",
+    "tileLabel": "交流してみる？",
+    "type": "family",
+    "timing": "pass",
+    "step": "meet"
+   }
+  },
+  {
+   "id": "T83",
+   "zone": "kitakamakura",
+   "anchor": {
+    "x": 1.02,
+    "z": -11.15
+   },
+   "next": [
+    "T75"
+   ],
+   "landmarkMotifs": [],
+   "event": {
+    "title": "ふたりの時間",
+    "tileLabel": "交際をはじめる？",
+    "type": "family",
+    "timing": "pass",
+    "step": "love"
+   }
+  },
+  {
+   "id": "T84",
+   "zone": "yama",
+   "anchor": {
+    "x": -2.5,
+    "z": -7.25
+   },
+   "next": [
+    "T36"
+   ],
+   "landmarkMotifs": [],
+   "event": {
+    "title": "人生の約束",
+    "tileLabel": "結婚する？",
+    "type": "family",
+    "timing": "pass",
+    "step": "marry"
+   }
+  },
+  {
+   "id": "T85",
+   "zone": "shichiri",
+   "anchor": {
+    "x": -8.9,
+    "z": 7.3
+   },
+   "next": [
+    "T57"
+   ],
+   "landmarkMotifs": [],
+   "event": {
+    "title": "家族の時間",
+    "tileLabel": "子どもを迎える？",
+    "type": "family",
+    "timing": "pass",
+    "step": "kids"
+   }
+  }
+ ],
+ "ruleset": "life",
+ "title": "人生ゲーム",
+ "career": {
+  "stages": [
+   {
+    "id": "new",
+    "name": "新卒",
+    "add": 0
+   },
+   {
+    "id": "young",
+    "name": "若手",
+    "add": 100
+   },
+   {
+    "id": "middle",
+    "name": "中堅",
+    "add": 200
+   },
+   {
+    "id": "veteran",
+    "name": "ベテラン",
+    "add": 300
+   }
+  ],
+  "raiseCap": 400,
+  "promotion": {
+   "raise": 200,
+   "minStage": 1,
+   "cost": 400
+  },
+  "license": {
+   "cost": 800,
+   "raise": 300
+  },
+  "training": {
+   "cost": 500,
+   "raise": 200
+  },
+  "jobChange": {
+   "firstCost": 0,
+   "laterCost": 500
+  },
+  "startup": {
+   "cost": 500,
+   "pays": 3,
+   "bands": [
+    -200,
+    300,
+    800
+   ]
+  },
+  "sideJob": {
+   "cost": 400,
+   "pays": 2,
+   "amount": 400
+  },
+  "independent": {
+   "cost": 0,
+   "bands": [
+    -500,
+    100,
+    700
+   ]
+  }
+ },
+ "cards": {
+  "handMax": 3,
+  "passGrantTiles": [
+   "T22",
+   "T48"
+  ],
+  "types": [
+   {
+    "id": "C01",
+    "name": "交通パス",
+    "kind": "移動",
+    "timing": "preSpin",
+    "text": "出目に +2 して進む（STOPマスでは止まる）",
+    "when": "自分の番、ルーレットを回す前",
+    "weight": 10,
+    "iconKey": "card-c01",
+    "group": "moveAdd",
+    "steps": 2
+   },
+   {
+    "id": "C02",
+    "name": "寄り道チケット",
+    "kind": "移動",
+    "timing": "postSpin",
+    "text": "出目を1つ減らして進む（最小1）",
+    "when": "ルーレットの結果が出たあと、進む前",
+    "weight": 8,
+    "iconKey": "card-c02",
+    "group": "moveSub",
+    "steps": 1
+   },
+   {
+    "id": "C03",
+    "name": "再挑戦チケット",
+    "kind": "移動",
+    "timing": "postSpin",
+    "text": "移動ルーレットを1回だけ回し直す（新しい出目で確定）",
+    "when": "ルーレットの結果が出たあと、進む前",
+    "weight": 10,
+    "iconKey": "card-c03",
+    "group": "reroll"
+   },
+   {
+    "id": "C04",
+    "name": "幸運のお守り",
+    "kind": "防御",
+    "timing": "loss",
+    "text": "お金が減るイベントの支払いを最大$500へらす",
+    "when": "出費マスに止まったとき",
+    "weight": 8,
+    "iconKey": "card-c04",
+    "amount": 500
+   },
+   {
+    "id": "C05",
+    "name": "住まいのメンテナンス券",
+    "kind": "住宅",
+    "timing": "maintenance",
+    "text": "住宅の点検費を最大$400へらす",
+    "when": "家を買ったあと、点検マスを通るとき",
+    "weight": 6,
+    "iconKey": "card-c05",
+    "amount": 400
+   },
+   {
+    "id": "C06",
+    "name": "研修応援券",
+    "kind": "キャリア",
+    "timing": "training",
+    "text": "研修費を最大$400へらす",
+    "when": "研修を受けるとき",
+    "weight": 5,
+    "iconKey": "card-c06",
+    "amount": 400
+   },
+   {
+    "id": "C07",
+    "name": "資格取得支援券",
+    "kind": "キャリア",
+    "timing": "license",
+    "text": "資格の取得費を最大$500へらす",
+    "when": "キャリア見直しで資格を取るとき",
+    "weight": 5,
+    "iconKey": "card-c07",
+    "amount": 500
+   },
+   {
+    "id": "C08",
+    "name": "副業オファー",
+    "kind": "収入",
+    "timing": "preSpin",
+    "text": "すぐに$600もらえる",
+    "when": "自分の番、ルーレットを回す前",
+    "weight": 10,
+    "iconKey": "card-c08",
+    "amount": 600
+   },
+   {
+    "id": "C09",
+    "name": "共同企画券",
+    "kind": "交流",
+    "timing": "preSpin",
+    "text": "1人をさそい、OKなら2人とも +$300",
+    "when": "自分の番、ルーレットを回す前",
+    "weight": 9,
+    "iconKey": "card-c09",
+    "amount": 300
+   },
+   {
+    "id": "C10",
+    "name": "チャレンジ応援券",
+    "kind": "チャンス",
+    "timing": "chance",
+    "text": "チャンスに失敗したときの損を最大$400へらす（成功しても使い切り）",
+    "when": "チャンスのルーレットを回す前",
+    "weight": 4,
+    "iconKey": "card-c10",
+    "amount": 400
+   },
+   {
+    "id": "C11",
+    "name": "新生活応援券",
+    "kind": "住宅",
+    "timing": "house",
+    "text": "住宅の購入額を最大$800わりびく",
+    "when": "住宅の購入を確定するとき",
+    "weight": 6,
+    "iconKey": "card-c11",
+    "amount": 800
+   },
+   {
+    "id": "C12",
+    "name": "地域のご縁カード",
+    "kind": "探索",
+    "timing": "local",
+    "text": "地域・季節・商売の収入マスの報酬に +$400",
+    "when": "対象の収入マスに止まったとき",
+    "weight": 9,
+    "iconKey": "card-c12",
+    "amount": 400
+   }
+  ]
+ },
+ "currencyNote": "fictional game dollars",
+ "assets": {
+  "treasure": {
+   "maxPerPlayer": 2,
+   "items": [
+    {
+     "id": "R01",
+     "name": "湘南のガラス工芸",
+     "price": 500,
+     "stock": 3,
+     "iconKey": "tr-glass"
+    },
+    {
+     "id": "R02",
+     "name": "手づくり木彫り",
+     "price": 600,
+     "stock": 3,
+     "iconKey": "tr-wood"
+    },
+    {
+     "id": "R03",
+     "name": "レトロカメラ",
+     "price": 800,
+     "stock": 3,
+     "iconKey": "tr-camera"
+    },
+    {
+     "id": "R04",
+     "name": "記念モノレール模型",
+     "price": 900,
+     "stock": 3,
+     "iconKey": "tr-monorail"
+    },
+    {
+     "id": "R05",
+     "name": "伝統工芸の逸品",
+     "price": 1300,
+     "stock": 1,
+     "iconKey": "tr-craft"
+    },
+    {
+     "id": "R06",
+     "name": "海景の一点もの絵画",
+     "price": 1500,
+     "stock": 1,
+     "iconKey": "tr-paint"
+    },
+    {
+     "id": "R07",
+     "name": "星の観測機器",
+     "price": 1800,
+     "stock": 1,
+     "iconKey": "tr-scope"
+    },
+    {
+     "id": "R08",
+     "name": "特別な湘南の記念宝箱",
+     "price": 2400,
+     "stock": 1,
+     "iconKey": "tr-chest"
+    }
+   ]
+  },
+  "insurance": {
+   "hitMax": 3,
+   "types": [
+    {
+     "id": "life",
+     "name": "生命保険",
+     "premium": 300,
+     "loss": 1200,
+     "cover": 960,
+     "event": "休養・入院の出費",
+     "iconKey": "heart"
+    },
+    {
+     "id": "auto",
+     "name": "自動車保険",
+     "premium": 350,
+     "loss": 1500,
+     "cover": 1200,
+     "event": "車のトラブルの修理代",
+     "iconKey": "car"
+    },
+    {
+     "id": "fire",
+     "name": "火災保険",
+     "premium": 400,
+     "loss": 1800,
+     "cover": 1440,
+     "event": "住宅の火災・修繕費",
+     "iconKey": "house",
+     "needsHouse": true
+    }
+   ]
+  },
+  "stock": {
+   "name": "まちづくり株",
+   "start": 1000,
+   "min": 700,
+   "max": 1400,
+   "maxShares": 3,
+   "moves": [
+    [
+     2,
+     -200
+    ],
+    [
+     4,
+     -100
+    ],
+    [
+     6,
+     0
+    ],
+    [
+     8,
+     100
+    ],
+    [
+     10,
+     200
+    ]
+   ]
+  },
+  "note": {
+   "principal": 1000,
+   "face": 1100,
+   "keepCash": 1000
+  }
+ },
+ "estate": {
+  "appraisal": {
+   "types": [
+    "condo",
+    "house",
+    "villa"
+   ],
+   "table": [
+    [
+     1,
+     85,
+     70,
+     40
+    ],
+    [
+     3,
+     95,
+     85,
+     75
+    ],
+    [
+     7,
+     100,
+     100,
+     100
+    ],
+    [
+     9,
+     105,
+     115,
+     125
+    ],
+    [
+     10,
+     115,
+     130,
+     160
+    ]
+   ]
+  },
+  "listings": [
+   {
+    "id": "condo",
+    "slot": "primary",
+    "type": "condo",
+    "name": "大船のマンション",
+    "place": "大船駅の近く",
+    "note": "値動きが小さい",
+    "purchase": 9000,
+    "base": 10600,
+    "maintenance": 400,
+    "units": 8
+   },
+   {
+    "id": "coast",
+    "slot": "villa",
+    "type": "villa",
+    "name": "海沿いの別荘",
+    "place": "七里ガ浜",
+    "note": "海が見えるテラス",
+    "purchase": 10000,
+    "base": 11600,
+    "maintenance": 500,
+    "units": 2,
+    "unitNames": [
+     "白いテラスの別荘",
+     "青い屋根の別荘"
+    ]
+   },
+   {
+    "id": "hill",
+    "slot": "villa",
+    "type": "villa",
+    "name": "鎌倉山の別荘",
+    "place": "鎌倉山",
+    "note": "緑に囲まれた高台",
+    "purchase": 12000,
+    "base": 14100,
+    "maintenance": 600,
+    "units": 2,
+    "unitNames": [
+     "大窓の山荘",
+     "石積みの山荘"
+    ]
+   }
+  ]
+ },
+ "family": {
+  "maxKids": 2,
+  "twinRoll": 1,
+  "partners": [
+   {
+    "id": "a",
+    "color": "#e9a23b"
+   },
+   {
+    "id": "b",
+    "color": "#5fa8a0"
+   },
+   {
+    "id": "c",
+    "color": "#b98ac9"
+   },
+   {
+    "id": "d",
+    "color": "#d9776a"
+   }
+  ]
+ }
+}

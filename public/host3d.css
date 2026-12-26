@@ -35,15 +35,7 @@ body.k3d {
 .hud-btn { width: 4.6vh; height: 4.6vh; padding: 0; font-size: 2.3vh; border-radius: 0.9vh; background: var(--panel-2); color: var(--ink); box-shadow: none; }
 .hud-btn:hover { background: var(--line); }
 
-.hud-area { top: 1.8vh; left: 1.6vh; padding: 1vh 1.8vh; }
-.area-name { font-size: 3vh; font-weight: 800; line-height: 1.15; color: var(--zc, var(--deep)); }
-.area-sub { font-size: 1.9vh; font-weight: 800; color: var(--ink-soft); }
-
-.hud-status {
-  top: 1.8vh; left: 50%; transform: translateX(-50%); max-width: 46vw;
-  font-size: 2.6vh; font-weight: 800; padding: 1vh 2.6vh; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-}
-.hud-status.turn { background: var(--gold); border-color: #c9931a; }
+.hud-conn { top: 1.8vh; left: 50%; transform: translateX(-50%); max-width: 46vw; font-size: 2.1vh; font-weight: 800; padding: 0.8vh 2vh; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; background: var(--gold-soft); color: #5a3b00; z-index: 38; }
 
 .hud-right-col { position: fixed; top: 1.8vh; right: 1.6vh; z-index: 10; display: flex; flex-direction: column; align-items: flex-end; gap: 1vh; }
 .hud-right-col .hud { position: static; }
@@ -53,19 +45,26 @@ body.k3d {
 .room-code { display: flex; flex-direction: column; align-items: center; font-size: 1.3vh; font-weight: 800; color: var(--ink-soft); line-height: 1.1; padding: 0 0.6vh; }
 .room-code b { font-size: 3vh; color: var(--deep); letter-spacing: 0.12em; }
 
-.hud-me { display: flex; align-items: center; gap: 1.2vh; padding: 1vh 1.6vh; min-width: 34vh; max-width: 30vw; }
-.hud-me .pcar { width: 9vh; height: 5.4vh; flex: none; }
-.me-info { flex: 1; min-width: 0; }
-.me-name { font-size: 2.6vh; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.me-job, .me-tile { font-size: 1.8vh; font-weight: 700; color: var(--ink-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.me-money { font-size: 3vh; font-weight: 800; white-space: nowrap; }
+/* 左上：いまの番の人 */
+.hud-me { top: 2vh; left: 2vh; display: flex; align-items: center; gap: 1.6vh; min-width: 39vh; max-width: 46vh; min-height: 10.4vh; padding: 0.9vh 2.2vh 0.9vh 1.6vh; border-left: 0.8vh solid var(--pc, var(--deep)); }
+.hud-me[hidden] { display: none; }
+.hud-me .pcar { width: 7.4vh; height: 4.8vh; flex: none; } .hud-me .pcar svg { width: 100%; height: 100%; }
+.me-info { flex: 1; min-width: 0; line-height: 1.25; }
+.me-top { display: flex; align-items: baseline; gap: 1.2vh; }
+.me-name { font-size: 2.6vh; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 5em; flex: 0 1 auto; }
+.me-job { font-size: 1.85vh; font-weight: 700; color: var(--ink-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 0 1 auto; margin-left: auto; } .me-job[hidden] { display: none; }
+.me-money { font-size: 3.5vh; font-weight: 800; white-space: nowrap; line-height: 1.2; font-variant-numeric: tabular-nums; transform-origin: left center; }
 .me-money.minus { color: var(--down); }
+.hud-me.in { animation: me-in 0.35s ease-out; } @keyframes me-in { from { opacity: 0.2; transform: translateX(-1.6vh); } }
+.me-money.up { animation: me-up 0.9s; } @keyframes me-up { 25% { color: var(--up); transform: scale(1.06); } }
+.me-money.down { animation: me-down 0.9s; } @keyframes me-down { 25% { color: var(--down); } }
+@media (prefers-reduced-motion: reduce) { .hud-me.in, .me-money.up, .me-money.down { animation: none; } }
 
 .hud-left-col { position: fixed; left: 1.6vh; bottom: 1.8vh; z-index: 10; display: flex; flex-direction: column; align-items: flex-start; gap: 1vh; max-width: 30vw; }
 .hud-left-col .hud { position: static; }
 .hud-proxy { font-size: 2.6vh; padding: 1.2vh 2.4vh; background: var(--deep); color: #fff; border-radius: 1.2vh; }
 .hud-follow { font-size: 2vh; padding: 0.9vh 1.8vh; background: var(--panel); color: var(--ink); }
-.hud-players { padding: 0.8vh; width: 30vh; }
+.hud-players { padding: 0.8vh; width: 30vh; } .hud-players.collapsed { width: auto; } .hud-players.collapsed .plist { display: none; }
 .hud-toggle { width: 100%; text-align: left; background: transparent; color: var(--ink); box-shadow: none; font-size: 1.8vh; padding: 0.4vh 0.6vh; }
 .plist { display: flex; flex-direction: column; gap: 0.4vh; margin-top: 0.4vh; }
 .plist .prow { background: transparent; padding: 0.4vh 0.8vh; border-radius: 1vh; gap: 0.8vh; border: 2px solid transparent; }
@@ -92,7 +91,7 @@ body.k3d {
 .k3d-event .ev-delta { font-size: 5vh; }
 .k3d-event .ev-note { font-size: 1.9vh; color: var(--ink-soft); }
 .k3d-event .ev-prompt { font-size: 2.3vh; color: var(--deep); }
-.k3d-event .ev-status { font-size: 1.9vh; }
+.k3d-event .ev-status { font-size: 1.9vh; text-wrap: balance; }
 .k3d-event .ev-opts { display: flex; flex-direction: column; gap: 0.6vh; margin-top: 1.2vh; }
 .k3d-event .ev-opts div { font-size: 2vh; font-weight: 800; background: #fff; border: 1.5px solid var(--line-2); border-radius: 1vh; padding: 0.6vh 1vh; }
 .k3d-event .ev-btns button.ghost { font-size: 1.8vh; }
@@ -125,12 +124,10 @@ body.k3d .roulette-title { color: #fff; }
 /* 4:3・1366×768 などでも主要情報を確保 */
 @media (max-aspect-ratio: 3/2) {
   .k3d-event { width: 36vw; }
-  .hud-status { max-width: 40vw; font-size: 2.2vh; }
 }
 
 /* ===== ルール第2版 ===== */
 .hud-btn.txt { width: auto; padding: 0 1vh; font-size: 1.6vh; }
-.me-next { font-size: 1.7vh; font-weight: 800; color: var(--deep); }
 .k3d-event .ev-icon { width: 8.5vh; height: 8.5vh; margin: 0.6vh auto; color: var(--deep); }
 .k3d-event .bad .ev-icon { color: var(--down); }
 .k3d-event .jobcard { font-size: 1.95vh; margin: 1vh auto 0; max-width: 34vh; }
@@ -138,7 +135,8 @@ body.k3d .roulette-title { color: #fff; }
 .k3d-event.wide .event-card { width: auto; max-width: 84vw; padding: 1.6vh 2.4vw 1.8vh; }
 .jobs3 { display: flex; gap: 1.6vw; justify-content: center; margin-top: 0.6vh; }
 .k3d-event.wide .jobcard { width: 25vw; max-width: none; margin: 0; font-size: 2.1vh; }
-.k3d-event.wide .jc-art .jgi { width: 11vh; height: 11vh; }
+.k3d-event.wide .jc-art .jgi { width: 8.4vh; height: 8.4vh; } .k3d-event.wide .jc-art { padding: 0.5vh; }
+.k3d-event.wide { top: 13.4vh; } .k3d-event.wide .ev-status, .k3d-event.wide .ev-btns { margin-top: 0.8vh; } .k3d-event.wide .jobcard { font-size: 1.95vh; }
 .ev-list { display: flex; flex-direction: column; gap: 0.5vh; margin-top: 1vh; text-align: left; }
 .ev-list .el { background: #fff; border: 1.5px solid var(--line-2); border-radius: 1vh; padding: 0.5vh 1.1vh; display: grid; grid-template-columns: 1fr auto; column-gap: 1vh; }
 .ev-list b { font-size: 1.95vh; } .ev-list em { font-style: normal; font-weight: 800; font-size: 1.9vh; }
@@ -172,6 +170,11 @@ body.k3d .roulette-title { color: #fff; }
 .k3d-overlay .k3d-house.far { font-size: 0; width: 1.7vh; height: 1.7vh; padding: 0; border-width: 0.3vh; border-radius: 50%; background: var(--pc); border-color: #fff; opacity: 0.9; }
 .k3d-overlay .k3d-house.building { visibility: hidden; }
 .k3d-overlay .k3d-house.fresh { font-size: 3vh; padding: 0.6vh 2vh; z-index: 6; }
+/* マンション・別荘の名札：同じ建物の持ち主をひとまとめにする。遠いときは色の丸だけを横に並べる */
+.k3d-estate { position: absolute; left: 0; top: 0; display: flex; flex-direction: column; align-items: center; gap: 0.4vh; }
+.k3d-estate .k3d-house { position: static; transform: none; }
+.k3d-estate.far { flex-direction: row; gap: 0.3vh; }
+.k3d-overlay .k3d-estate.far .k3d-house { font-size: 0; width: 1.7vh; height: 1.7vh; padding: 0; border-width: 0.3vh; border-radius: 50%; background: var(--pc); border-color: #fff; opacity: 0.9; }
 @media (prefers-reduced-motion: reduce) { .fx-pop, .toast, .k3d-fork { animation: none; } }
 
 /* 就職・転職の祝福：中央に職業カードを大きく出す */
@@ -180,9 +183,8 @@ body.k3d .roulette-title { color: #fff; }
 .k3d-event.big .event-card > .jobcard { grid-column: 1; grid-row: 1 / span 9; width: 26vw; font-size: 2.3vh; }
 .k3d-event.big .ev-title { font-size: 5vh; } .k3d-event.big .ev-text { font-size: 2.8vh; }
 
-.ev-on .me-next { display: none; }
-.k3d-event { top: 22.5vh; }
-.k3d-event.wide { top: 11vh; }
+.k3d-event { top: 11vh; }
+.k3d-event.wide { top: 13.5vh; }
 .ev-tall .k3d-event { bottom: 2vh; }
 .ev-tall .minimap { visibility: hidden; }
 
@@ -203,7 +205,7 @@ body.k3d .roulette-title { color: #fff; }
 .ev-tall .k3d-event .ev-title { margin: 0.2vh 0; font-size: 3vh; }
 
 /* 現金・資産 */
-.me-money small, .prow .pmoney small { font-size: max(0.6em, 11px); font-weight: 700; color: var(--ink-soft); margin-right: 0.35em; }
+.prow .pmoney small { font-size: max(0.6em, 11px); font-weight: 700; color: var(--ink-soft); margin-right: 0.35em; }
 .ev-stock { display: flex; align-items: center; justify-content: space-between; gap: 1.6vh; background: #fff; border: 1.5px solid var(--line-2); border-radius: 1vh; padding: 1vh 1.4vh; margin-top: 1vh; text-align: left; color: #2c4a8c; }
 .ev-stock small { display: block; font-size: 1.6vh; font-weight: 700; color: var(--ink-soft); } .ev-stock b { display: block; font-size: 3.6vh; color: var(--ink); line-height: 1.1; }
 .ev-stock .spark { width: 14vh; height: 5.6vh; flex: none; }
@@ -211,3 +213,7 @@ body.k3d .roulette-title { color: #fff; }
 .rank-row .bd { display: flex; flex-wrap: wrap; gap: 0.2vh 1.6vh; font-size: 1.8vh; font-weight: 700; color: var(--ink-2); line-height: 1.35; }
 .rank-row .bd b { margin-left: 0.35em; color: var(--ink); font-weight: 800; } .rank-row .bd .down b { color: var(--down); }
 .rank-list { width: 68vw; } .rank-list.many .bd { font-size: 1.5vh; }
+
+/* 住まい・査定（86マス版） */
+.k3d-event .apr { font-size: 2vh; } .k3d-event .apr-v { font-size: 2.1vh; margin-top: 1vh; } .k3d-event .pay-t table { font-size: 1.95vh; }
+.ev-tall .k3d-event { top: 11vh; }

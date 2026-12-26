@@ -5,6 +5,9 @@
  */
 import * as THREE from 'three';
 import { EDGE } from './layout.js';
+import { Kit, bakeKit, mix, win } from './kit.js';
+import { torii, shrine, pond, temple as templeHall, templeGate, school as schoolKit, kamakuraStation, clockTower, lantern } from './sights.js';
+import { monoStation as monoStationKit } from './rails.js';
 import { std, rbox as rbox0, place, merge, hipRoofGeo, gableRoofGeo, gableFillGeo, curvedRoofGeo, toriiGroup, clockTexture, fieldTexture, broadleafGeo, pineGeo, trunkGeo } from './models.js';
 
 const C = {
@@ -22,7 +25,7 @@ function mat(color, o) {
 }
 
 export function buildLandmarks(env) {
-  const { group, H, occupy, label, L } = env;
+  const { group, H, occupy, label, L, shade } = env;
   const add = (geo, color, x, y, z, ry = 0, o) => {
     const m = new THREE.Mesh(geo, typeof color === 'string' ? mat(color, o) : color);
     m.position.set(x, y, z);
@@ -31,6 +34,7 @@ export function buildLandmarks(env) {
     group.add(m);
     return m;
   };
+  const kit = (x, y, z, ry, fn) => { shade(x, z, 0.6); const k = new Kit(); fn(k); bakeKit(env.B, k, x, y, z, ry); };
   // ローカル座標（中心 cx,cz・回転 ry）→ ワールド
   const frame = (cx, cz, ry) => (lx, lz) => [cx + Math.cos(ry) * lx + Math.sin(ry) * lz, cz - Math.sin(ry) * lx + Math.cos(ry) * lz];
   const tree = (x, z, s = 0.22, color = '#5f9e4e') => {
@@ -43,40 +47,8 @@ export function buildLandmarks(env) {
   {
     const [cx, cz] = L.scenery.kamakura, ry = 0.06, W = frame(cx, cz, ry);
     const y = H(cx, cz);
-    add(rbox(0.9, 0.48, 1.75, 0.05), C.cream, cx, y + 0.24, cz, ry);
-    add(hipRoofGeo(0.9).scale(1.02, 0.26, 1.88), '#9b4c3b', cx, y + 0.48, cz, ry);
-    // 屋根の棟と、両側の小さな屋根窓（大きな屋根の単調さをやわらげる）
-    add(rbox(0.05, 0.035, 0.8, 0.015), '#6e3226', cx, y + 0.745, cz, ry);
-    for (const sx of [-1, 1]) for (const k of [-1, 0, 1]) {
-      const [x, z] = W(sx * 0.27, k * 0.42);
-      add(rbox(0.1, 0.1, 0.12, 0.02), C.cream, x, y + 0.6, z, ry);
-      add(rbox(0.012, 0.06, 0.07, 0.004), C.glass, ...W(sx * 0.326, k * 0.42).flatMap((v, i) => i === 0 ? [v, y + 0.6] : [v]), ry, { roughness: 0.2 });
-      add(gableRoofGeo().scale(0.13, 0.07, 0.17), '#6e3226', x, y + 0.65, z, ry + Math.PI / 2);
-    }
-    // 窓（東面）
-    for (let k = -2; k <= 2; k++) { const [x, z] = W(0.452, k * 0.3); add(rbox(0.02, 0.2, 0.16, 0.01), C.glass, x, y + 0.27, z, ry, { roughness: 0.2, metalness: 0.2 }); }
-    // 入口のひさし
-    { const [x, z] = W(0.58, 0.2); add(rbox(0.3, 0.04, 0.8, 0.02), '#6b6f75', x, y + 0.38, z, ry); for (const s of [-0.35, 0.35]) { const [px, pz] = W(0.7, 0.2 + s); add(new THREE.CylinderGeometry(0.015, 0.015, 0.36, 8), '#6b6f75', px, y + 0.18, pz); } }
-    // 正面の三角屋根の車寄せ
-    { const [x, z] = W(0.5, -0.1); add(gableRoofGeo().scale(0.62, 0.22, 0.36), C.brick, x, y + 0.48, z, ry + Math.PI / 2); add(gableFillGeo().scale(0.58, 0.19, 0.3), C.cream, x, y + 0.48, z, ry + Math.PI / 2); }
-    // 駅前の時計塔（三角の屋根・四面の時計）
-    {
-      const [x, z] = W(1.0, -0.62);
-      const ty = H(x, z);
-      add(rbox(0.22, 1.05, 0.22, 0.04), C.cream, x, ty + 0.525, z, ry);
-      add(rbox(0.26, 0.06, 0.26, 0.02), '#d9cdb4', x, ty + 1.05, z, ry);
-      const cap = new THREE.ConeGeometry(0.2, 0.34, 4, 1); cap.rotateY(Math.PI / 4);
-      add(cap, C.brick, x, ty + 1.08 + 0.17, z, ry);
-      const face = new THREE.MeshStandardMaterial({ map: clockTexture(), roughness: 0.6 });
-      for (let k = 0; k < 4; k++) {
-        const a = ry + k * Math.PI / 2;
-        const cf = new THREE.Mesh(new THREE.CircleGeometry(0.075, 24), face);
-        cf.position.set(x + Math.sin(a) * 0.112, ty + 0.9, z + Math.cos(a) * 0.112);
-        cf.rotation.y = a;
-        group.add(cf);
-      }
-      occupy(x, z, 0.2);
-    }
+    kit(cx, y, cz, ry, kamakuraStation);
+    { const [x, z] = W(1.0, -0.72); kit(x, H(x, z), z, ry, clockTower); occupy(x, z, 0.2); }
     // ホーム・屋根・電車（線路は西側）
     const rx = -1.1;
     add(rbox(0.26, 0.1, 3.0, 0.03), '#c9c4b8', rx - 0.38, H(rx - 0.38, cz) + 0.05, cz + 0.4, 0.02);
@@ -97,35 +69,9 @@ export function buildLandmarks(env) {
   // ===== 懸垂式モノレールの高架駅（かまぼこ屋根のホーム）。両端の駅は、桁を駅舎の中で受けて終わらせる =====
   // end：終点の駅で、線路が終わる向き（1＝monoDir の向き、-1＝逆）。途中の駅は 0
   const monoStation = (cx, cz, name, end = 0) => {
-    const by = env.monoY(cx, cz), d = env.monoDir(cx, cz), ry = Math.atan2(d.x, d.z), W = frame(cx, cz, ry), deckY = by - 0.78, glass = { transparent: true, opacity: 0.6, roughness: 0.1 };
-    const part = (geo, c, lx, y, lz, o) => { const [x, z] = W(lx, lz); return add(geo, c, x, y, z, ry, o); };
-    part(rbox(0.9, 0.08, 1.9, 0.03), '#e8e4da', 0, deckY, 0);
-    for (const s of [-1, 1]) part(rbox(0.03, 0.22, 1.85, 0.012), '#a9c4cf', s * 0.42, deckY + 0.15, 0, glass);
-    const vault = new THREE.CylinderGeometry(0.5, 0.5, 2.0, 24, 1, true, -Math.PI / 2, Math.PI);
-    vault.rotateZ(Math.PI / 2); vault.rotateY(Math.PI / 2);
-    part(vault, '#2f7d74', 0, by - 0.05, 0, { side: THREE.DoubleSide, roughness: 0.55 }).scale.set(1, 0.55, 1);
-    const legs = end ? [[-0.4, -end * 0.8], [0.4, -end * 0.8]] : [[-0.4, -0.8], [0.4, -0.8], [-0.4, 0.8], [0.4, 0.8]];
-    for (const [lx, lz] of legs) { const [x, z] = W(lx, lz), y0 = H(x, z); add(rbox(0.1, deckY - y0, 0.1, 0.03), '#c7cbd1', x, (y0 + deckY) / 2, z); }
-    if (end) {
-      // 終点の駅舎：地上の入口から屋根まで1棟。桁とホームはこの中に入って終わる
-      const lz = end * 1.2, [x, z] = W(0, lz), y0 = Math.min(H(x, z), H(...W(0.5, lz)), H(...W(-0.5, lz))) - 0.05, top = by + 0.34, h = top - y0;
-      part(rbox(1.2, h, 0.72, 0.05), '#f1ece0', 0, y0 + h / 2, lz);
-      part(rbox(1.3, 0.08, 0.82, 0.03), '#2f7d74', 0, top + 0.03, lz);
-      part(rbox(1.22, 0.07, 0.74, 0.02), '#2f7d74', 0, deckY - 0.02, lz);
-      for (const s of [-1, 1]) for (const [y, hh] of [[deckY + 0.42, 0.34], [(y0 + deckY) / 2 + 0.12, 0.26]]) part(rbox(0.02, hh, 0.44, 0.008), C.glass, s * 0.602, y, lz, { roughness: 0.2, metalness: 0.2 });
-      part(rbox(0.86, 0.34, 0.02, 0.008), C.glass, 0, deckY + 0.42, lz + end * 0.362, { roughness: 0.2, metalness: 0.2 });
-      part(rbox(0.5, 0.36, 0.03, 0.01), '#4a5a63', 0, H(x, z) + 0.2, lz + end * 0.362);
-      part(rbox(0.8, 0.04, 0.26, 0.015), '#2f7d74', 0, H(x, z) + 0.44, lz + end * 0.46);
-      part(rbox(0.5, 0.5, 0.02, 0.01), '#2b333a', 0, by - 0.3, lz - end * 0.362); // ホーム側の開口（車両止めの奥）
-      part(rbox(0.34, 0.12, 0.03, 0.01), '#e6b93e', 0, by - 0.42, lz - end * 0.378);
-      occupy(...W(0, lz), 0.75); occupy(...W(0, 0), 0.6); occupy(...W(0, -end * 0.7), 0.5);
-    } else {
-      // 階段室と地上の入口
-      const [sx, sz] = W(0.75, 0.3), sy = H(sx, sz);
-      add(rbox(0.36, deckY - sy + 0.2, 0.5, 0.05), '#e9e6df', sx, (sy + deckY + 0.2) / 2, sz, ry);
-      add(rbox(0.42, 0.04, 0.56, 0.02), '#2f7d74', sx, deckY + 0.22, sz, ry);
-      occupy(cx, cz, 0.6); occupy(sx, sz, 0.35);
-    }
+    const by = env.monoY(cx, cz), d = env.monoDir(cx, cz), ry = Math.atan2(d.x, d.z), W = frame(cx, cz, ry);
+    kit(cx, by, cz, ry, (k) => monoStationKit(k, (lx, lz) => H(...W(lx, lz)) - by, end));
+    if (end) { occupy(...W(0, end * 1.2), 0.8); occupy(...W(0, 0), 0.65); occupy(...W(0, -end * 0.7), 0.6); } else { occupy(cx, cz, 0.75); occupy(...W(0.98, 0.12), 0.45); }
     label(name, cx, by + 0.55, cz);
   };
   {
@@ -137,75 +83,13 @@ export function buildLandmarks(env) {
 
   // ===== 鶴岡八幡宮：段葛の先の鳥居、源平池、舞殿、大石段、楼門・回廊・本宮 =====
   {
-    const cx = 4.95;
-    for (const [tz, sc] of [[8.2, 0.78], [4.9, 0.68], [0.35, 0.62]]) {
-      const tor = toriiGroup(sc);
-      tor.position.set(cx, H(cx, tz), tz);
-      group.add(tor);
-    }
-    // 源平池（東側）
-    {
-      const x = 6.15, z = 0.55;
-      const pond = new THREE.Mesh(new THREE.CircleGeometry(0.62, 40), mat('#5aaec0', { roughness: 0.2, metalness: 0.1 }));
-      pond.scale.set(1, 0.68, 1);
-      pond.rotation.x = -Math.PI / 2;
-      pond.position.set(x, H(x, z) + 0.03, z);
-      group.add(pond);
-      const rim = new THREE.Mesh(new THREE.TorusGeometry(0.62, 0.03, 6, 40), mat(C.stone));
-      rim.scale.set(1, 0.68, 1); rim.rotation.x = -Math.PI / 2; rim.position.copy(pond.position);
-      group.add(rim);
-      tree(x + 0.1, z, 0.12, '#ffb7c9');
-      // 太鼓橋
-      const br = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.03, 6, 16, Math.PI), mat(C.vermilion));
-      br.position.set(cx + 0.55, H(cx + 0.55, z) + 0.02, z); br.rotation.y = Math.PI / 2; br.scale.set(1, 0.6, 1.6);
-      group.add(br);
-      occupy(x, z, 0.7);
-    }
-    // 舞殿
-    {
-      const x = cx, z = -0.45, y = H(x, z);
-      add(rbox(0.62, 0.08, 0.46, 0.02), '#d8cfbf', x, y + 0.04, z);
-      for (const [a, b] of [[-0.26, -0.18], [0.26, -0.18], [-0.26, 0.18], [0.26, 0.18]]) add(new THREE.CylinderGeometry(0.018, 0.018, 0.26, 8), C.vermilion, x + a, y + 0.21, z + b);
-      add(curvedRoofGeo(0.6, 0.78, 0.22), C.copper, x, y + 0.32, z, Math.PI / 2);
-    }
-    // 大石段と上の境内
-    const topZ = -1.75, topY = H(cx, topZ) + 0.05;
-    {
-      const z0 = -0.85, z1 = -1.3, n = 9;
-      const y0 = H(cx, z0);
-      for (let i = 0; i < n; i++) {
-        const u = i / (n - 1);
-        const z = z0 + (z1 - z0) * u, yy = y0 + (topY - y0) * u;
-        add(rbox(0.5, Math.max(0.04, yy - y0 + 0.04), 0.07, 0.01), C.stone, cx, (y0 + yy) / 2, z);
-      }
-    }
-    add(rbox(2.3, 0.14, 1.3, 0.04), '#cfc6b4', cx, topY - 0.02, topZ - 0.15);
-    // 楼門（2層）：朱の柱と白壁が見えるよう、屋根は控えめな出に
-    {
-      const z = -1.42;
-      add(rbox(0.7, 0.36, 0.3, 0.02), C.vermilion, cx, topY + 0.18, z);
-      add(rbox(0.26, 0.26, 0.32, 0.01), '#2b2b2b', cx, topY + 0.13, z);
-      for (const s of [-0.24, 0.24]) add(rbox(0.14, 0.18, 0.31, 0.01), '#f4eedf', cx + s, topY + 0.2, z);
-      add(curvedRoofGeo(0.44, 0.84, 0.12, 0.12), C.copper, cx, topY + 0.36, z, Math.PI / 2);
-      add(rbox(0.56, 0.2, 0.24, 0.02), C.vermilion, cx, topY + 0.56, z);
-      add(curvedRoofGeo(0.42, 0.74, 0.22), C.copper, cx, topY + 0.66, z, Math.PI / 2);
-      // 回廊（朱の柱が並ぶ低い廊下）
-      for (const s of [-1, 1]) {
-        add(rbox(0.62, 0.18, 0.12, 0.02), C.vermilion, cx + s * 0.72, topY + 0.09, z);
-        add(rbox(0.6, 0.1, 0.125, 0.01), '#f4eedf', cx + s * 0.72, topY + 0.1, z);
-        add(curvedRoofGeo(0.26, 0.66, 0.07, 0.08), C.copper, cx + s * 0.72, topY + 0.18, z, Math.PI / 2);
-        add(rbox(0.12, 0.18, 0.62, 0.02), C.vermilion, cx + s * 1.02, topY + 0.09, z - 0.36);
-        add(curvedRoofGeo(0.26, 0.66, 0.07, 0.08), C.copper, cx + s * 1.02, topY + 0.18, z - 0.36, 0);
-      }
-    }
-    // 本宮
-    {
-      const z = -2.0;
-      add(rbox(1.0, 0.36, 0.44, 0.02), C.vermilion, cx, topY + 0.18, z);
-      for (let k = -2; k <= 2; k++) add(rbox(0.14, 0.2, 0.02, 0.005), '#f4eedf', cx + k * 0.19, topY + 0.2, z + 0.23);
-      add(curvedRoofGeo(0.62, 1.16, 0.28), C.copper, cx, topY + 0.36, z, Math.PI / 2);
-    }
-    occupy(cx, -1.55, 1.4); occupy(cx, -0.45, 0.45);
+    const cx = 4.95, S = L.shrine, y0 = S ? S.y : H(cx, -0.45), up = S ? S.up : 0.75, topY = y0 + up;
+    for (const [tz, sc] of [[8.2, 0.8], [4.9, 0.7], [0.35, 0.66]]) kit(cx, H(cx, tz), tz, 0, (k) => torii(k, 0, 0, 0, sc));
+    kit(cx, y0, -0.45, 0, (k) => { const s = shrine(up); k.list.push(...s.list); });
+    const px = 6.3, pz = 0.5; kit(px, H(px, pz), pz, 0, (k) => k.list.push(...pond().list));
+    // 段葛の灯籠
+    for (let z = 7.1; z > 1.0; z -= 1.05) for (const e of [-1, 1]) kit(cx + e * 0.165, H(cx, z) + 0.06, z, 0, (k) => lantern(k, 0, 0, 0, 0.62));
+    occupy(px, pz, 0.8); occupy(cx, -1.55, 1.4); occupy(cx, -2.2, 1.3); occupy(cx, -0.45, 0.75);
     label('鶴岡八幡宮', cx, topY + 1.35, -1.6);
   }
 
@@ -330,25 +214,8 @@ export function buildLandmarks(env) {
   const temple = (x, z, ry, name, gate) => {
     const y = H(x, z);
     const W = frame(x, z, ry);
-    add(rbox(1.25, 0.12, 1.0, 0.03), C.stone, x, y + 0.04, z, ry);
-    add(rbox(0.95, 0.38, 0.7, 0.02), C.wood, x, y + 0.29, z, ry);
-    add(rbox(0.6, 0.22, 0.02, 0.005), '#efe6d0', ...(() => { const [a, b] = W(0, 0.36); return [a, y + 0.27, b]; })(), ry);
-    add(curvedRoofGeo(0.92, 1.18, 0.4), C.tile, x, y + 0.47, z, ry + Math.PI / 2);
-    for (const s of [-0.35, 0.35]) {
-      const [lx, lz] = W(s, 0.75);
-      const ly = H(lx, lz);
-      add(new THREE.CylinderGeometry(0.025, 0.035, 0.16, 8), C.stone, lx, ly + 0.08, lz);
-      add(new THREE.ConeGeometry(0.06, 0.06, 6), C.stone, lx, ly + 0.19, lz);
-    }
-    if (gate) {
-      const [gx, gz] = W(0, 1.35);
-      const gy = H(gx, gz);
-      add(rbox(0.7, 0.3, 0.3, 0.02), C.wood, gx, gy + 0.15, gz, ry);
-      add(curvedRoofGeo(0.46, 0.86, 0.15, 0.12), C.tile, gx, gy + 0.3, gz, ry + Math.PI / 2);
-      add(rbox(0.56, 0.18, 0.24, 0.02), C.wood, gx, gy + 0.48, gz, ry);
-      add(curvedRoofGeo(0.42, 0.78, 0.22), C.tile, gx, gy + 0.57, gz, ry + Math.PI / 2);
-      occupy(gx, gz, 0.5);
-    }
+    kit(x, y, z, ry, (k) => k.list.push(...templeHall().list));
+    if (gate) { const [gx, gz] = W(0, 1.35); kit(gx, H(gx, gz), gz, ry, (k) => k.list.push(...templeGate().list)); occupy(gx, gz, 0.5); }
     // 参道の石段（地面の傾きに沿って、道の手前まで）
     for (let i = 0, d = gate ? 1.62 : 0.66; i < 16; i++, d += 0.15) {
       const [sx, sz] = W(0, d);
@@ -364,37 +231,18 @@ export function buildLandmarks(env) {
   L.scenery.temples.forEach(([x, z, ry, gate], i) => temple(x, z, ry, i ? null : '寺社の谷戸', gate));
 
   // ===== 学校（窓の帯のある校舎＋グラウンド） =====
-  const school = (x, z, ry, name, fieldOff, roofC = '#5f8fa0', treeC = '#f3b9c9') => {
-    const y = H(x, z);
-    const W = frame(x, z, ry);
-    add(rbox(2.0, 0.7, 0.6, 0.03), '#f7f1e2', x, y + 0.31, z, ry);
-    // 体育館（かまぼこ屋根）・時計・プール・校門の桜
-    { const [gx, gz] = W(-1.28, 0.05), gy = H(gx, gz); add(rbox(0.5, 0.36, 0.7, 0.03), '#efe6d2', gx, gy + 0.18, gz, ry); const v = new THREE.CylinderGeometry(0.29, 0.29, 0.76, 20, 1, false, 0, Math.PI); v.rotateZ(Math.PI / 2); v.rotateY(Math.PI / 2); v.scale(1, 0.5, 1); add(v, roofC, gx, gy + 0.35, gz, ry); occupy(gx, gz, 0.45); }
-    { const [cx2, cz2] = W(0.75, 0.19); const cf = add(new THREE.CylinderGeometry(0.075, 0.075, 0.02, 20).rotateX(Math.PI / 2), '#ffffff', cx2, y + 0.77, cz2, ry); cf.name = 'clock'; add(rbox(0.012, 0.05, 0.024, 0.003), '#333b42', ...(() => { const [a, b] = W(0.75, 0.195); return [a, y + 0.79, b]; })(), ry); }
-    for (const lx of [-0.8, -0.45, 0.35]) { const [tx, tz] = W(lx, 0.52); if (clearOf(L, tx, tz).d > 0.75) tree(tx, tz, 0.13, treeC); }
-    for (let f = 0; f < 3; f++) {
-      for (const s of [-1, 1]) { const [wx, wz] = W(0, s * 0.302); add(rbox(1.8, 0.07, 0.01, 0.004), C.glass, wx, y + 0.14 + f * 0.19, wz, ry, { roughness: 0.2, metalness: 0.2 }); }
-    }
-    add(rbox(2.06, 0.05, 0.66, 0.02), roofC, x, y + 0.68, z, ry);
-    add(rbox(1.84, 0.02, 0.5, 0.01), '#d9dbd3', x, y + 0.71, z, ry);
-    { const [tx, tz] = W(0.75, 0); add(rbox(0.3, 0.86, 0.36, 0.04), '#f2ede2', tx, H(tx, tz) + 0.43, tz, ry); }
-    if (fieldOff) {
-      const [fx, fz] = W(fieldOff[0], fieldOff[1]);
-      const f = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 1.1), new THREE.MeshStandardMaterial({ map: fieldTexture(), roughness: 1 }));
-      f.rotation.order = 'YXZ'; f.rotation.y = ry; f.rotation.x = -Math.PI / 2;
-      f.position.set(fx, H(fx, fz) + 0.03, fz);
-      f.receiveShadow = true;
-      group.add(f);
-      occupy(fx, fz, 0.95);
-    }
-    occupy(x, z, 1.15);
+  const school = (x, z, ry, name, field, look) => {
+    const y = H(x, z), W = frame(x, z, ry);
+    kit(x, y + 0.01, z, ry, (k) => k.list.push(...schoolKit(look, null).list));
+    if (field) { const [fx, fz] = W(field[0], field[1]); kit(fx, H(fx, fz) + 0.01, fz, ry, (k) => { const s = schoolKit(look, field, true); k.list.push(...s.list); }); occupy(fx, fz, 1.0); }
+    occupy(x, z, 1.1); for (const lx of [-1.32, 0.75]) occupy(...W(lx, 0.1), 0.5);
     label(name, x, y + 1.35, z);
   };
   const SC = L.scenery.schools;
-  school(SC.nishi[0], SC.nishi[1], L.street ? 0 : 0.35, '西鎌倉小学校', SC.nishi[2], '#7d9c6a');
-  school(SC.tebiro[0], SC.tebiro[1], L.street ? 0 : -0.2, '手広中学校', SC.tebiro[2], '#b77a55', '#6fb257');
-  school(SC.kamakura[0], SC.kamakura[1], 0.25, '鎌倉高校', SC.kamakura[2], '#4a86a5', '#5aa24d');
-  school(SC.shichiri[0], SC.shichiri[1], 0.05, '七里ガ浜高校', SC.shichiri[2], '#3f86a3', '#5aa24d');
+  school(SC.nishi[0], SC.nishi[1], L.street ? 0 : 0.35, '西鎌倉小学校', SC.nishi[2], { roof: '#7d9c6a', acc: '#d98a5a', tower: 0.3, bays: 8 });
+  school(SC.tebiro[0], SC.tebiro[1], L.street ? 0 : -0.2, '手広中学校', SC.tebiro[2], { roof: '#b77a55', acc: '#e3c98f', tower: -0.26, bays: 10, tree: 'green', wall: '#f4ecdf' });
+  school(SC.kamakura[0], SC.kamakura[1], L.street ? 0 : 0.25, '鎌倉高校', SC.kamakura[2], { roof: '#4a86a5', acc: '#8fb3c4', tower: 0.38, bays: 8, tree: 'green', wall: '#fbf8f0' });
+  school(SC.shichiri[0], SC.shichiri[1], L.street ? 0 : 0.05, '七里ガ浜高校', SC.shichiri[2], { roof: '#3f86a3', acc: '#e8b26a', tower: -0.34, bays: 9, tree: 'green', wall: '#ffffff' });
   if (L.street) label('鎌倉山', -6.95, H(-6.95, -3.9) + 0.75, -3.9);
   label('手広交差点', -7.7, H(-7.7, -11.6) + 0.9, -11.6);
   label('稲村ヶ崎', -3.5, H(-3.5, 11.2) + 1.0, 11.2);

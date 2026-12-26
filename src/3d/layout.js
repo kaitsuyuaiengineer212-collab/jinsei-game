@@ -339,7 +339,7 @@ export function buildLayout(def) {
   function height(x, z) {
     const sea = z - coastZ(x), h = sea > -0.15 && sea < 1.2 ? Math.max(roadHeight(x, z), 0.13 - 0.27 * Math.max(0, sea)) : roadHeight(x, z);
     let f = null, d = 0.45;
-    for (const q of flats) { const k = Math.max(Math.abs(x - q.x), Math.abs(z - q.z)) - q.half; if (k < d) { d = k; f = q; } } // いちばん近い区画だけに合わせる（隣の区画の斜面が食い込まないように）
+    for (const q of flats) { const k = q.hx ? Math.max(Math.abs(x - q.x) - q.hx, Math.abs(z - q.z) - q.hz) : Math.max(Math.abs(x - q.x), Math.abs(z - q.z)) - q.half; if (k < d) { d = k; f = q; } } // いちばん近い区画だけに合わせる（隣の区画の斜面が食い込まないように）
     if (f) {
       return lerp(h, lerp(f.y, h, smoothstep(0.12, 0.45, d)), smoothstep((route ? 0.68 : 0.58) + EDGE, (route ? 0.82 : 0.72) + EDGE, nearestPath(x, z, 1).d)); // マスの帯の下は動かさない
     }
@@ -417,7 +417,7 @@ function network(sc) {
   const [cx0, cx1] = COAST_X, shore = (o, a = cx0, b = cx1) => { const n = Math.ceil((b - a) / 0.3), l = []; for (let i = 0; i <= n; i++) { const x = a + (b - a) * i / n; l.push([x, coastZ(x) - o]); } return l; };
   const near = (poly, z) => poly.reduce((m, p) => (Math.abs(p[1] - z) < Math.abs(m[1] - z) ? p : m));
   // 県道：海岸の道から、大船駅前の広場まで
-  const x0 = sc.r304[0][0], plaza = [-6.25, -16.35];
+  const x0 = sc.r304[0][0], plaza = sc.plaza || [-6.25, -16.35];
   sc.r304 = [[x0, coastZ(x0) - COAST_ROAD]].concat(sc.r304.filter((p) => p[1] < coastZ(p[0]) - COAST_ROAD - 0.3 && p[1] > plaza[1] + 0.3), [plaza]);
   const loop = smoothLine([near(sc.r304, -11.2), [-6.3, -10.95], [-4.75, -10.7], [-3.95, -11.3], [-3.95, -12.5], [-4.7, -13.15], [-5.9, -13.2], near(sc.r304, -13.2)]);
   const coast = shore(COAST_ROAD), coastRail = shore(COAST_RAIL);
@@ -474,13 +474,16 @@ export const TILE_STYLE = {
   insurance: { fill: '#23827f', ink: '#ffffff', pill: '#0c3f3e' },
   accident: { fill: '#f08e74', ink: '#3a0c04', pill: '#7f1a0e' },
   stock: { fill: '#41609f', ink: '#ffffff', pill: '#1a2f5c' },
+  family: { fill: '#ffe3d3', ink: '#5a1a2b', rim: '#e2738b', pill: '#b03a57' },
 };
 export function tileStyleKey(ev) {
   if (ev.type === 'money') return ev.delta >= 0 ? 'moneyPlus' : 'moneyMinus';
   return ev.type;
 }
 // 独自アイコン（public/shared/icons.js）の名前
-export const TILE_ICON = { start: 'station', goal: 'flag', money: 'coin', talk: 'talk', pay: 'pay', chance: 'dice', job: 'job', fork: 'fork', house: 'house', training: 'study', maintenance: 'wrench', card: 'card', treasure: 'chest', insurance: 'shield', accident: 'alert', stock: 'stock' };
+export const FAMILY_ICON = { meet: 'handshake', love: 'heart', marry: 'ring', kids: 'family' }, FAMILY_NAME = { meet: '出会い', love: '恋愛', marry: '結婚', kids: '家族' };
+export const tileIcon = (ev) => (ev.type === 'family' ? FAMILY_ICON[ev.step] : TILE_ICON[ev.type]) || 'star';
+export const TILE_ICON = { start: 'station', goal: 'flag', money: 'coin', talk: 'talk', pay: 'pay', chance: 'dice', job: 'job', fork: 'fork', house: 'house', training: 'study', maintenance: 'wrench', card: 'card', treasure: 'chest', insurance: 'shield', accident: 'alert', stock: 'stock', family: 'family' };
 // マスに書く短い札。cur は盤面の通貨（省略時は従来の「万」）
 const MAN = { fmt: (n) => n + '万', signed: (n) => (n > 0 ? '+' : '−') + Math.abs(n) + '万' };
 export const currencyOf = (def) => (def && def.currency === 'USD' ? Money.usd : MAN);
@@ -500,6 +503,7 @@ export function tileAmount(ev, cur = MAN) {
     case 'insurance': return '保険';
     case 'accident': return '備え確認';
     case 'stock': return '株取引';
+    case 'family': return FAMILY_NAME[ev.step];
   }
   return '';
 }

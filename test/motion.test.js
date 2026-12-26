@@ -3,7 +3,7 @@
 const fs = require('fs'), path = require('path'), assert = require('assert'), esbuild = require('esbuild');
 const load = (f) => { const r = esbuild.buildSync({ entryPoints: [path.join(__dirname, '../src/3d', f)], bundle: true, write: false, format: 'cjs', platform: 'node', logLevel: 'error' }), m = { exports: {} }; new Function('module', 'exports', 'require', r.outputFiles[0].text)(m, m.exports, require); return m.exports; };
 const { Rail, Shuttle, Drive } = load('motion.js'), { buildLayout } = load('layout.js');
-const L = buildLayout(JSON.parse(fs.readFileSync(path.join(__dirname, '../public/shared/boards/kamakura-82-v3.json'))));
+const L = buildLayout(JSON.parse(fs.readFileSync(path.join(__dirname, '../public/shared/boards/kamakura-86-v4.json'))));
 let n = 0; const ok = (name, f) => { f(); n++; console.log('  ok', name); };
 const d3 = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
 

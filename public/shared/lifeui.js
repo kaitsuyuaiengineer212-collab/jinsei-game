@@ -11,8 +11,15 @@
   function yen(n) { return usd() ? D.fmt(n) : (n < 0 ? '−' : '') + Math.abs(n) + '万円'; }
   function signed(n) { return usd() ? D.signed(n) : (n > 0 ? '+' : n < 0 ? '−' : '±') + Math.abs(n) + '万円'; }
   function short(n) { return usd() ? D.fmt(n) : n + '万'; }
-  function salary(v) { return !v ? '給料なし' : usd() ? (v.type === 'fixed' ? D.fmt(v.amount) : D.list(v.bands)) : v.type === 'fixed' ? v.amount + '万円' : v.bands.join('／') + '万円'; }
+  function salary(v) { return !v ? '給料なし' : usd() ? (v.type === 'fixed' ? D.fmt(v.amount) : D.fmt(v.bands[0]) + '〜' + D.fmt(v.bands[2])) : v.type === 'fixed' ? v.amount + '万円' : v.bands[0] + '〜' + v.bands[2] + '万円'; }
   function payType(v) { return !v ? '' : v.type === 'fixed' || v === 'fixed' ? '固定給' : '変動給'; }
+  // 給料の見せ方：固定給は額を大きく1つ、変動給は「出目の範囲 → 基本給」の表
+  function payTable(v) {
+    if (v.type === 'fixed') return h('div', { class: 'pay-t' }, h('div', { class: 'pay-h' }, h('span', { class: 'jc-type' }, '固定給'), h('b', null, yen(v.amount))), h('p', null, '給料日ごとに受け取る'));
+    return h('div', { class: 'pay-t' }, h('div', { class: 'pay-h' }, h('span', { class: 'jc-type' }, '変動給')), h('p', null, '給料日ごとにルーレットで決まる'),
+      h('table', null, h('thead', null, h('tr', null, h('th', { scope: 'col' }, '出目'), h('th', { scope: 'col' }, '基本給'))),
+        h('tbody', null, v.bands.map(function (b, k) { return h('tr', null, h('th', { scope: 'row' }, window.JGMoney.rollText(k)), h('td', null, yen(b))); }))));
+  }
   function limitText(n) { return n == null ? '給料日のたび' : 'ゲーム中 ' + n + '回'; }
 
   // 職業カード（上：分野と職業名／中：図案／下：給料と能力）
@@ -20,14 +27,11 @@
   function jobCard(job, o) {
     o = o || {};
     var v = o.after || (job.payType === 'fixed' ? { type: 'fixed', amount: job.fixedSalary } : { type: 'variable', bands: job.payBands });
-    var n = function (x) { return usd() ? D.fmt(x) : String(x); }, unit = function () { return usd() ? null : h('small', null, '万円'); };
     var left = job.ability.limit == null ? null : Math.max(0, job.ability.limit - (o.used || 0));
     return h('article', { class: 'jobcard cat-' + job.category + (o.class ? ' ' + o.class : ''), 'aria-label': job.name },
       h('header', null, h('span', { class: 'jc-field' }, job.field), h('b', { class: 'jc-name' }, job.name)),
       h('div', { class: 'jc-art' }, I.svg(job.iconKey, { label: job.name + 'の図案' })),
-      h('div', { class: 'jc-pay' }, h('span', { class: 'jc-type' }, payType(v)),
-        v.type === 'fixed' ? h('b', null, n(v.amount), unit())
-          : h('span', { class: 'jc-bands' }, ['低', '中', '高'].map(function (t, i) { return h('span', null, h('i', null, t), h('b', null, n(v.bands[i]))); }), unit())),
+      h('div', { class: 'jc-pay' }, payTable(v)),
       h('div', { class: 'jc-ability' }, h('b', null, job.ability.name), h('p', null, job.ability.text),
         h('span', { class: 'jc-limit' }, o.used ? '残り ' + left + '回' : limitText(job.ability.limit))));
   }
@@ -76,11 +80,36 @@
   }
   // 前回からの動き（矢印の形と符号でも分かるようにする）
   function move(d) { return h('span', { class: 'mv ' + (d > 0 ? 'up' : d < 0 ? 'down' : 'flat') }, s('svg', { viewBox: '0 0 12 12', 'aria-hidden': 'true' }, s('path', { d: d > 0 ? 'M6 2l5 8H1Z' : d < 0 ? 'M6 10L1 2h10Z' : 'M1 5h10v2H1Z', fill: 'currentColor' })), d ? signed(d) : '変化なし'); }
+  // 物件の購入条件と、ゴールの査定（出目・倍率・売値）の表
+  function pct(p) { var d = p - 100; return d ? (d > 0 ? '＋' : '−') + Math.abs(d) + '％' : '基準どおり'; }
+  function rollRange(r) { return r.from === r.to ? String(r.from) : r.from + '〜' + r.to; }
+  function appraisalTable(rows, roll) {
+    return h('table', { class: 'apr' }, h('thead', null, h('tr', null, h('th', { scope: 'col' }, '出目'), h('th', { scope: 'col' }, '査定'), h('th', { scope: 'col' }, '売値'))),
+      h('tbody', null, rows.map(function (r) { return h('tr', { class: (r.pct > 100 ? 'up' : r.pct < 100 ? 'down' : '') + (roll >= r.from && roll <= r.to ? ' hit' : '') }, h('th', { scope: 'row' }, rollRange(r)), h('td', null, pct(r.pct)), h('td', null, yen(r.value))); })));
+  }
+  function termRows(q) {
+    return [['購入額', yen(q.price), 'strong'], ['買ったあとの現金', q.balance < 0 ? 'あと ' + yen(-q.balance) : yen(q.balance), q.balance < 0 ? 'down' : ''], ['点検費', q.checks ? yen(q.maintenance) + ' × ' + q.checks + '回' : 'なし'], ['基準査定額', yen(q.base)], ['ゴールの査定', yen(q.low) + '〜' + yen(q.high)]];
+  }
+  var SLOT = { primary: '自宅', villa: '別荘' };
+  // 査定の結果：基準 → 変化 → 売値
+  function appraisalView(d) {
+    return h('div', { class: 'apr-v ' + (d.pct > 100 ? 'up' : d.pct < 100 ? 'down' : '') }, h('div', null, h('small', null, '基準'), h('b', null, yen(d.base))), h('i', { 'aria-hidden': 'true' }), h('div', null, h('small', null, '出目 ' + d.roll), h('b', null, pct(d.pct))), h('i', { 'aria-hidden': 'true' }), h('div', { class: 'sum' }, h('small', null, '売却'), h('b', null, yen(d.value))));
+  }
+  // マンション・別荘の簡易図（3Dを使えない端末用）
+  function estateSvg(id) {
+    var g = s('svg', { viewBox: '0 0 200 130', class: 'house-svg', role: 'img', 'aria-label': '建物の見た目' }), kind = String(id).split('-')[0], alt = /-1$/.test(id);
+    function R(x, y, w, hh, f, r) { g.appendChild(s('rect', { x: x, y: y, width: w, height: hh, rx: r || 2, fill: f })); }
+    g.appendChild(s('ellipse', { cx: 100, cy: 112, rx: 92, ry: 14, fill: kind === 'coast' ? '#eadfb8' : '#cfe3b4' }));
+    if (kind === 'condo') { R(48, 18, 104, 92, '#efe6d4'); R(48, 14, 104, 6, '#8a6a52'); for (var y = 0; y < 4; y++) for (var x = 0; x < 4; x++) { R(54 + x * 24, 26 + y * 20, 19, 10, '#6f9dbd'); R(53 + x * 24, 35 + y * 20, 21, 4, '#fff'); } R(90, 98, 20, 12, '#7a5236'); }
+    else if (kind === 'coast') { R(40, 62, 110, 44, '#fbfaf4'); R(62, 34, 66, 30, '#f3f1e8'); R(36, 58, 118, 6, alt ? '#3f7fa6' : '#d8d2c2'); R(58, 30, 74, 6, alt ? '#3f7fa6' : '#d8d2c2'); R(48, 72, 58, 26, '#7fb4cf'); R(70, 42, 50, 17, '#7fb4cf'); R(28, 104, 144, 5, '#c79a63'); }
+    else { R(42, 56, 104, 50, alt ? '#b9b2a4' : '#a97b52'); g.appendChild(s('polygon', { points: '32,58 94,22 156,58', fill: alt ? '#4a4f55' : '#3f5a48' })); R(54, 66, 60, 32, '#8fbcd0'); R(28, 104, 144, 5, '#8a6a4a'); }
+    return g;
+  }
   // ゴールの精算の内訳（0円の項目は出さない）
   function resultRows(r) {
-    return [['現金', yen(r.cash)], r.sale ? ['住宅', signed(r.sale)] : null, r.treasure ? ['お宝', signed(r.treasure)] : null, r.stock ? ['株', signed(r.stock)] : null, r.bonus ? ['着順ボーナス', signed(r.bonus)] : null, r.debt ? ['約束手形の返済', signed(-r.debt), 'down'] : null];
+    return [['現金', yen(r.cash)]].concat(r.sales ? r.sales.map(function (x) { return [SLOT[x.slot] + '（' + pct(x.pct) + '）', signed(x.value)]; }) : [r.sale ? ['住宅', signed(r.sale)] : null], [ r.treasure ? ['お宝', signed(r.treasure)] : null, r.stock ? ['株', signed(r.stock)] : null, r.bonus ? ['着順ボーナス', signed(r.bonus)] : null, r.debt ? ['約束手形の返済', signed(-r.debt), 'down'] : null]);
   }
   function colorOf(def, kind, id) { var l = def.housing[kind]; return (l.filter(function (c) { return c.id === id; })[0] || l[0]); }
 
-  window.LifeUI = { yen: yen, short: short, spark: spark, move: move, resultRows: resultRows, signed: signed, salary: salary, payType: payType, limitText: limitText, jobCard: jobCard, handCard: handCard, facts: facts, houseSvg: houseSvg, colorOf: colorOf };
+  window.LifeUI = { yen: yen, short: short, spark: spark, move: move, resultRows: resultRows, signed: signed, salary: salary, payType: payType, payTable: payTable, appraisalTable: appraisalTable, appraisalView: appraisalView, termRows: termRows, estateSvg: estateSvg, pct: pct, SLOT: SLOT, limitText: limitText, jobCard: jobCard, handCard: handCard, facts: facts, houseSvg: houseSvg, colorOf: colorOf };
 })();

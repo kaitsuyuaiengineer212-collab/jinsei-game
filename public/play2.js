@@ -26,7 +26,7 @@
   window.__jg = { get state() { return state; }, get me() { return me; }, get myId() { return myId; }, wheel: wheel, get linked() { return linked; } };
 
   // 盤面の定義は、いまの部屋のものを読む（部屋が変わって盤面も変わったら読み直す）
-  var LIFE_BOARDS = ['kamakura-82-v3', 'kamakura-72-v2'], defKey = null;
+  var LIFE_BOARDS = ['kamakura-86-v4', 'kamakura-82-v3', 'kamakura-72-v2'], defKey = null;
   function loadDef() {
     var key = state.boardId + '@' + state.boardVersion;
     if (defKey === key) return;
@@ -279,7 +279,7 @@
     else if (n > 1) title = 'あと' + n + '人であなたの番';
     tb.className = 'turnbox' + (myTurn ? ' now' : n === 1 ? ' next' : '');
     setText($('#turnText'), title);
-var sub = turnSub(myTurn, cur);
+    var sub = turnSub(myTurn, cur);
     setText($('#status'), sub); $('#status').hidden = !sub;
 
     renderSpin();
@@ -307,9 +307,9 @@ var sub = turnSub(myTurn, cur);
 
   function usableCards() { return me && linked ? me.hand.filter(function (c) { return c.usable; }) : []; }
   function renderSpin() {
-    var can = canSpin(), gamble = can && state.pending.purpose === 'gamble', add = state.mods && state.mods.moveAdd;
+    var can = canSpin(), gamble = can && state.pending.purpose === 'gamble', apr = can && state.pending.purpose === 'appraisal', add = state.mods && state.mods.moveAdd;
     $('#spinBtn').disabled = !can;
-    $('#spinBtn').textContent = gamble ? 'チャンスのルーレットを回す！' : 'ルーレットを回す！';
+    $('#spinBtn').textContent = gamble ? 'チャンスのルーレットを回す！' : apr ? '査定のルーレットを回す！' : 'ルーレットを回す！';
     setText($('#hint'), can && add ? 'カードの効果で、出目に +' + add : ''); $('#hint').hidden = !(can && add);
     var uc = can ? usableCards().length : 0, hb = $('#nav [data-view=hand]');
     hb.classList.toggle('usable', uc > 0); hb.setAttribute('aria-label', '手札 ' + (me ? me.hand.length : 0) + '枚' + (uc ? '。いま使えるカードが' + uc + '枚あります' : ''));
@@ -349,7 +349,7 @@ var sub = turnSub(myTurn, cur);
       box.appendChild(h('div', { class: 'orow' + (p.id === state.currentId ? ' turn' : '') + (p.connected ? '' : ' offline') },
         h('span', { class: 'pcar' }, J.car(p)),
         h('div', { class: 'oi' }, h('div', { class: 'on' }, p.name, p.goaled ? h('span', { class: 'tag goal' }, p.finishOrder + '着') : null, p.connected ? null : h('span', { class: 'tag' }, 'オフライン')),
-          h('div', { class: 'oj' }, [p.job ? p.job.name : '', '手札' + p.handCount + '枚', p.house && !p.house.sold ? '家あり' : ''].filter(Boolean).join('・'))),
+          h('div', { class: 'oj' }, [p.job ? p.job.name : '', '手札' + p.handCount + '枚', p.properties ? ['primary', 'villa'].filter(function (k) { return p.properties[k] && !p.properties[k].sold; }).map(function (k) { return U.SLOT[k]; }).join('・') : p.house && !p.house.sold ? '家あり' : ''].filter(Boolean).join('・'))),
         h('div', { class: 'om' + (p.money < 0 ? ' minus' : '') }, J.money(p.money))));
     });
     if (!box.childNodes.length) box.appendChild(h('div', { class: 'hint' }, 'ほかの参加者はまだいません'));
@@ -392,12 +392,12 @@ var sub = turnSub(myTurn, cur);
   function para(t, cls) { return t ? h('p', { class: cls || 'sh-text' }, t) : null; }
   function add(box) { for (var i = 1; i < arguments.length; i++) if (arguments[i]) box.appendChild(arguments[i]); }
   // 選ばないまま時間がたつと既定の動きになる場面だけ、短く知らせる
-  var AUTO = { postSpin: 'このまま進みます', pay: 'このまま受け取ります', card: '受け取らずに進みます', invite: '見送りになります', insurance: '加入せずに進みます', stock: '取引せずに進みます' };
+  var AUTO = { postSpin: 'このまま進みます', pay: 'このまま受け取ります', card: '受け取らずに進みます', invite: '見送りになります', insurance: '加入せずに進みます', stock: '取引せずに進みます', villa: '見送りになります', family: '見送りになります' };
   function autoNote(ev) { return ev.timeoutMs ? para('しばらく選ばないと、' + (AUTO[ev.kind] || 'カードを使わずに進みます'), 'sh-auto') : null; }
 
   function renderSheet() {
     var ev = state && state.event;
-    var show = state && state.phase === 'playing' && ev && ev.actorId === myId && (state.stage === 'event' || state.stage === 'choice' || (state.stage === 'await_spin' && state.pending.purpose === 'gamble'));
+    var show = state && state.phase === 'playing' && ev && ev.actorId === myId && (state.stage === 'event' || state.stage === 'choice' || (state.stage === 'await_spin' && ['gamble', 'appraisal'].indexOf(state.pending.purpose) >= 0));
     if (!show) { hideSheet(); return; }
     var ready = me && me.eventId === ev.id;
     if (!ready && linked && sheetKey !== 'wait' + ev.id) { // 本人だけの情報は少し後に届く。そろってから出す
@@ -409,21 +409,21 @@ var sub = turnSub(myTurn, cur);
     if (ready) clearTimeout(waitTimer2);
     var priv = ready && state.stage === 'choice' ? me.options : [], secret = (ready && me.secret) || {};
     var gc = state.stage === 'await_spin' ? usableCards().length : 0;
-    var key = [ev.id, state.stage, linked, ready, priv.map(function (o) { return o.key; }).join(), gc, ev.detail && ev.detail.wall, ev.detail && ev.detail.roof, !!def, me && me.pendingCard && me.pendingCard.iid].join('|');
+    var key = [ev.id, state.stage, linked, ready, priv.map(function (o) { return o.key; }).join(), gc, ev.detail && ev.detail.wall, ev.detail && ev.detail.roof, ev.detail && ev.detail.unit, !!def, me && me.pendingCard && me.pendingCard.iid].join('|');
     if (key === sheetKey) return;
     var same = sheetKey && sheetKey.split('|')[0] === String(ev.id), keepScroll = same ? ($('#sheet .sh-scroll') || {}).scrollTop : 0;
     sheetKey = key;
     clearTimeout(sendTimer);
     if (sel.id !== ev.id) sel = { id: ev.id, key: null };
     var sh = $('#sheet');
-    if (ev.kind !== 'house' || !ev.detail || ev.detail.step !== 'design') dropPreview();
+    if (!ev.detail || ['design', 'condo', 'villa'].indexOf(ev.detail.step) < 0) dropPreview();
     var keepView = preview && preview.el;
     J.clear(sh);
     sh.className = 'sheet' + (sheetOpen ? ' in' : '') + ' ' + ev.tone;
     var body = h('div', { class: 'sh-scroll' }), foot = h('div', { class: 'sh-btns' }), c = { ev: ev, priv: priv, secret: secret, body: body, foot: foot, keepView: keepView, gc: gc };
     var title = h('h2', { class: 'sh-title', id: 'shTitle' }, ev.title);
     body.appendChild(title);
-    (state.stage === 'choice' ? choiceSheet : state.stage === 'await_spin' ? gambleSheet : resultSheet)(c, title);
+    (state.stage === 'choice' ? choiceSheet : state.stage === 'await_spin' ? (ev.kind === 'appraisal' ? appraisalSheet : gambleSheet) : resultSheet)(c, title);
     sh.appendChild(body); sh.appendChild(foot);
     if (!(state.stage === 'event' && ev.autoMs)) sh.appendChild(h('div', { class: 'sh-peek', role: 'group', 'aria-label': '見るだけ（選択はそのまま残ります）' }, [['status', 'user', 'ステータス'], ['hand', 'card', '手札'], ['map', 'map', 'マップ']].map(function (v) {
       return h('button', { type: 'button', dataset: { peek: v[0] }, onclick: function () { openView(v[0]); } }, h('i', null, I.svg(v[1])), v[2]);
@@ -465,6 +465,8 @@ var sub = turnSub(myTurn, cur);
     } else if (ev.kind === 'accident' && S.lines) {
       add(body, para(ev.text), h('div', { class: 'brk' }, U.facts(S.lines.map(function (l) { return [l.label, U.signed(l.amount), l.total ? 'strong down' : l.amount > 0 ? 'up' : '']; }))), S.loans ? para('足りない分は、約束手形' + S.loans + '枚で借りました', 'sh-note') : null);
     } else if (ev.kind === 'jobDone' && ev.detail) add(body, U.jobCard(ev.detail.job));
+    else if (ev.kind === 'appraisalDone' && ev.detail) add(body, para(U.SLOT[ev.detail.slot] + '：' + ev.text), U.appraisalView(ev.detail), U.appraisalTable(ev.detail.table, ev.detail.roll));
+    else if (ev.kind === 'familyDone') add(body, h('div', { class: 'fam-i ' + ev.tone }, I.svg(ev.icon)), para(ev.text, 'sh-text mid'));
     else if (ev.kind === 'goal' && ev.detail && ev.detail.result) add(body, big('最終資産', U.yen(ev.detail.result.total)), h('div', { class: 'brk' }, U.facts(U.resultRows(ev.detail.result))));
     else if (ev.kind === 'card' && ev.tone === 'good' && me && me.hand.length) {
       var got = me.hand[me.hand.length - 1];
@@ -473,8 +475,15 @@ var sub = turnSub(myTurn, cur);
     } else {
       add(body, ev.delta ? big('', U.signed(ev.delta), ev.delta > 0 ? 'plus' : 'minus') : null, para(ev.text), para(ev.kind === 'pay' && ev.note.indexOf('／') < 0 ? '' : ev.note, 'sh-note'));
     }
-    if (ev.autoMs && ['jobDone', 'houseDone', 'goal'].indexOf(ev.kind) >= 0) { foot.appendChild(h('p', { class: 'sh-look' }, '大画面をご覧ください')); return; }
+    if (ev.autoMs && ['jobDone', 'houseDone', 'estateDone', 'goal'].indexOf(ev.kind) >= 0) { foot.appendChild(h('p', { class: 'sh-look' }, '大画面をご覧ください')); return; }
     foot.appendChild(op(ev.kind === 'talk' ? '次の人へ' : 'OK', 'main', function () { return send('player:ack', { eventId: ev.id }); }, 'okBtn'));
+  }
+  // ゴール：物件ごとの査定。結果の表を見てから、本人が回す
+  function appraisalSheet(c, title) {
+    var d = c.ev.detail;
+    title.textContent = '不動産を査定する' + (d.count > 1 ? '（' + d.index + '／' + d.count + '件目）' : '');
+    add(c.body, h('div', { class: 'cmp' }, U.facts([[U.SLOT[d.slot], d.name], ['基準査定額', U.yen(d.base), 'strong']])), U.appraisalTable(d.table));
+    c.foot.appendChild(op('ルーレットを回す', 'main spin-op', function () { spin(); return true; }));
   }
   function gambleSheet(c) {
     add(c.body, para(c.ev.text));
@@ -487,6 +496,8 @@ var sub = turnSub(myTurn, cur);
     var ev = c.ev;
     if (ev.detail && ev.kind === 'jobPick') return jobSheet(c.body, c.foot, ev);
     if (ev.detail && ev.kind === 'career') return careerSheet(c.body, c.foot, ev, c.priv);
+    if (ev.detail && (ev.kind === 'villa' || (ev.kind === 'house' && (ev.detail.step === 'condo' || (ev.detail.quote && ev.detail.quote.table) || ev.detail.step === 'kind' || (state.estate && ev.detail.step !== 'design'))))) return estateSheet(c, ev);
+    if (ev.kind === 'family') return familySheet(c, ev);
     if (ev.detail && ev.kind === 'house') return houseSheet(c.body, c.foot, ev, c.priv, c.keepView);
     if (ev.kind === 'insurance') return insuranceSheet(c, ev);
     if (ev.kind === 'stock') return stockSheet(c, ev);
@@ -583,6 +594,7 @@ var sub = turnSub(myTurn, cur);
       body.appendChild(pickRow({ key: 'j:' + j.id, on: sel.key === 'j:' + j.id, icon: j.iconKey, title: j.name, text: U.payType(v) + ' ' + U.salary(v), fn: function () { sel.key = 'j:' + j.id; redraw(); } }));
     });
     var j = jobs.filter(function (x) { return 'j:' + x.id === sel.key; })[0];
+    body.appendChild(h('div', { class: 'ability pay-b' }, U.payTable(j.after || (j.payType === 'fixed' ? { type: 'fixed', amount: j.fixedSalary } : { type: 'variable', bands: j.payBands }))));
     body.appendChild(h('div', { class: 'ability' }, h('b', null, '能力「' + j.ability.name + '」'), h('p', null, j.ability.text), h('small', null, j.abilityUsed ? '残り' + Math.max(0, j.ability.limit - j.abilityUsed) + '回' : U.limitText(j.ability.limit))));
     if (d.current) {
       body.appendChild(h('div', { class: 'cmp' }, U.facts([['今の仕事', d.current.name + '・' + U.salary(d.current.after)], ['転職すると', j.name + '・' + U.salary(j.after), 'strong'], ['費用', d.cost ? U.yen(d.cost) : 'なし']])));
@@ -609,6 +621,52 @@ var sub = turnSub(myTurn, cur);
       foot.appendChild(h('div', { class: 'cmp' }, U.facts([['選んだあとの給料', same ? U.salary(d.now) + '（別に上乗せ）' : U.salary(o.after), 'strong'], ['費用と残り', U.yen(o.cost || 0) + ' → 残り ' + U.yen(o.balance)], ['最後までの見込み', 'およそ ' + U.signed(o.net), o.net >= 0 ? 'up' : 'down']])));
     }
     foot.appendChild(op(o.key === 'keep' ? '今のまま続ける' : o.key === 'change' ? '転職の候補を見る' : (o.base ? all.filter(function (x) { return x.key === o.base; })[0].label : o.label) + 'に決める', 'main', function () { return choose(sel.key, ev); }, 'confirmBtn'));
+  }
+
+  // 自宅・別荘（86マス版）：種類・街・大きさは一覧から、最後に見た目と条件を確かめて買う
+  function estateSheet(c, ev) {
+    var d = ev.detail, body = c.body, foot = c.foot;
+    var skip = function (o) { foot.appendChild(op(o.label, 'alt', function () { return choose(o.key, ev); })); };
+    if (!d.quote) {
+      body.appendChild(h('div', { class: 'cmp' }, U.facts([d.pay ? ['受け取った給料', U.signed(d.pay), 'up'] : null, ['現金', U.yen(d.money)]])));
+      ev.options.forEach(function (o) {
+        if (o.key === 'skip' || o.key === 'back') return skip(o);
+        var p = c.priv.filter(function (x) { return x.key === o.key; })[0], use = p || o, q = use.quote;
+        body.appendChild(pickRow({ key: use.key, card: !!p, icon: { 'k:condo': 'condo', 'v:coast': 'villa', 'v:hill': 'villa' }[use.key] || 'house', title: use.label, text: (q ? (ev.kind === 'villa' ? use.text + '・' : '') + 'ゴールの査定 ' + U.yen(q.low) + '〜' + U.yen(q.high) : use.text) + (use.left ? '・あと' + use.left + '棟' : ''), why: use.disabled ? use.reason : '', disabled: use.disabled || !linked, go: function () { return choose(use.key, ev); } }));
+      });
+      add(foot, autoNote(ev));
+      return;
+    }
+    var q = d.quote, wall = def && d.wall && U.colorOf(def, 'wallColors', d.wall), roof = def && d.roof && U.colorOf(def, 'roofColors', d.roof), box = c.keepView || h('div', { class: 'house-view' });
+    body.appendChild(box);
+    if (def) {
+      var look = d.step === 'design' ? { gradeId: d.gradeId, regionId: d.regionId, wall: wall.hex, roof: roof.hex } : { estate: d.unit || d.listingId };
+      if (preview) preview.set(look); else startPreview(box, Object.assign({ color: mine().color, name: mine().name }, look));
+    }
+    if (d.step === 'design' && def) colorPick(body, d, ev);
+    if (d.units) body.appendChild(h('div', { class: 'sws two', role: 'group', 'aria-label': '建物' }, d.units.map(function (u) { return h('button', { type: 'button', class: 'sw op', 'aria-pressed': String(u.id === d.unit), disabled: !u.free || !linked, dataset: { unit: u.id }, onclick: function () { choose('u:' + u.id, ev); } }, u.name + (u.free ? '' : '（売り切れ）')); })));
+    if (d.step !== 'design') body.appendChild(para(d.place + '・' + d.note + (d.step === 'condo' ? '。空いている部屋は残り' + d.left + '戸' : ''), 'sh-note'));
+    body.appendChild(h('div', { class: 'cmp' }, U.facts(U.termRows(q))));
+    body.appendChild(h('div', { class: 'ability' }, h('b', null, 'ゴールで売値が変動'), U.appraisalTable(q.table)));
+    c.priv.forEach(function (o) { foot.appendChild(op(o.label + '（残り ' + U.yen(o.balance) + '）', 'cardopt', function () { return choose(o.key, ev); })); });
+    ev.options.forEach(function (o) {
+      if (o.key.indexOf('u:') === 0) return;
+      if (o.key === 'buy') foot.appendChild(op(o.disabled ? o.reason : o.label, 'main', function () { return choose('buy', ev); }, 'confirmBtn', o.disabled)); else skip(o);
+    });
+    add(foot, autoNote(ev));
+  }
+  function colorPick(body, d, ev) {
+    [['外壁の色', 'wallColors', 'wall'], ['屋根の色', 'roofColors', 'roof']].forEach(function (g) {
+      body.appendChild(h('div', { class: 'sw-title' }, g[0]));
+      body.appendChild(h('div', { class: 'sws', role: 'group', 'aria-label': g[0] }, def.housing[g[1]].map(function (c) {
+        return h('button', { type: 'button', class: 'sw op', 'aria-pressed': String(c.id === d[g[2]]), disabled: !linked, dataset: { color: c.id }, onclick: function () { choose('c:' + (g[2] === 'wall' ? c.id : d.wall) + ':' + (g[2] === 'roof' ? c.id : d.roof), ev); } }, h('i', { style: { background: c.hex } }), c.name);
+      })));
+    });
+  }
+  function familySheet(c, ev) {
+    add(c.body, h('div', { class: 'fam-i' }, I.svg(ev.icon)), para(ev.text, 'sh-text mid'));
+    ev.options.forEach(function (o, i) { c.foot.appendChild(op(o.label, i ? 'alt' : 'main', function () { return choose(o.key, ev); })); });
+    add(c.foot, autoNote(ev));
   }
 
   // 住宅：地域 → 等級 → 色と確認
@@ -646,7 +704,7 @@ var sub = turnSub(myTurn, cur);
   function startPreview(box, o) {
     var alive = true, inner = null;
     preview = { el: box, set: function (x) { Object.assign(o, x); if (inner) inner.set(o); else flat(); }, dispose: function () { alive = false; if (inner) inner.dispose(); } };
-    function flat() { J.clear(box); box.appendChild(U.houseSvg(o.gradeId, o.wall, o.roof)); }
+    function flat() { J.clear(box); box.appendChild(o.estate ? U.estateSvg(o.estate) : U.houseSvg(o.gradeId, o.wall, o.roof)); }
     flat();
     if (/[?&]flat=1/.test(location.search)) return;
     libP = libP || new Promise(function (ok, ng) { var s = document.createElement('script'); s.src = '/dist/house3d.js'; s.onload = ok; s.onerror = function () { libP = null; ng(); }; document.head.appendChild(s); });
@@ -706,13 +764,16 @@ var sub = turnSub(myTurn, cur);
     var owned = p.house && !p.house.sold;
     b.appendChild(box('資産', U.facts([
       ['現金', U.yen(p.money), 'strong'],
-      owned || full ? ['住宅', owned ? U.yen(a.house) : p.house ? '売却済み' : 'なし'] : null,
+      a.properties ? (a.house ? ['住まい（基準）', U.yen(a.house)] : a.properties.length ? ['住まい', '売却済み'] : ['住まい', 'なし']) : owned || full ? ['住宅', owned ? U.yen(a.house) : p.house ? '売却済み' : 'なし'] : null,
       full ? ['お宝', a.treasures.length ? U.yen(a.treasure) : 'なし'] : null,
       full ? ['株', a.shares ? U.yen(a.stock) + '（' + a.shares + '株）' : 'なし'] : null,
       a.due ? ['残りの点検費', U.signed(-a.due), 'down'] : null,
       a.debt ? ['約束手形（' + a.notes + '枚）', U.signed(-a.debt), 'down'] : null,
-      ['純資産の見込み', U.yen(a.estimate), 'strong total']]),
-      h('p', { class: 'note' }, 'これからの給料・イベント・着順ボーナスは含みません')));
+      [p.goaled && a.properties ? '最終資産（確定）' : '純資産の見込み', U.yen(a.estimate), 'strong total'],
+      a.properties && a.high > a.low && !p.goaled ? ['査定による幅', U.yen(a.low) + '〜' + U.yen(a.high)] : null]),
+      p.goaled && a.properties ? null : h('p', { class: 'note' }, 'これからの給料・イベント・着順ボーナスは含みません')));
+    (a.properties || []).forEach(function (x) { b.appendChild(propertyBox(p, x)); });
+    var fam = familyRows(p); if (fam) b.appendChild(box('家族', U.facts(fam)));
     if (full) {
       b.appendChild(box('保険', h('ul', { class: 'ins' }, a.insurance.map(function (x) { return h('li', { class: x.state }, h('span', null, x.name), h('b', null, INS[x.state])); }))));
       if (a.treasures.length) b.appendChild(box('お宝', a.treasures.map(function (t) { return h('div', { class: 'paper sm' }, h('span', { class: 'pa' }, I.svg(t.iconKey)), h('div', null, h('small', { class: 'rar' }, t.rare ? '一点もの' : '限定品'), h('b', null, t.name), h('p', null, 'ゴールで ' + U.yen(t.price)))); })));
@@ -726,11 +787,21 @@ var sub = turnSub(myTurn, cur);
         h('div', { class: 'steps', role: 'img', 'aria-label': '今の段階は' + c.stageName }, ['新卒', '若手', '中堅', 'ベテラン'].map(function (n, i) { return h('span', { class: i < c.stage ? 'done' : i === c.stage ? 'now' : '' }, n); })),
         U.facts([['段階の加算', U.signed(c.stageAdd)], ['昇給', U.signed(c.raise) + '（上限 ' + U.signed(c.raiseCap) + '）'], ['資格', c.license ? '取得済み' : 'なし'], c.track ? ['起業・副業・独立', c.track.name + (c.track.ended || c.track.left === 0 ? '（終了）' : c.track.left ? '（あと' + c.track.left + '回）' : '')] : null, p.job.ready ? ['次の給料', '2倍になります', 'up'] : null, ['残りの給料日', c.paysLeft + '回'], p.lastPay ? ['直近の給料', U.signed(p.lastPay.total) + (p.lastPay.roll ? '（出目 ' + p.lastPay.roll + '）' : '')] : null])));
     }
-    if (p.house && def) {
+    if (p.house && def && !a.properties) {
       var hs = p.house, r = def.housing.regions.filter(function (x) { return x.id === hs.regionId; })[0], g = def.housing.grades.filter(function (x) { return x.id === hs.gradeId; })[0];
       b.appendChild(box(r.name + 'の家' + (hs.sold ? '（売却済み）' : ''), h('div', { style: { height: '120px' } }, U.houseSvg(hs.gradeId, U.colorOf(def, 'wallColors', hs.wall).hex, U.colorOf(def, 'roofColors', hs.roof).hex)),
         U.facts([['大きさ', g.name], ['購入額', U.yen(hs.pricePaid)], ['点検費', U.yen(hs.maintenance) + ' × 2回'], ['ゴールで売却', U.yen(hs.resale)]])));
     }
+  }
+  function propertyBox(p, x) {
+    var own = p.properties && p.properties[x.slot], pic = own && x.type === 'house' && def ? U.houseSvg(own.gradeId, U.colorOf(def, 'wallColors', own.wall).hex, U.colorOf(def, 'roofColors', own.roof).hex) : x.type === 'house' ? null : U.estateSvg(x.id);
+    return box(U.SLOT[x.slot] + (x.sold ? '（売却済み）' : ''), pic ? h('div', { style: { height: '104px' } }, pic) : null,
+      U.facts([['種類', x.name], ['地域', x.place], ['購入額', U.yen(x.pricePaid)], ['基準査定額', U.yen(x.base)], x.appraisal ? ['査定（出目 ' + x.appraisal.roll + '）', U.pct(x.appraisal.pct) + ' → ' + U.yen(x.appraisal.value), 'strong'] : ['ゴールの査定', U.yen(x.low) + '〜' + U.yen(x.high)], x.sold ? null : ['残りの点検費', x.checks ? U.yen(x.maintenance) + ' × ' + x.checks + '回' : 'なし']]));
+  }
+  // 家族の欄は、変化があったときだけ出す
+  function familyRows(p) {
+    var f = p.family; if (!f || (f.relationship === 'single' && !f.kids)) return null;
+    return [f.relationship === 'single' ? null : [{ met: '友人', partner: '交際中', married: '結婚' }[f.relationship], { met: '気の合う人がいる', partner: 'パートナーと一緒', married: 'パートナーと一緒' }[f.relationship]], f.kids ? ['子ども', f.kids + '人'] : null];
   }
   function handView(b) {
     if (!me) return;

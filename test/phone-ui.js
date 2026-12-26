@@ -45,7 +45,7 @@ const inspect = () => {
   async function run(width, height) {
     const T = `${width}×${height} `, shotDir = path.join(OUT, width + 'x' + height); fs.mkdirSync(shotDir);
     const host = io(BASE, { transports: ['websocket'], forceNew: true }); await new Promise((r) => host.on('connect', r));
-    const code = (await new Promise((r) => host.emit('host:create', { board: 'kamakura-82-v3' }, r))).code, g = rooms.get(code).game, D = g.board.def;
+    const code = (await new Promise((r) => host.emit('host:create', { board: 'kamakura-86-v4' }, r))).code, g = rooms.get(code).game, D = g.board.def;
     const mate = io(BASE, { transports: ['websocket'], forceNew: true }); await new Promise((r) => mate.on('connect', r));
     const ctx = await br.newContext({ viewport: { width, height }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 }), p = await ctx.newPage(), errs = [];
     p.on('pageerror', (e) => errs.push(String(e))); p.on('console', (m) => { if (m.type() === 'error' && !/INTERNET_DISCONNECTED|WebSocket/.test(m.text())) errs.push(m.text()); });
@@ -63,8 +63,9 @@ const inspect = () => {
     const roll = (l) => { const base = g.rng; g.rng = (m) => (m === 10 && l.length ? l.shift() : base(m)); };
     // 1つ手前から進めて、着地（または通過）の処理を本物のルールで動かす
     const go = (id, o = {}, dice) => { const fk = Object.assign({ T13: 'T14', T36: 'T37' }, o.fork), prev = D.tiles.find((t) => t.next.includes(id) && (t.next.length === 1 || fk[t.id] === id)).id; at(prev, o); if (o.with) o.with(); if (dice) roll(dice.slice()); g.stage = 'moving'; g.motion = { id: g.nid(), playerId: me.id, requestedSteps: 1, plannedPath: o.passing ? [id, g.board.tile(id).next[0]] : [id], from: prev, cursor: 0, remaining: 1 }; g.step(); if (g.stage === 'moving' && !o.passing) g.land(me); g.emit(); };
-    const home = () => { const v = D.housing.prices.west.compact; me.house = { owning: true, sold: false, regionId: 'west', gradeId: 'compact', plotId: 'west-0', wall: 'ivory', roof: 'charcoal', price: v.purchase, pricePaid: v.purchase, maintenance: v.maintenance, resale: v.resale }; };
-    return { T, p, g, D, me, other, calls, shot, card, at, roll, go, home, errs, host, mate, ctx, code, BASE, seen, freeze: (v) => { frozen = v; }, width, height };
+    const home = () => { const v = D.housing.prices.west.compact; me.properties = { primary: { id: 'west-0', slot: 'primary', type: 'house', name: '西鎌倉のコンパクト', place: '西鎌倉', regionId: 'west', gradeId: 'compact', plotId: 'west-0', wall: 'ivory', roof: 'charcoal', price: v.purchase, pricePaid: v.purchase, maintenance: v.maintenance, base: v.base || v.resale, sold: false, appraisal: null }, villa: null }; };
+    const villa = () => { me.properties.villa = { id: 'coast-0', slot: 'villa', type: 'villa', name: '七里ヶ浜・白いテラスの別荘', place: '七里ヶ浜', price: 15000, pricePaid: 15000, maintenance: 300, base: 17500, sold: false, appraisal: null }; };
+    return { T, p, g, D, me, other, calls, shot, card, at, roll, go, home, villa, errs, host, mate, ctx, code, BASE, seen, freeze: (v) => { frozen = v; }, width, height };
   }
   try { await require('./phone-scenes.js')({ run, ok, wait, OUT }); } catch (e) { fails.push(String(e && e.stack || e)); }
   await br.close(); server.close();

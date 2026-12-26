@@ -257,10 +257,11 @@ export class Baker {
       const a = src[i] * 3, b = src[i + 1] * 3, d = src[i + 2] * 3;
       const ux = pos[b] - pos[a], uy = pos[b + 1] - pos[a + 1], uz = pos[b + 2] - pos[a + 2], wx = pos[d] - pos[a], wy = pos[d + 1] - pos[a + 1], wz = pos[d + 2] - pos[a + 2];
       const nx = uy * wz - uz * wy, ny = uz * wx - ux * wz, nz = ux * wy - uy * wx, l = Math.hypot(nx, ny, nz);
-      if (l > 1e-12 && ny / l > -0.55) keep.push(src[i], src[i + 1], src[i + 2]);
+      if (l > 1e-12 && (t.under || ny / l > -0.55)) keep.push(src[i], src[i + 1], src[i + 2]);
     }
-    _c.set(color);
-    c.parts.push({ pos, nor, idx: keep, col: [_c.r * 255, _c.g * 255, _c.b * 255], sway, y0, y1 });
+    _c.set(color || '#ffffff');
+    // tc／ts … 頂点ごとの色と明るさ（造形キットの部品。kit.js の compact()）
+    c.parts.push({ pos, nor, idx: keep, col: [_c.r * 255, _c.g * 255, _c.b * 255], tc: t.col, ts: t.sh, sway, y0, y1 });
     c.nv += n; c.ni += keep.length; this.tris += keep.length / 3;
   }
   // 既存の Mesh（単色の MeshStandardMaterial）を取り込む。取り込めないものは false
@@ -279,8 +280,8 @@ export class Baker {
         pos.set(p.pos, v * 3); nor.set(p.nor, v * 4);
         const n = p.pos.length / 3, h = p.y1 - p.y0 || 1;
         for (let k = 0; k < n; k++) {
-          const u = (p.pos[k * 3 + 1] - p.y0) / h, sh = p.sway ? 0.86 + 0.2 * u : 1; // 枝葉は下を少し暗く
-          for (let a = 0; a < 3; a++) col[(v + k) * 4 + a] = Math.min(255, p.col[a] * sh);
+          const u = (p.pos[k * 3 + 1] - p.y0) / h, sh = p.ts ? p.ts[k] : p.tc ? 1 : p.sway ? 0.86 + 0.2 * u : h > 0.12 ? 0.85 + 0.15 * u : 1; // 下のほうを少し暗く（接地の陰）
+          for (let a = 0; a < 3; a++) col[(v + k) * 4 + a] = Math.min(255, p.col[a] * sh * (p.tc ? p.tc[k * 3 + a] : 1));
           col[(v + k) * 4 + 3] = 255;
           sw[v + k] = p.sway * u;
         }

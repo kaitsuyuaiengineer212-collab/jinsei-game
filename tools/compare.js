@@ -2,7 +2,7 @@
 /*
  * 盤面の改修前後を、同じ画角・同じ場所で撮影する。
  *   node tools/compare.js <出力フォルダ> [アプリのフォルダ] [名前の絞り込み] [追加の query]
- *   盤面は BOARD で選ぶ（既定は kamakura-82-v3）
+ *   盤面は BOARD で選ぶ（既定は kamakura-86-v4）
  *   例：改修前のコピーを撮る → BOARD=kamakura-72-v2 node tools/compare.js out/before /path/to/before
  * tile：そのマスに車を置いたときの通常カメラ ／ cam：世界座標で固定したカメラ（前後で完全に同じ位置）
  * 表示用の状態だけを書き換える（サーバーには送らない）。
@@ -35,7 +35,7 @@ const freePort = () => new Promise((r) => { const s = net.createServer(); s.list
     await Promise.all(Array.from({ length: LANES }, async () => {
       const p = await b.newPage({ viewport: { width: 1920, height: 1080 } });
       p.on('pageerror', (e) => console.log('ERR', String(e)));
-      await p.goto(`http://localhost:${port}/host3d?board=${process.env.BOARD || 'kamakura-82-v3'}${Q}`);
+      await p.goto(`http://localhost:${port}/host3d?board=${process.env.BOARD || 'kamakura-86-v4'}${Q}`);
       await p.waitForFunction(() => window.__jg && window.__jg.state && window.__jg.view, null, { timeout: 60000 });
       await p.addStyleTag({ content: '#lobby,.toast,.hud,.hud-right-col,.hud-left-col{display:none!important}' });
       await p.evaluate(() => document.fonts.ready);

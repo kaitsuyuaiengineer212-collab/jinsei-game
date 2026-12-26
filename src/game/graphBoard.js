@@ -8,6 +8,7 @@ const path = require('path');
 
 const EVENT_TYPES = ['start', 'money', 'talk', 'job', 'pay', 'fork', 'chance', 'training', 'house', 'maintenance', 'goal', 'card'];
 const ASSET_TYPES = ['treasure', 'insurance', 'accident', 'stock']; // def.assets がある盤面だけで使える
+const FAMILY_STEPS = ['meet', 'love', 'marry', 'kids']; // 恋愛・家族のマス（def.family がある盤面だけ）
 const isInt = (v) => Number.isInteger(v);
 const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
 
@@ -71,6 +72,31 @@ function validateAssets(def, E) {
   }
 }
 
+// 自宅＋別荘・不動産査定・家族（86マス版）の検証
+function validateEstate(def, E) {
+  const A = def.estate.appraisal || {}, pos = (v) => isInt(v) && v > 0, L = def.estate.listings || [];
+  if (!def.assets) E('estate は assets のある盤面だけで使えます');
+  if (!Array.isArray(A.types) || !Array.isArray(A.table) || !A.table.length || A.table[A.table.length - 1][0] !== 10) E('査定の表が1〜10を満たしていない');
+  else {
+    A.table.forEach((r, i) => { if (r.length !== A.types.length + 1 || !r.every(pos) || (i && r[0] <= A.table[i - 1][0])) E(`査定の表の${i + 1}行目が不正`); });
+    A.types.forEach((ty, k) => { const e = A.table.reduce((s, r, i) => s + (r[0] - (i ? A.table[i - 1][0] : 0)) * r[k + 1], 0); if (e !== 1000) E(`査定（${ty}）の期待値が100％ではない：${e / 10}`); });
+  }
+  if (new Set(L.map((x) => x.id)).size !== L.length) E('物件IDが重複');
+  for (const x of L) {
+    if (!x.id || !x.name || !x.place || !['primary', 'villa'].includes(x.slot) || !(A.types || []).includes(x.type) || ![x.purchase, x.base, x.maintenance, x.units].every(pos)) E(`物件 ${x.id}: 項目が不正`);
+    if ((def.housing.regions || []).some((r) => r.id === x.id)) E(`物件 ${x.id}: 住宅地域のIDと重複`);
+  }
+  for (const sl of ['primary', 'villa']) if (!L.some((x) => x.slot === sl)) E(`${sl} の物件がない`);
+  const at = def.tiles.filter((t) => t.event && t.event.villaOffer);
+  if (at.length !== 1 || at[0].event.type !== 'pay') E('別荘を買えるマスが、給料日に1つだけ設定されていない');
+}
+function validateFamily(def, E) {
+  const F = def.family, t = def.tiles.filter((x) => x.event && x.event.type === 'family');
+  if (!isInt(F.maxKids) || F.maxKids < 1 || !isInt(F.twinRoll) || !Array.isArray(F.partners) || !F.partners.length) E('家族の定義が不正');
+  if (FAMILY_STEPS.some((k) => t.filter((x) => x.event.step === k).length !== 1) || t.length !== FAMILY_STEPS.length) E('家族の4マスがそろっていない');
+  for (const x of t) if (x.event.stop || x.event.timing !== 'pass') E(`${x.id}: 家族のマスは通過で起きる`);
+}
+
 // 起動時バリデータ。問題があればエラー文字列の配列を返す（空なら合格）
 function validateBoard(def) {
   const errs = [];
@@ -93,7 +119,7 @@ function validateBoard(def) {
     for (const n of t.next) if (!byId.has(n)) E(`${t.id}: next ${n} が存在しない`);
     if (!Array.isArray(t.landmarkMotifs)) E(`${t.id}: landmarkMotifs が配列ではない`);
     const ev = t.event || {};
-    if (!EVENT_TYPES.includes(ev.type) && !(def.assets && ASSET_TYPES.includes(ev.type))) E(`${t.id}: 不明なイベント種別 ${ev.type}`);
+    if (!EVENT_TYPES.includes(ev.type) && !(def.assets && ASSET_TYPES.includes(ev.type)) && !(def.family && ev.type === 'family')) E(`${t.id}: 不明なイベント種別 ${ev.type}`);
     if (typeof ev.title !== 'string' || typeof ev.tileLabel !== 'string') E(`${t.id}: title/tileLabel がない`);
     if (ev.type === 'money' && !isInt(ev.delta)) E(`${t.id}: delta が整数ではない`);
     if (ev.type === 'chance') {
@@ -115,6 +141,8 @@ function validateBoard(def) {
   if (!goal) E('goalTileId が存在しない');
   if (!isInt(def.startMoney)) E('startMoney が整数ではない');
   if (def.assets) validateAssets(def, E);
+  if (def.estate) validateEstate(def, E);
+  if (def.family) validateFamily(def, E);
   if (def.ruleset === 'life') validateLife(def, E);
   else if (!Array.isArray(def.jobs) || def.jobs.length !== 10) E('jobs が10件ではない');
   const H = def.housing || {};
@@ -242,7 +270,7 @@ class GraphBoard {
 const BOARD_DIR = path.join(__dirname, '..', '..', 'public', 'shared', 'boards');
 const registry = new Map();
 function loadBoards() {
-  for (const f of ['kamakura-72-v1.json', 'kamakura-72-v2.json', 'kamakura-82-v3.json']) {
+  for (const f of ['kamakura-72-v1.json', 'kamakura-72-v2.json', 'kamakura-82-v3.json', 'kamakura-86-v4.json']) {
     try {
       const def = JSON.parse(fs.readFileSync(path.join(BOARD_DIR, f), 'utf8'));
       const errs = validateBoard(def);

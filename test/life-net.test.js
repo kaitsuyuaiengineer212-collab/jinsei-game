@@ -1,6 +1,6 @@
 'use strict';
 /*
- * 人生ルール（第2版の72マス・ドル資産の82マス）の通信テスト（実際の Socket.IO 接続。FAST で早送り）
+ * 人生ルール（第2版の72マス・ドル資産の82マス・住まいと家族の86マス）の通信テスト（実際の Socket.IO 接続。FAST で早送り）
  *   1/2/4/8人の同時進行、手札と本人証明の秘匿、連打、他人の操作、ホスト代理、切断と復帰、
  *   サーバー再起動からの復元、外す、リセットを確かめる。
  *   node test/life-net.test.js
@@ -27,7 +27,7 @@ const connect = (url) => new Promise((r, j) => { const s = io(url, { transports:
 const ask = (s, ev, d) => new Promise((r) => s.emit(ev, d, r));
 
 class Room {
-  constructor(url, board = 'kamakura-82-v3') { this.url = url; this.board = board; this.players = []; this.leaks = new Set(); this.states = 0; this.tiles = new Set(); this.kinds = new Set(); this.cardsUsed = 0; }
+  constructor(url, board = 'kamakura-86-v4') { this.url = url; this.board = board; this.players = []; this.leaks = new Set(); this.states = 0; this.tiles = new Set(); this.kinds = new Set(); this.cardsUsed = 0; }
   async host(attach) {
     this.h = await connect(this.url);
     this.h.on('state', (s) => { this.state = s; this.look(s, this.h, '大画面'); });
@@ -62,7 +62,7 @@ class Room {
       for (const c of (p.me && p.me.hand) || []) if (t.includes('"' + c.iid + '"')) this.leaks.add(who + ' に手札の番号が見えた');
     }
     for (const q of s.players) { this.tiles.add(q.tileId); if (q.hand || q.jobCandidates || q.pendingCard) this.leaks.add('公開状態に手札'); for (const k of ['treasures', 'insurance', 'stock', 'debts', 'notes', 'pid']) if (q[k] !== undefined) this.leaks.add('公開状態に資産 ' + k); }
-    if (this.board === 'kamakura-82-v3') for (const q of s.players) if (Object.keys(q.assets).join() !== 'cash') this.leaks.add('公開状態に資産の内訳');
+    if (this.board !== 'kamakura-72-v2') for (const q of s.players) if (Object.keys(q.assets).join() !== 'cash') this.leaks.add('公開状態に資産の内訳');
     if (s.treasureStock) this.leaks.add('公開状態にお宝の残り');
     if (s.event) this.kinds.add(s.event.kind);
   }
@@ -94,7 +94,7 @@ class Room {
 
 const sum = (r) => r.cash + r.sale + (r.treasure || 0) + (r.stock || 0) + r.bonus - (r.debt || 0);
 async function full(url, n, board) {
-  const r = new Room(url, board); const tag = board === 'kamakura-72-v2' ? '（72マス）' : '';
+  const r = new Room(url, board); const tag = board ? `（${board.slice(9, 11)}マス）` : '';
   await r.host();
   for (let i = 0; i < n; i++) await r.join('人' + (i + 1));
   if (n === 8) { const x = await r.join('9人目'); ok(!x.res.ok, '8人の部屋に9人目は入れない'); r.players.pop(); x.s.close(); }
@@ -106,13 +106,14 @@ async function full(url, n, board) {
   ok(end && s.ranking.length === n && s.players.every((p) => p.goaled), `${n}人${tag}：最後まで進み、全員がゴールして順位が出る`);
   if (!end) console.log('    止まった場面', JSON.stringify({ stage: s.stage, ev: s.event, cur: s.currentId }).slice(0, 500));
   ok(!r.leaks.size, `${n}人：公開状態 ${r.states} 件に、手札や本人証明が混ざらない ${[...r.leaks].join('・')}`);
-  const plots = s.players.filter((p) => p.house).map((p) => p.house.plotId);
-  ok(new Set(plots).size === plots.length && s.players.every((p) => !p.house || p.house.sold), `${n}人：家 ${plots.length} 軒の区画が重ならず、ゴールで売却済みになる`);
+  const homes = (p) => (p.properties ? Object.values(p.properties).filter(Boolean).map((x) => Object.assign({ plotId: x.id }, x)) : p.house ? [p.house] : []), plots = s.players.flatMap((p) => homes(p).map((x) => x.plotId));
+  if (s.players[0].properties) ok(s.players.every((p) => (p.result.sales || []).reduce((q, x) => q + x.value, 0) === p.result.sale && homes(p).every((x) => x.appraisal)), `${n}人：物件ごとに査定され、売却額の合計が精算と一致する`);
+  ok(new Set(plots).size === plots.length && s.players.every((p) => homes(p).every((x) => x.sold)), `${n}人${tag}：住まい ${plots.length} 件の区画が重ならず、ゴールで売却済みになる`);
   ok(s.players.every((p) => p.money >= 0 && p.result && sum(p.result) === p.result.total && p.result.total === p.money), `${n}人${tag}：精算の内訳が最終金額と一致する`);
   // リセットすると全員残ったまま受付に戻る
   r.auto = false;
   r.h.emit('host:reset');
-  ok(await until(() => r.state.phase === 'lobby' && r.state.players.length === n && r.state.players.every((p) => !p.job && !p.house && p.handCount === 0)), `${n}人：もう一度あそぶと、全員残して最初に戻る`);
+  ok(await until(() => r.state.phase === 'lobby' && r.state.players.length === n && r.state.players.every((p) => !p.job && !p.house && !(p.properties && (p.properties.primary || p.properties.villa)) && !(p.family && p.family.kids) && p.handCount === 0)), `${n}人：もう一度あそぶと、全員残して最初に戻る`);
   r.close();
   return r;
 }
@@ -190,12 +191,12 @@ async function restart(board) {
   r.h.emit('host:start');
   await until(() => r.state.phase === 'playing');
   r.run();
-  await until(() => r.state.players.some((p) => p.house && !p.house.sold), 20000);
+  await until(() => r.state.players.some((p) => (p.properties ? p.properties.primary && !p.properties.primary.sold && r.state.players.some((q) => q.family.relationship !== 'single') : p.house && !p.house.sold)), 20000);
   r.auto = false;
   await wait(150);
   await until(() => ['await_spin', 'choice'].includes(r.state.stage), 3000);
   await wait(120);
-  const pick = (s) => JSON.stringify(s.players.map((p) => [p.id, p.money, p.tileId, p.job && p.job.id, p.career && p.career.stage, p.house, p.handCount, p.goaled]));
+  const pick = (s) => JSON.stringify(s.players.map((p) => [p.id, p.money, p.tileId, p.job && p.job.id, p.career && p.career.stage, p.house, p.properties, p.family, p.arrival, p.handCount, p.goaled]));
   const before = pick(r.state), own = (p) => JSON.stringify([p.me.hand.map((c) => c.iid), p.me.assets && Object.assign({}, p.me.assets)]), hands = r.players.map(own), snap = r.state, vault = r.vault, old = r.state.stage;
   srv.kill(); await wait(200);
   srv = await serve(port);
@@ -227,8 +228,8 @@ async function restart(board) {
     for (const s of servers) s.kill();
     console.log(`${passed} 件合格・${failed} 件失敗`); process.exit(failed ? 1 : 0);
   }
-  const rs = (await Promise.all([full(url, 1), full(url, 2), full(url, 4), full(url, 8), full(url, 4), full(url, 2, 'kamakura-72-v2'), full(url, 4, 'kamakura-72-v2'), rapid(url), proxy(url), restart('kamakura-82-v3'), restart('kamakura-72-v2')])).filter(Boolean);
-  const tiles = new Set(rs.flatMap((r) => [...r.tiles])), all = Object.keys(require('../public/shared/boards/kamakura-82-v3.json').tiles.reduce((o, t) => (o[t.id] = 1, o), {}));
+  const rs = (await Promise.all([full(url, 1), full(url, 2), full(url, 4), full(url, 8), full(url, 4), full(url, 2, 'kamakura-72-v2'), full(url, 4, 'kamakura-72-v2'), full(url, 2, 'kamakura-82-v3'), full(url, 4, 'kamakura-82-v3'), rapid(url), proxy(url), restart('kamakura-86-v4'), restart('kamakura-82-v3'), restart('kamakura-72-v2')])).filter(Boolean);
+  const tiles = new Set(rs.flatMap((r) => [...r.tiles])), all = Object.keys(require('../public/shared/boards/kamakura-86-v4.json').tiles.reduce((o, t) => (o[t.id] = 1, o), {}));
   console.log('  通ったマス ' + tiles.size + '/' + all.length + '、カード使用 ' + rs.reduce((n, r) => n + r.cardsUsed, 0) + ' 枚、場面 ' + [...new Set(rs.flatMap((r) => [...r.kinds]))].join('・'));
   ok(all.every((id) => tiles.has(id)), '分岐の両方を含む全マスを通った ' + all.filter((id) => !tiles.has(id)).join());
   for (const s of servers) s.kill();

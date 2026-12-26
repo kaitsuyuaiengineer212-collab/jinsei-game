@@ -7,7 +7,7 @@
  */
 const { spawn } = require('child_process'), path = require('path'), fs = require('fs'), net = require('net'), os = require('os');
 const { chromium } = require('playwright');
-const ROOT = path.resolve(process.argv[2] || '.'), OUT = path.resolve(process.argv[3] || 'screenshots/motion'), BOARD = process.argv[4] || 'kamakura-82-v3', REC = process.argv[5] !== 'norec';
+const ROOT = path.resolve(process.argv[2] || '.'), OUT = path.resolve(process.argv[3] || 'screenshots/motion'), BOARD = process.argv[4] || 'kamakura-86-v4', REC = process.argv[5] !== 'norec';
 const freePort = () => new Promise((r) => { const s = net.createServer().listen(0, () => { const p = s.address().port; s.close(() => r(p)); }); });
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 (async () => {

@@ -5,19 +5,23 @@ import * as THREE from 'three';
 import { buildLayout, PLATE_TOP } from './layout.js';
 import { buildTerrain, buildSea } from './terrain.js';
 import { buildRibbon } from './ribbon.js';
-import { buildProps, planPlots, OCCLUDE } from './props.js';
-import { makeCar, makeRing, makeArrow } from './tokens.js';
-import { makeHouse } from './house.js';
+import { buildProps, planPlots, OCCLUDE, addOcclusionFade } from './props.js';
+import { makeCar, seat, SEATS, makeRing, makeArrow } from './tokens.js';
+import { makeHouse, kitMaterial } from './house.js';
+import { estateGeometry, estateSpec, makeFlag } from './estates.js';
 import { CameraController } from './camera.js';
 import { Drive } from './motion.js';
 
-const _look = new THREE.Vector3(), ZERO = { x: 0, z: 0, s: 1 }, AXLE = 0.2, TURN = 0.5, YAW_V = 9, YAW_A = 80;
+const _look = new THREE.Vector3(), _tag = new THREE.Vector3(), ZERO = { x: 0, z: 0, s: 1 }, AXLE = 0.2, TURN = 0.5, YAW_V = 9, YAW_A = 80;
 const v3 = (p) => new THREE.Vector3(p.x, p.y, p.z);
 
 export class BoardView3D {
   constructor() {
     this.cars = new Map();
     this.houses = new Map();
+    this.estates = new Map(); // 物件ID → 建物
+    this.owned = new Map();   // 住戸・区画のID → 旗と名札
+    this.boarding = [];       // 車に乗り込んでいる途中の人
     this.state = null;
     this.listeners = {};
     this.offs = []; // 後片付け
@@ -64,7 +68,8 @@ export class BoardView3D {
 
     planPlots(L); // 地形を作る前に宅地を決め、水平にならしておく
     const urban = [[-7.0, -17.0, 2.6], [L.scenery.kamakura[0] + 0.7, L.scenery.kamakura[1], 1.6], [-11.6, 1.2, 1.1]];
-    scene.add(buildTerrain(L, { urban }));
+    const land = buildTerrain(L, { urban });
+    scene.add(land);
     this.sea = buildSea();
     scene.add(this.sea);
     const rib = this.rib = buildRibbon(L, renderer);
@@ -72,6 +77,8 @@ export class BoardView3D {
     this.props = buildProps(L);
     scene.add(this.props.group);
     this.plots = this.props.plots;
+    land.userData.shade(this.props.ground);
+    this.placeEstates();
     this.still = still;
     this.setQuality(quality);
     this.puffs = makePuffs();
@@ -187,11 +194,14 @@ export class BoardView3D {
       c.tag.textContent = p.name;
       c.tag.style.setProperty('--pc', p.color);
       c.offline = !p.connected;
+      this.syncRiders(c, p);
       this.syncCar(c, p, next, instant || !prev);
     });
     for (const [id, c] of this.cars) if (!seen.has(id)) { this.scene.remove(c.obj); c.tag.remove(); this.cars.delete(id); }
     this.layoutSlots();
     this.syncHouses(next);
+    this.syncEstates(next);
+    this.syncAppraisal(next, prev);
 
     // カメラの状態
     const cur = next.players.find((p) => p.id === next.currentId);
@@ -201,7 +211,7 @@ export class BoardView3D {
     else if (next.phase === 'over') this.cam.mode = 'RESULT';
     else if (cur) {
       this.cam.mode = next.stage === 'moving' ? 'FOLLOW' : next.stage === 'spinning' ? 'SPIN' : next.stage === 'choice' ? 'CHOICE' : next.stage === 'event' ? 'EVENT' : 'READY';
-      if (stageChanged && ['spinning', 'moving'].includes(next.stage)) this.endVisit(); // 次の操作が始まったら演出は切り上げる
+      if (stageChanged && ['spinning', 'moving'].includes(next.stage) && !(this.visit && this.visit.appraisal)) this.endVisit(); // 次の操作が始まったら演出は切り上げる
       if (stageChanged && ['spinning', 'moving', 'choice'].includes(next.stage)) this.resetView();
       if (turnChanged) {
         this.endVisit();
@@ -352,12 +362,15 @@ export class BoardView3D {
     const v = this.visit;
     if (!v) return;
     this.visit = null;
+    if (v.unit) { const q = this.owned.get(v.unit); if (q) { q.flag.scale.setScalar(1); q.flag.position.copy(q.at); } if (q) q.chip.classList.remove('fresh'); }
     const h = this.houses.get(v.id);
     if (h) { h.obj.scale.set(1, 1, 1); h.el.classList.remove('building', 'fresh'); }
     this.puffs.mesh.visible = false;
     this.cam.leaveVisit();
   }
   updateVisit(now) {
+    if (this.visit.family) { if (now > this.visit.end) this.endVisit(); return; }
+    if (this.visit.unit) { this.updateFlag(now); return; }
     const v = this.visit, h = v && this.houses.get(v.id);
     if (!h) return;
     const u = Math.max(0, Math.min(1, (now - v.build0) / (v.build1 - v.build0)));
@@ -367,6 +380,112 @@ export class BoardView3D {
     this.puffs.play(h.plot, u, this.still);
     if (u >= 1 && h.el.classList.contains('building')) { h.el.classList.remove('building'); h.el.classList.add('fresh'); this.fire('built', v.id); }
     if (now > v.end) this.endVisit();
+  }
+
+  // ---------- 最初からある物件（マンション・別荘）：建物は固定。持ち主の旗と名札だけを出し入れする ----------
+  placeEstates() {
+    if (!this.L.estates || !this.L.estates.length) return;
+    const mat = this.estateMat = kitMaterial().clone(); addOcclusionFade(mat);
+    for (const e of this.L.estates) {
+      const m = new THREE.Mesh(estateGeometry(e.id), mat); m.position.set(e.x, e.y, e.z); m.rotation.y = e.ry; m.castShadow = m.receiveShadow = true; m.updateMatrixWorld(true); m.matrixAutoUpdate = false; this.scene.add(m);
+      const el = document.createElement('div'); el.className = 'k3d-estate'; el.hidden = true; this.overlay.appendChild(el);
+      this.estates.set(e.id, { e, m, el, chips: new Map() });
+    }
+  }
+  estateOf(unit) { return this.estates.get(unit.startsWith('condo') ? 'condo' : unit); }
+  unitPoint(unit, p) { return new THREE.Vector3(...p).applyMatrix4(this.estateOf(unit).m.matrixWorld); }
+  syncEstates(st) {
+    if (!this.estates.size) return;
+    const want = new Map();
+    st.players.forEach((p) => { for (const slot of ['primary', 'villa']) { const q = p.properties && p.properties[slot]; if (q && this.estateOf(q.id)) want.set(q.id, { p, q, slot }); } });
+    for (const [unit, o] of this.owned) { const w = want.get(unit); if (w && w.p.id === o.playerId && w.p.color === o.color) continue; if (this.visit && this.visit.unit === unit) this.endVisit(); this.scene.remove(o.flag); o.flag.geometry.dispose(); o.chip.remove(); this.owned.delete(unit); }
+    for (const [unit, { p, q, slot }] of want) {
+      let o = this.owned.get(unit); const E = this.estateOf(unit);
+      if (!o) {
+        const flag = makeFlag(unit, p.color), at = this.unitPoint(unit, estateSpec(unit).anchor); flag.position.copy(at); flag.rotation.y = E.e.ry; this.scene.add(flag);
+        const chip = document.createElement('button'); chip.type = 'button'; chip.className = 'k3d-house'; chip.style.setProperty('--pc', p.color); chip.addEventListener('click', () => this.fire('estate', { playerId: p.id, slot })); E.el.appendChild(chip);
+        o = { flag, at, chip, playerId: p.id, color: p.color, E }; this.owned.set(unit, o);
+      }
+      const text = p.name + (q.type === 'villa' ? 'の別荘' : 'のマンション') + (q.sold ? '（売却済み）' : '');
+      if (o.chip.textContent !== text) o.chip.textContent = text;
+      o.chip.classList.toggle('sold', !!q.sold);
+    }
+    for (const E of this.estates.values()) { E.n = E.el.childElementCount; E.el.hidden = !E.n; }
+  }
+  visitUnit(unit, dist, pitch) { // 物件の正面のやや斜めから見る
+    const E = this.estateOf(unit), S = estateSpec(unit), f = E.e.ry + (S.anchor[0] < 0 ? -0.4 : 0.4);
+    this.cam.goVisit(this.unitPoint(unit, S.look), { x: -Math.sin(f), z: -Math.cos(f) }, dist, pitch);
+  }
+  // 購入した直後だけ：物件へ寄る → 旗が立つ → 元の視点へ。建築の演出はしない
+  playEstate(playerId, unit) {
+    const o = this.owned.get(unit); if (!o) return false;
+    this.endVisit(); this.resetView();
+    const now = performance.now(), condo = unit.startsWith('condo'); this.visit = { unit, id: playerId, t0: now, rise0: now + 950, rise1: now + 1750, end: now + 3500 };
+    if (!this.still) o.flag.scale.setScalar(0.001);
+    this.visitUnit(unit, condo ? 4.6 : 4.2, condo ? 34 : 40);
+    return true;
+  }
+  updateFlag(now) {
+    const v = this.visit, o = this.owned.get(v.unit); if (!o) { this.endVisit(); return; }
+    if (v.end && now > v.end) { this.endVisit(); return; }
+    if (!v.rise0) return;
+    const u = Math.max(0, Math.min(1, (now - v.rise0) / (v.rise1 - v.rise0))), s = 1 + 2.2 * Math.pow(u - 1, 3) + 1.2 * Math.pow(u - 1, 2); // 少しだけ行き過ぎて止まる
+    if (!this.still) { o.flag.scale.setScalar(Math.max(0.001, s)); o.flag.position.y = o.at.y + 0.18 * Math.sin(Math.PI * Math.min(1, u * 1.2)) * (1 - u); }
+    if (u >= 1 && !v.done) { v.done = true; o.chip.classList.add('fresh'); this.fire('built', v.id); }
+  }
+  // 査定のルーレットの間は、その物件を見る（結果が出て次へ進んだら、元の視点へ戻す）
+  syncAppraisal(st, prev) {
+    const ev = st.event, on = ev && (ev.kind === 'appraisal' || ev.kind === 'appraisalDone') && ev.detail ? ev.detail.propertyId : null, was = this.appraising;
+    if (on === was) return;
+    this.appraising = on;
+    if (was && this.visit && this.visit.appraisal) this.endVisit();
+    if (!on) return;
+    const who = st.players.find((p) => p.id === st.currentId), h = who && this.houses.get(who.id), unit = this.estates.size && this.estateOf(on) ? on : null;
+    if (!unit && !(h && ev.detail.type === 'house')) return;
+    this.endVisit(); this.resetView(); this.visit = { id: who.id, unit: unit || 'house', appraisal: true };
+    if (unit) { this.visitUnit(unit, unit.startsWith('condo') ? 5.2 : 4.8, 38); return; }
+    const f = h.plot.ry || 0; this.visit = { id: who.id, unit: 'house', appraisal: true, house: true };
+    this.cam.goVisit(new THREE.Vector3(h.plot.x, h.plot.y + 0.25, h.plot.z), { x: -Math.sin(f + 0.35), z: -Math.cos(f + 0.35) }, 4.6, 42);
+  }
+
+  // ---------- 車の乗員：確定した人数を席に座らせる。増えたときの「乗り込む」動きは playFamily が1度だけ付ける ----------
+  syncRiders(c, p) {
+    const F = p.family, FD = this.def.family, together = F ? F.relationship === 'partner' || F.relationship === 'married' : !!p.married, kids = F ? F.kids || 0 : p.kids || 0;
+    const list = (FD && FD.partners) || [{ id: 'a', color: '#e9a23b' }], n = Math.max(0, list.findIndex((x) => F && x.id === F.partner)), before = new Set(c.obj.userData.riders.keys());
+    seat(c.obj, 'partner', together ? { cloth: list[n].color, i: n + 1 } : null);
+    for (const [k, id] of ['kid0', 'kid1'].entries()) seat(c.obj, id, kids > k ? { cloth: ['#7cc6e0', '#f2c14e'][k], i: n + 2 + k } : null);
+    c.joined = [...c.obj.userData.riders.keys()].filter((id) => !before.has(id));
+  }
+  playFamily(playerId, join) {
+    const c = this.cars.get(playerId); if (!c || !join) return false;
+    // 止まったマスでの通知は、車が止まり結果の札が出る前に届く。札が出るまで待ってから始める（来なければその場で）
+    const s0 = this.state; if (s0 && s0.currentId === playerId && s0.stage === 'moving') { const now = performance.now(); if (!this.familyWait) this.familyWait = { playerId, join, until: now + 1500 }; if (now < this.familyWait.until && this.familyWait.join === join) { if (join !== 'married') for (const id of join === 'partner' ? ['partner'] : ['kid0', 'kid1']) { const r = c.obj.userData.riders.get(id); if (r && c.joined && c.joined.includes(id)) r.o.visible = false; } return true; } }
+    this.familyWait = null;
+    const R = c.obj.userData.riders, ids = join === 'partner' ? ['partner'] : join === 'kids' ? ['kid0', 'kid1'].filter((id) => R.has(id)) : [], now = performance.now();
+    // 引いた画面では乗り込む様子が小さすぎるので、止まっている間だけ車の斜め前へ寄る
+    let lead = 250; const st = this.state;
+    if (st && st.currentId === playerId && !['moving', 'spinning'].includes(st.stage) && !c.moving && !(this.visit && this.visit.appraisal)) {
+      this.endVisit(); this.resetView(); const a = c.yaw + 2.45; this.visit = { id: playerId, family: true, end: now + 3600 }; lead = 850;
+      this.cam.goVisit(_look.set(c.base.x, c.base.y + 0.3, c.base.z), { x: Math.sin(a), z: Math.cos(a) }, 2.5, 30);
+    }
+    if (this.still) return true;
+    ids.forEach((id, i) => { const r = R.get(id); if (!r || this.boarding.some((b) => b.r === r)) return; this.boarding.push({ r, side: Math.sign(SEATS[id][0]) || 1, t0: now + lead + i * 380, dur: 950 }); r.o.visible = false; });
+    if (join === 'married') for (const id of ['driver', 'partner']) { const r = R.get(id); if (r) this.boarding.push({ r, hop: true, t0: now + lead + (id === 'partner' ? 120 : 0), dur: 1300 }); }
+    return true;
+  }
+  updateBoarding(now) {
+    if (this.familyWait) { const w = this.familyWait; if (now >= w.until || !this.state || this.state.stage !== 'moving') this.playFamily(w.playerId, w.join); }
+    this.boarding = this.boarding.filter((b) => {
+      const o = b.r.o, S = o.userData.seat, u = (now - b.t0) / b.dur; if (!o.parent) return false;
+      if (u < 0) return true;
+      if (u >= 1) { o.visible = true; o.position.copy(S); o.rotation.set(0, 0, 0); o.scale.setScalar(1); return false; }
+      o.visible = true;
+      if (b.hop) { o.position.y = S.y + Math.abs(Math.sin(u * Math.PI * 3)) * 0.05 * (1 - u); o.rotation.z = Math.sin(u * Math.PI * 4) * 0.12 * (1 - u); return true; }
+      // 道の脇に立つ → 弧を描いて席へ → 座って少し沈む
+      const e = u < 0.2 ? 0 : Math.min(1, (u - 0.2) / 0.62), k = e * e * (3 - 2 * e), x0 = b.side * 0.42;
+      o.position.set(x0 + (S.x - x0) * k, 0.03 + (S.y - 0.03) * k + Math.sin(Math.PI * k) * 0.22 - (u > 0.82 ? Math.sin((u - 0.82) / 0.18 * Math.PI) * 0.018 : 0), S.z); o.scale.setScalar(Math.min(1, 0.2 + u * 5)); o.rotation.y = -b.side * (1 - k) * Math.PI / 2;
+      return true;
+    });
   }
 
   // 現在地から少し先を見る進行方向
@@ -465,7 +584,8 @@ export class BoardView3D {
     const t = now / 1000;
     const L = this.L;
     if (!this.still && this.quality !== 'low') this.sea.userData.update(t);
-    if (this.visit) this.updateVisit(now);
+    if (this.visit && !this.visit.appraisal) this.updateVisit(now);
+    if (this.boarding.length || this.familyWait) this.updateBoarding(now);
     this.props.update(t);
     const st = this.state;
 
@@ -646,6 +766,16 @@ export class BoardView3D {
       h.el.classList.toggle('far', d > 14 && !mine);
       h.el.style.transform = `translate(${s.x.toFixed(1)}px, ${s.y.toFixed(1)}px) translate(-50%, -100%)`;
     }
+    // 物件の名札：近ければ持ち主の名前、遠ければ色の印だけにまとめる
+    for (const [id, E] of this.estates) {
+      if (!E.n) continue;
+      const pos = _tag.set(E.e.x, E.e.y + E.e.top + 0.16, E.e.z), d = camPos.distanceTo(pos), s = this.project(pos), here = this.visit && this.visit.unit && this.estates.size && this.visit.unit !== 'house' && this.estateOf(this.visit.unit) === E;
+      const vis = s.inFront && s.x > 0 && s.x < this.vw && s.y > 30 && s.y < this.vh && d < 30; E.el.style.display = vis ? '' : 'none'; if (!vis) continue;
+      const far = d > (E.far ? 13 : 14) && !here; if (far !== E.far) { E.far = far; E.el.classList.toggle('far', far); }
+      if (here !== E.here) { E.here = here; } for (const c of E.el.children) c.hidden = false;
+      if (here && id === 'condo') for (const [u, o] of this.owned) if (o.E === E) o.chip.hidden = u !== this.visit.unit; // 寄っている間は、その住戸の名札だけ
+      E.el.style.transform = `translate(${s.x.toFixed(1)}px, ${s.y.toFixed(1)}px) translate(-50%, -100%)`;
+    }
     for (const el of this.forkLabels) {
       if (el.hidden) continue;
       const s = this.project(new THREE.Vector3(+el.dataset.x, +el.dataset.y, +el.dataset.z));
@@ -673,17 +803,8 @@ export class BoardView3D {
       out.carY = +(s.y / this.vh).toFixed(3);
       // 車体の頂点を実際に投影した画面上の幅
       let x0 = Infinity, x1 = -Infinity;
-      const v = new THREE.Vector3();
-      c.obj.userData.body.updateMatrixWorld(true);
-      c.obj.userData.body.traverse((o) => {
-        if (!o.isMesh) return;
-        const pa = o.geometry.attributes.position;
-        for (let i = 0; i < pa.count; i++) {
-          v.fromBufferAttribute(pa, i).applyMatrix4(o.matrixWorld);
-          const q = this.project(v);
-          x0 = Math.min(x0, q.x); x1 = Math.max(x1, q.x);
-        }
-      });
+      const v = _look, M = c.obj.userData.body.matrixWorld;
+      for (const h of c.obj.userData.hull) { const x = (v.copy(h).applyMatrix4(M).project(cam).x + 1) / 2 * this.vw; x0 = Math.min(x0, x); x1 = Math.max(x1, x); }
       out.carWpx = Math.round(x1 - x0);
       out.carWpct = +((x1 - x0) / this.vw * 100).toFixed(2);
       // 現在地から先に見えるマス数（経路をたどる）

@@ -14,6 +14,7 @@ const { Game, cleanName, validPid } = require('./game.js');
 const { GraphGame } = require('./src/game/graphGame.js');
 const { LifeGame } = require('./src/game/lifeGame.js');
 const { AssetGame } = require('./src/game/assetGame.js');
+const { EstateGame } = require('./src/game/estateGame.js');
 const { loadBoards } = require('./src/game/graphBoard.js');
 const vault = require('./src/game/stateVault.js');
 
@@ -99,7 +100,7 @@ function createRoom(code, hostKey, boardId) {
     io.to(code).emit('state', snap);
     if (room.life) sendPrivate(room);
   };
-  room.game = !board ? new Game(code, send) : room.life ? new (board.def.assets ? AssetGame : LifeGame)(code, board, send) : new GraphGame(code, board, send);
+  room.game = !board ? new Game(code, send) : room.life ? new (board.def.estate ? EstateGame : board.def.assets ? AssetGame : LifeGame)(code, board, send) : new GraphGame(code, board, send);
   room.boardId = board ? board.id : CLASSIC;
   rooms.set(code, room);
   return room;

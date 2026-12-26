@@ -5,7 +5,7 @@
  *   ・Webフォントが後から読めたときは、描き直す
  */
 import * as THREE from 'three';
-import { TILE_STYLE, TILE_ICON, tileStyleKey, tileAmount, currencyOf } from './layout.js';
+import { TILE_STYLE, tileIcon, tileStyleKey, tileAmount, currencyOf } from './layout.js';
 
 // 文字の大きさの共通ルール（ワールド単位。帯の幅 1.02 に合わせる）
 export const LABEL = {
@@ -25,7 +25,8 @@ const LINES = {
   '地域フリーマーケット': ['地域の', 'フリマ'], '将来の仕事を決める': ['仕事を', '決める'], '将来の仕事を選ぶ': ['仕事を', '選ぶ'], 'ちょっとした贈り物': ['ちょっと', 'した贈り物'],
   '海辺のワークショップ': ['海辺の', 'ワーク', 'ショップ'], '技能を磨く': ['技能を', '磨く'], 'まちを歩く': ['まちを', '歩く'], '生活道具の故障': ['生活道具', 'の故障'], '新しい技能': ['新しい', '技能'],
   '駅周辺で買い物': ['駅周辺で', '買い物'], '地域サービス': ['地域', 'サービス'], '西鎌倉駅から出発': ['西鎌倉駅', 'から出発'], '丘を下る給料日': ['丘を下る', '給料日'], '地域コース合流': ['地域コース', '合流'], '二度目の住まい点検': ['二度目の', '住まい点検'],
-  'まちづくり株': ['まち', 'づくり株'], '株の追加取引': ['株の', '追加取引'], '車のトラブル': ['車の', 'トラブル'], '住まいの備え': ['住まいの', '備え'], 'もしもの備え': ['もしもの', '備え']
+  'まちづくり株': ['まち', 'づくり株'], '株の追加取引': ['株の', '追加取引'], '車のトラブル': ['車の', 'トラブル'], '住まいの備え': ['住まいの', '備え'], 'もしもの備え': ['もしもの', '備え'],
+  '新しい出会い': ['新しい', '出会い'], 'ふたりの時間': ['ふたりの', '時間'], '人生の約束': ['人生の', '約束'], '家族の時間': ['家族の', '時間']
 };
 const NO_HEAD = 'ーっゃゅょッャュョ、。）」';
 export function titleLines(t) {
@@ -57,7 +58,7 @@ function drawLabel(ctx, ox, oy, tile, cur) {
   let y = oy + (S - body) / 2;
   ctx.textBaseline = 'middle';
   ctx.fillStyle = st.ink;
-  if (typeof window !== 'undefined' && window.JGIcons) window.JGIcons.draw(ctx, TILE_ICON[ev.type] || 'star', cx, y + icon / 2, icon, st.ink);
+  if (typeof window !== 'undefined' && window.JGIcons) window.JGIcons.draw(ctx, tileIcon(ev), cx, y + icon / 2, icon, st.ink);
   y += icon + gap;
   // 名前
   ctx.textAlign = 'center';

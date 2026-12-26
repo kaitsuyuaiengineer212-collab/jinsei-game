@@ -25,8 +25,8 @@ const MS = FAST
 const TILE_ICON_KEY = { start: 'station', money: 'coin', talk: 'talk', job: 'job', pay: 'pay', fork: 'fork', chance: 'dice', training: 'study', house: 'house', maintenance: 'wrench', goal: 'flag', card: 'card' };
 const TRACK_NAME = { startup: '起業', sideJob: '副業', independent: '独立' };
 const signed = (n) => (n > 0 ? '+' : n < 0 ? '−' : '±') + Math.abs(n);
-const bandOf = (r) => (r <= 3 ? 0 : r <= 7 ? 1 : 2);
-const avgBands = (b) => b[0] * 0.3 + b[1] * 0.4 + b[2] * 0.3;
+const bandOf = Money.bandOf;
+const avgBands = (b) => b.reduce((s, x, k) => s + x * (Money.PAY_ROLLS[k][1] - Money.PAY_ROLLS[k][0] + 1), 0) / 10;
 const clone = (o) => JSON.parse(JSON.stringify(o));
 
 class LifeGame extends GraphGame {
@@ -88,7 +88,7 @@ class LifeGame extends GraphGame {
     const b = j.payBands.map((x) => x + a);
     return { type: 'variable', bands: b, avg: Math.round(avgBands(b) * 10) / 10 };
   }
-  salaryText(v) { return !v ? '給料なし' : v.type === 'fixed' ? `固定給 ${this.cur.fmt(v.amount)}` : `変動給 ${this.cur.list(v.bands)}`; }
+  salaryText(v) { return !v ? '給料なし' : v.type === 'fixed' ? `固定給 ${this.cur.fmt(v.amount)}` : `変動給 ${this.cur.fmt(v.bands[0])}〜${this.cur.fmt(v.bands[2])}`; }
   jobCard(id) {
     const j = this.job(id);
     return {
@@ -286,6 +286,8 @@ class LifeGame extends GraphGame {
   stateKeys() { return ['phase', 'stage', 'currentId', 'pending', 'spin', 'event', 'toast', 'motion', 'finishCount', 'ranking', 'seq', 'turnId', 'logs', 'armed', 'prompt', 'flow', 'after', 'review', 'mods', 'askId', 'doneTurns', 'fx', 'order']; }
   doneKeys() { return ['pay:', 'maint:', 'grant:']; }
   restoreShared() {}
+  restorePlayer() {}
+  resumeAt() { return false; }
   get moneyMin() { return -99999; }
   get moneyMax() { return 99999; }
   get lostNote() { return '手札は戻せませんでした'; }
@@ -651,7 +653,7 @@ class LifeGame extends GraphGame {
       case 'pay':
         this.show(p, {
           title: ev.title + '！', tone: 'good', delta: f.sum,
-          text: f.pay && f.pay.roll != null ? `給与ルーレットは ${f.pay.roll}` : '給料を受け取った',
+          text: f.pay && f.pay.roll != null ? `給与ルーレットの出目は ${f.pay.roll}（${Money.rollText(bandOf(f.pay.roll))}）` : '給料を受け取った',
           note: f.pay ? f.pay.lines.map((l) => `${l.label} ${this.short(l.amount)}`).join(' ／ ') : ''
         }, MS.pay, ev.review ? 'review' : null);
         break;
@@ -1096,6 +1098,7 @@ class LifeGame extends GraphGame {
         p.done.house = true;
       }
       if (q.goaled === true) { p.goaled = true; p.tileId = this.board.goal; p.progress = this.board.totalSteps; p.finishOrder = Math.max(1, num(q.finishOrder, 1)); p.done.goal = true; }
+      this.restorePlayer(p, q);
     }
     this.finishCount = Math.max(0, ...[...this.players.values()].map((p) => p.finishOrder || 0));
     this.turnId = Math.max(0, num(s.turnId, 0));
@@ -1109,6 +1112,7 @@ class LifeGame extends GraphGame {
     if (!p || p.goaled) { this.nextFrom(-1); return true; }
     this.beginTurn(p.id);
     if (this.stage === 'choice') { this.emit(); return true; }
+    if (this.resumeAt(p, s)) return true;
     const t = this.tile(p.tileId);
     const waiting = s.stage === 'choice' || (['await_spin', 'spinning'].includes(s.stage) && s.pending && s.pending.purpose === 'gamble');
     // 見直しマスでは、給料の表示中や移動の直後に止まった場合も、見直しをまだ終えていなければ必ず出す

@@ -3,13 +3,13 @@
  *   ・道の形は 3D 盤面と同じ buildLayout() の XZ をそのまま使う（別のルートの写しは持たない）。北が上。
  *   ・描画と当たり判定は、同じ変換（this.k, this.ox, this.oz）だけを通す。単位は CSS px
  */
-import { buildLayout, TILE_STYLE, TILE_ICON, tileStyleKey, tileAmount, currencyOf } from './layout.js';
+import { buildLayout, TILE_STYLE, TILE_ICON, tileIcon, tileStyleKey, tileAmount, currencyOf } from './layout.js';
 import { drawLand } from './minimap.js';
 import Money from '../../public/shared/money.js';
 
 export const LEGEND = [
   ['moneyPlus', '収入'], ['moneyMinus', '出費'], ['pay', '給料'], ['card', 'カード'], ['job', '仕事'], ['fork', '分岐'], ['house', '住宅'], ['maintenance', '点検'],
-  ['chance', 'チャンス'], ['treasure', 'お宝'], ['insurance', '保険'], ['accident', '備え確認'], ['stock', '株'], ['training', '研修'], ['talk', 'トーク'], ['goal', 'ゴール']
+  ['chance', 'チャンス'], ['treasure', 'お宝'], ['insurance', '保険'], ['accident', '備え確認'], ['stock', '株'], ['training', '研修'], ['talk', 'トーク'], ['family', '家族'], ['goal', 'ゴール']
 ];
 const NAME = Object.assign({ start: 'スタート' }, Object.fromEntries(LEGEND));
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -51,7 +51,8 @@ export function detail(def, t, S) {
     case 'money': amount = cur.signed(ev.delta); break;
     case 'pay': {
       const s = p && p.job && p.job.salary; text = '職業の給料を受け取る' + (ev.review ? '。続けてキャリアの見直しができる' : '');
-      if (s) rows.push(['あなたの給料', s.type === 'fixed' ? cur.fmt(s.amount) : cur.list(s.bands)]); break;
+      if (s) rows.push(['あなたの給料', s.type === 'fixed' ? cur.fmt(s.amount) : def.estate ? cur.fmt(s.bands[0]) + '〜' + cur.fmt(s.bands[2]) : cur.list(s.bands)]);
+      if (ev.villaOffer && def.estate) { const v = def.estate.listings.filter((x) => x.slot === 'villa'); text = '給料を受け取る。続けて別荘を買うか選べる'; rows.push(...v.map((x) => [x.name, cur.fmt(x.price) + '（' + x.units.length + '棟）'])); } break;
     }
     case 'chance': text = `出目${ev.threshold}以上で成功`; rows.push(['成功', cur.signed(ev.win), 'up'], ['失敗', cur.signed(-Math.abs(ev.lose)), 'down']); break;
     case 'talk': text = ev.prompt || text; break;
@@ -59,8 +60,8 @@ export function detail(def, t, S) {
     case 'job': text = '3つの候補から仕事を選ぶ'; break;
     case 'training': { const K = def.career && def.career.training; text = '研修を受けるか選ぶ'; if (K) rows.push(['費用', cur.fmt(K.cost)], ['受けると給料', cur.signed(K.raise), 'up']); break; }
     case 'fork': text = '進む道を選ぶ'; rows.push(...ev.options.map((o) => [o.label, S.chosen === o.to ? '選択済み' : ''])); break;
-    case 'house': text = '家を買うか、見送るかを選ぶ'; rows.push(['購入額', range(Object.values(def.housing.prices).flatMap((g) => Object.values(g).map((x) => x.purchase)))]); break;
-    case 'maintenance': text = '家を持っている人だけが払う'; if (p && p.house && !p.house.sold) rows.push(['あなたの点検費', cur.signed(-p.house.maintenance), 'down']); break;
+    case 'house': text = def.estate ? '一戸建てかマンションを買う・見送る' : '家を買うか、見送るかを選ぶ'; if (def.estate) rows.push(...def.estate.listings.filter((x) => x.slot === 'primary').map((x) => [x.name, cur.fmt(x.price)])); rows.push([def.estate ? '一戸建て' : '購入額', range(Object.values(def.housing.prices).flatMap((g) => Object.values(g).map((x) => x.purchase)))]); break;
+    case 'maintenance': text = '家を持っている人だけが払う'; { const own = me && me.assets && me.assets.properties, cost = own ? own.reduce((a, x) => a + (x.sold ? 0 : x.maintenance), 0) : p && p.house && !p.house.sold ? p.house.maintenance : 0; if (cost) rows.push(['あなたの点検費', cur.signed(-cost), 'down']); } break;
     case 'treasure': text = '限定お宝を1個獲得'; if (A) rows.push(['ゴールでの価格', range(A.treasure.items.map((x) => x.price))], ['持てる数', '1人' + A.treasure.maxPerPlayer + '個まで']); break;
     case 'insurance': text = '加入するか選ぶ'; if (A) ev.offers.forEach((id) => { const x = A.insurance.types.find((y) => y.id === id); rows.push([x.name + '　' + cur.fmt(x.premium), x.event + 'を' + cur.fmt(x.cover) + '補償']); }); break;
     case 'accident': {
@@ -69,7 +70,8 @@ export function detail(def, t, S) {
       const st = me && me.assets && me.assets.insurance && me.assets.insurance.find((y) => y.id === x.id); rows.push(['対応する保険', x.name + (st ? '（' + { active: '契約中', used: '使用済み', none: '未加入' }[st.state] + '）' : '')]); break;
     }
     case 'stock': text = ev.update ? '株価が動いたあと、1株ずつ売り買いできる' : '1株ずつ売り買いできる'; if (S.market) rows.push(['今の株価', cur.fmt(S.market.price)]); break;
-    case 'goal': text = '資産を精算してゴール'; if (def.finishBonus) rows.push(['着順ボーナス', range(def.finishBonus)]); break;
+    case 'family': text = { meet: '交流すると、気の合う人と出会える', love: '交際をはじめると、パートナーが車に乗る', marry: '交際中なら、結婚するか選べる', kids: '子どもを迎えるか選べる' }[ev.step]; rows.push(['お金の増減', 'なし'], ['タイミング', '通っても1回選べる']); break;
+    case 'goal': text = def.estate ? '住まいを査定し、資産を精算してゴール' : '資産を精算してゴール'; if (def.finishBonus) rows.push(['着順ボーナス', range(def.finishBonus)]); break;
   }
   return { text, amount, rows, when: timing(def, t) };
 }
@@ -140,7 +142,7 @@ export function create(root, { def, h, icons }) {
       g.beginPath(); if (g.roundRect && r > 7) g.roundRect(x - r, y - r, r * 2, r * 2, r * 0.42); else g.arc(x, y, r, 0, 7);
       g.fillStyle = st.fill; g.fill();
       g.strokeStyle = t.event.stop ? '#b3271c' : '#3f3a2c'; g.lineWidth = t.event.stop ? Math.max(2, r * 0.16) : Math.max(1, r * 0.09); g.stroke();
-      if (r >= 7.5) { icons.draw(g, TILE_ICON[t.event.type] || 'star', x, y, r * 1.3, st.ink); }
+      if (r >= 7.5) { icons.draw(g, tileIcon(t.event), x, y, r * 1.3, st.ink); }
       if (passed && hit && r >= 7.5) { g.fillStyle = '#2f7a4b'; g.beginPath(); g.arc(x + r * 0.78, y - r * 0.78, r * 0.32, 0, 7); g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 1.2; g.stroke(); }
       if (M.sel === t.id) { g.globalAlpha = 1; g.strokeStyle = '#ffffff'; g.lineWidth = 6; g.beginPath(); g.arc(x, y, r * 1.42 + 3, 0, 7); g.stroke(); g.strokeStyle = '#20302a'; g.lineWidth = 3; g.stroke(); }
       g.globalAlpha = 1;
@@ -194,7 +196,7 @@ export function create(root, { def, h, icons }) {
   // ---------- 詳細・一覧 ----------
   const REL = { here: '今いるマス', passed: '通過済み', ahead: 'この先', maybe: 'この先（分岐しだい）', other: '選ばなかった道' };
   function relText(id) { const r = M.rel.of(id), n = M.rel.steps.get(id); return r === 'ahead' ? 'あと' + n + 'マス' : r === 'maybe' ? 'あと' + n + 'マス（道の選びかたしだい）' : REL[r]; }
-  const face = (t, cls) => { const st = TILE_STYLE[tileStyleKey(t.event)]; return h('span', { class: cls, style: { background: st.fill, color: st.ink } }, icons.svg(TILE_ICON[t.event.type] || 'star')); };
+  const face = (t, cls) => { const st = TILE_STYLE[tileStyleKey(t.event)]; return h('span', { class: cls, style: { background: st.fill, color: st.ink } }, icons.svg(tileIcon(t.event))); };
   function open(id, near, move) { M.sel = id; M.near = near || []; M.listOpen = false; paintPanels(); if (move) center(id, 30); else draw(); }
   function close() { M.sel = null; M.near = []; paintPanels(); draw(); }
   function paintPanels() {

@@ -194,6 +194,7 @@ body.nolink .op { opacity: 0.45; }
 }
 /* 背の低い画面：働き方を選んだあとも、一覧が見える高さを残す */
 @media (max-height: 680px) {
+  .play2 .sh-btns:has(> button.alt + button.alt) { display: grid; grid-template-columns: 1fr 1fr; } .play2 .sh-btns:has(> button.alt + button.alt) > * { grid-column: 1 / -1; } .play2 .sh-btns > button.alt:has(+ button.alt), .play2 .sh-btns > button.alt + button.alt { grid-column: auto; }
   .sheet.picked .sh-scroll > .cmp { display: none; }
   .sheet.picked .sh-btns .facts > div { padding: 2px 0; }
   .sheet.picked .sh-btns .facts dt { font-size: 12px; } .sheet.picked .sh-btns .facts dd, .sheet.picked .sh-btns .facts .strong dd { font-size: 14px; }
@@ -238,3 +239,12 @@ body.nolink .op { opacity: 0.45; }
 .vw-turn { flex: none; }
 
 .seat-name { margin: 0; text-align: center; font-size: 18px; font-weight: 800; }
+
+/* 住まい・査定・家族（86マス版） */
+.sws.two { grid-template-columns: 1fr 1fr; } .sws.two .sw { min-height: 48px; text-align: center; justify-content: center; line-height: 1.3; }
+.sh-text.mid { text-align: center; }
+.fam-i { width: 72px; height: 72px; margin: 2px auto; padding: 14px; border-radius: 50%; background: #fbe6e2; color: #b4483f; } .play2 .sh-scroll > .fam-i { margin: 2px auto; }
+.pay-b .pay-t b { font-size: 22px; } .pay-b .pay-t table { font-size: 16px; }
+.jc-type { --cat: var(--g); } .jobcard .jc-type { --cat: inherit; }
+.sheet .apr { font-size: 15px; } .sheet .ability .apr { font-size: 14px; } .sheet .apr-v { font-size: 15px; }
+@media (max-width: 345px) { .sheet .apr-v { font-size: 13px; padding: 10px 8px; } .facts dd { font-size: 14px; } }
