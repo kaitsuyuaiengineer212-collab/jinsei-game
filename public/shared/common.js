@@ -185,7 +185,7 @@
       var p0 = pt(k * 36, R), p1 = pt((k + 1) * 36, R);
       this.g.appendChild(s('path', {
         d: 'M0 0 L' + p0[0] + ' ' + p0[1] + ' A' + R + ' ' + R + ' 0 0 1 ' + p1[0] + ' ' + p1[1] + ' Z',
-        fill: cs[k], stroke: '#1b1440', 'stroke-width': '1.5'
+        fill: cs[k], stroke: '#fffdf7', 'stroke-width': '1.6'
       }));
       var label = s('text', {
         transform: 'rotate(' + ((k + 0.5) * 36) + ') translate(0 -68)',
@@ -194,12 +194,13 @@
       label.textContent = String(k + 1);
       this.g.appendChild(label);
     }
-    this.g.appendChild(s('circle', { r: R, fill: 'none', stroke: '#fff', 'stroke-width': '4' }));
+    this.g.appendChild(s('circle', { r: R, fill: 'none', stroke: '#fffdf7', 'stroke-width': '5' }));
+    this.g.appendChild(s('circle', { r: R + 3.5, fill: 'none', stroke: '#20302a', 'stroke-width': '3' }));
     this.svg = s('svg', { viewBox: '-112 -124 224 236', class: 'wheel-svg' },
       this.g,
-      s('circle', { r: '17', fill: '#1b1440', stroke: '#fff', 'stroke-width': '4' }),
-      s('circle', { r: '6', fill: '#ffd23f' }),
-      s('path', { d: 'M-12 -121 L12 -121 L0 -90 Z', fill: '#fff', stroke: '#1b1440', 'stroke-width': '3', 'stroke-linejoin': 'round', class: 'wheel-needle' })
+      s('circle', { r: '17', fill: '#20302a', stroke: '#fffdf7', 'stroke-width': '4' }),
+      s('circle', { r: '6', fill: '#f4bd38' }),
+      s('path', { d: 'M-12 -121 L12 -121 L0 -90 Z', fill: '#cf412a', stroke: '#fffdf7', 'stroke-width': '3', 'stroke-linejoin': 'round', class: 'wheel-needle' })
     );
     container.appendChild(this.svg);
     this.setRot(0);

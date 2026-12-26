@@ -1,79 +1,94 @@
 /* 共通スタイル */
+/*
+ * 配色と形の共通ルール（全画面共通）
+ *   面は単色（紙＝アイボリー／面＝白に近い温かい色）。区切りは中立色の細い線。色の帯・ぼかしの飾り・色のグラデーションは使わない。
+ *   色は意味のある所だけ：朱＝主な操作、金＝自分の番・選択の強調、緑＝見出し・プラス、赤＝マイナス。
+ *   角丸：下から出るシート 18px／面 14px／ボタン・入力 12px／小さな札 6px
+ */
 :root {
-  --bg1: #0f0c29;
-  --bg2: #302b63;
-  --bg3: #5b2a86;
-  --card: rgba(255, 255, 255, 0.08);
-  --card-strong: rgba(255, 255, 255, 0.14);
-  --line: rgba(255, 255, 255, 0.18);
-  --text: #fff;
-  --muted: rgba(255, 255, 255, 0.68);
-  --pink: #ff5c8a;
-  --yellow: #ffd23f;
-  --cyan: #3ec7ff;
-  --green: #4ade80;
-  --red: #ff6b6b;
-  --purple: #b98bff;
+  --paper: #f4eee0;
+  --panel: #fffdf7;
+  --panel-2: #efe8d8;
+  --line: #ddd3be;
+  --line-2: #c4b99f;
+  --ink: #20302a;
+  --ink-2: #55625a;
+  --deep: #1f6b3a;
+  --accent: #cf412a;
+  --gold: #f4bd38;
+  --gold-soft: #fdeebf;
+  --up: #14713a;
+  --down: #b3271c;
+  --r-sheet: 18px;
+  --r-card: 14px;
+  --r-btn: 12px;
+  --r-tag: 6px;
+  --shadow: 0 1px 3px rgba(50, 42, 24, 0.16);
+  --shadow-up: 0 4px 16px rgba(50, 42, 24, 0.2);
   --font: 'M PLUS Rounded 1c', 'Hiragino Maru Gothic ProN', 'Hiragino Sans', 'Yu Gothic UI', 'Yu Gothic', 'Meiryo', 'Noto Sans JP', sans-serif;
 }
 
 * { box-sizing: border-box; }
 html, body { margin: 0; padding: 0; }
+html { background: var(--paper); }
 body {
   font-family: var(--font);
-  color: var(--text);
-  background: linear-gradient(135deg, var(--bg1) 0%, var(--bg2) 55%, var(--bg3) 100%) fixed;
+  color: var(--ink);
+  background: var(--paper);
   min-height: 100vh;
   -webkit-font-smoothing: antialiased;
   -webkit-tap-highlight-color: transparent;
 }
 [hidden] { display: none !important; }
 
+/* ボタン：下端の濃い縁だけで「押せる厚み」を出す */
 button {
   font-family: inherit;
   font-weight: 800;
   border: none;
   cursor: pointer;
-  color: #1b1440;
-  background: var(--yellow);
-  border-radius: 999px;
+  color: var(--ink);
+  background: var(--gold);
+  border-radius: var(--r-btn);
   padding: 0.6em 1.4em;
   font-size: 1rem;
-  box-shadow: 0 4px 0 rgba(0, 0, 0, 0.3);
+  box-shadow: inset 0 -3px 0 rgba(40, 25, 0, 0.2);
   transition: transform 0.08s, filter 0.15s, opacity 0.15s;
   touch-action: manipulation;
 }
-button:hover { filter: brightness(1.08); }
-button:active { transform: translateY(3px); box-shadow: 0 1px 0 rgba(0, 0, 0, 0.3); }
-button:disabled { opacity: 0.4; cursor: default; filter: grayscale(0.6); transform: none; }
-button.pink { background: var(--pink); color: #fff; }
-button.cyan { background: var(--cyan); }
-button.ghost { background: var(--card-strong); color: #fff; box-shadow: none; }
+button:hover { filter: brightness(1.05); }
+button:active { transform: translateY(2px); box-shadow: inset 0 -1px 0 rgba(40, 25, 0, 0.2); }
+button:disabled { cursor: default; filter: none; transform: none; background: #e2dac8; color: #7b7a6b; box-shadow: none; }
+button.pink { background: var(--accent); color: #fff; }
+button.cyan { background: var(--deep); color: #fff; }
+button.pink:disabled, button.cyan:disabled { background: #e2dac8; color: #7b7a6b; }
+button.ghost { background: var(--panel); color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--line-2); }
 
 input {
   font-family: inherit;
   font-size: 1.1rem;
   padding: 0.7em 0.9em;
-  border-radius: 14px;
-  border: 2px solid var(--line);
-  background: rgba(0, 0, 0, 0.25);
-  color: #fff;
+  border-radius: var(--r-btn);
+  border: 2px solid var(--line-2);
+  background: #fff;
+  color: var(--ink);
   outline: none;
   width: 100%;
 }
-input:focus { border-color: var(--yellow); }
+input::placeholder { color: #8d8b7c; }
+input:focus { border-color: var(--deep); }
 
-.wheel-svg { width: 100%; height: 100%; display: block; overflow: visible; filter: drop-shadow(0 10px 24px rgba(0, 0, 0, 0.45)); }
-.wheel-num { font-family: var(--font); font-weight: 800; font-size: 22px; fill: #fff; paint-order: stroke; stroke: rgba(27, 20, 64, 0.55); stroke-width: 3px; }
+.wheel-svg { width: 100%; height: 100%; display: block; overflow: visible; filter: drop-shadow(0 3px 5px rgba(50, 42, 24, 0.28)); }
+.wheel-num { font-family: var(--font); font-weight: 800; font-size: 22px; fill: #fff; paint-order: stroke; stroke: rgba(32, 40, 34, 0.55); stroke-width: 3px; }
 
 .dot {
   display: inline-flex; align-items: center; justify-content: center;
-  border-radius: 50%; color: #1b1440; font-weight: 800; flex: none;
-  box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.85);
+  border-radius: 50%; color: #1c2a24; font-weight: 800; flex: none;
+  box-shadow: 0 0 0 2px var(--ink);
 }
 
-.plus { color: var(--green); }
-.minus { color: var(--red); }
+.plus { color: var(--up); }
+.minus { color: var(--down); }
 
 /* 紙吹雪 */
 .confetti {
@@ -96,7 +111,7 @@ input:focus { border-color: var(--yellow); }
 
 /* 車のコマ */
 .car-svg { width: 100%; height: 100%; display: block; overflow: visible; }
-.car-initial { font-family: var(--font); font-weight: 800; font-size: 12.5px; fill: #1b1440; }
-.car-more { font-family: var(--font); font-weight: 800; font-size: 8px; fill: #1b1440; }
+.car-initial { font-family: var(--font); font-weight: 800; font-size: 12.5px; fill: #1c2a24; }
+.car-more { font-family: var(--font); font-weight: 800; font-size: 8px; fill: #1c2a24; }
 .pcar { display: inline-block; flex: none; }
 .pcar.offline { filter: grayscale(0.85) brightness(0.75); }

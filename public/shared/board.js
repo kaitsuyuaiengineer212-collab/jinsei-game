@@ -28,7 +28,7 @@
     houseCost: 60,
     houseSell: 120,
     playerColors: ['#ff5c8a', '#3ec7ff', '#ffd23f', '#5ce07a', '#b98bff', '#ff9a3c', '#2ee6c9', '#f472b6'],
-    wheelColors: ['#ff5c8a', '#ff9a3c', '#ffd23f', '#a3e635', '#34d399', '#22d3ee', '#3b82f6', '#8b5cf6', '#d946ef', '#f43f5e']
+    wheelColors: ['#d9503a', '#ec8b33', '#f2b830', '#93b83c', '#3f9a5f', '#2c8f8c', '#3a7fb5', '#4c62ab', '#8a589f', '#c94f7c']
   };
 
   // 出目 → 職業

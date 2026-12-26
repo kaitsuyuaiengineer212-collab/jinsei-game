@@ -94,7 +94,7 @@ export function buildLandmarks(env) {
 
   // ===== 西鎌倉駅：懸垂式モノレールの高架駅（かまぼこ屋根のホーム） =====
   {
-    const cx = -14.3, cz = 5.0; // T00・T53 のマスを隠さない位置
+    const [cx, cz] = L.scenery.stationWest; // T00・T53 のマスを隠さない位置
     const by = env.monoY(cx, cz);
     const d = env.monoDir(cx, cz);
     const ry = Math.atan2(d.x, d.z);
@@ -376,10 +376,12 @@ export function buildLandmarks(env) {
     occupy(x, z, 1.15);
     label(name, x, y + 1.35, z);
   };
-  school(-14.3, -4.3, 0.35, '西鎌倉小学校', [0.3, 1.25], '#7d9c6a');
-  school(-14.6, -7.6, -0.2, '手広中学校', [0.2, -1.35], '#b77a55', '#6fb257');
-  school(-14.7, 7.0, 0.25, '鎌倉高校', null, '#4a86a5', '#5aa24d');
-  school(-8.4, 5.2, 0.05, '七里ガ浜高校', [0.1, -1.25], '#3f86a3', '#5aa24d');
+  const SC = L.scenery.schools;
+  school(SC.nishi[0], SC.nishi[1], L.street ? 0 : 0.35, '西鎌倉小学校', SC.nishi[2], '#7d9c6a');
+  school(SC.tebiro[0], SC.tebiro[1], L.street ? 0 : -0.2, '手広中学校', SC.tebiro[2], '#b77a55', '#6fb257');
+  school(SC.kamakura[0], SC.kamakura[1], 0.25, '鎌倉高校', SC.kamakura[2], '#4a86a5', '#5aa24d');
+  school(SC.shichiri[0], SC.shichiri[1], 0.05, '七里ガ浜高校', SC.shichiri[2], '#3f86a3', '#5aa24d');
+  if (L.street) label('鎌倉山', -6.95, H(-6.95, -3.9) + 0.75, -3.9);
   label('手広交差点', -7.7, H(-7.7, -11.6) + 0.9, -11.6);
   label('稲村ヶ崎', -3.5, H(-3.5, 11.2) + 1.0, 11.2);
   label('由比ヶ浜', 0.8, 0.9, 10.9);

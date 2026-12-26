@@ -246,7 +246,7 @@
         btns.appendChild(h('button', { class: 'pink big', id: 'okBtn', onclick: function (e) { e.currentTarget.disabled = true; socket.emit('player:ack', { eventId: ev.id }); } }, 'OK（次の人へ）'));
       } else if (state.stage === 'choice') {
         (ev.options || []).forEach(function (o, i) {
-          btns.appendChild(h('button', { class: (i === 0 ? 'pink' : 'ghost') + ' big', style: i === 0 ? null : { background: '#e9e4fb', color: '#1b1440' }, onclick: function () {
+          btns.appendChild(h('button', { class: (i === 0 ? 'pink' : 'ghost') + ' big', style: i === 0 ? null : null, onclick: function () {
             Array.prototype.forEach.call(btns.querySelectorAll('button'), function (b) { b.disabled = true; });
             socket.emit('player:choose', { key: o.key, eventId: ev.id });
           } }, o.label));

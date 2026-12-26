@@ -9,7 +9,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="人生ゲーム">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@400;700;800&display=swap">
@@ -17,24 +17,24 @@
   <link rel="stylesheet" href="/shared/life.css">
   <style>
     .top { max-width: 880px; margin: 0 auto; padding: 8vh 20px 40px; text-align: center; }
-    h1 { font-size: clamp(36px, 7vw, 64px); margin: 8px 0 0; background: linear-gradient(90deg, var(--yellow), var(--pink)); -webkit-background-clip: text; background-clip: text; color: transparent; }
-    .lead { color: var(--muted); font-weight: 700; margin: 6px 0 36px; }
+    h1 { font-size: clamp(34px, 6vw, 54px); margin: 10px 0 0; font-weight: 800; }
+    .lead { color: var(--ink-2); font-weight: 700; margin: 6px 0 36px; }
     .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 20px; text-align: left; }
-    .card { background: var(--card-strong); border-radius: 22px; padding: 24px; border: 1px solid var(--line); }
+    .card { background: var(--panel); border-radius: var(--r-card); padding: 24px; border: 1px solid var(--line); }
     .card h2 { margin: 0 0 6px; font-size: 22px; }
-    .card p { margin: 0 0 18px; color: var(--muted); font-weight: 700; font-size: 14px; line-height: 1.6; }
+    .card p { margin: 0 0 18px; color: var(--ink-2); font-weight: 700; font-size: 14px; line-height: 1.6; }
     .card button { width: 100%; font-size: 18px; padding: 14px; }
     #code { text-transform: uppercase; letter-spacing: 0.3em; text-align: center; font-weight: 800; font-size: 24px; margin-bottom: 12px; }
-    .err { color: #ffb4b4; font-weight: 700; font-size: 14px; min-height: 1.4em; margin: -4px 0 8px; }
-    .resume { display: block; margin: 0 0 20px; padding: 18px; border-radius: 22px; background: var(--pink); color: #fff; font-size: 20px; font-weight: 800; text-decoration: none; }
+    .err { color: var(--down); font-weight: 700; font-size: 14px; min-height: 1.4em; margin: -4px 0 8px; }
+    .resume { display: block; margin: 0 0 20px; padding: 18px; border-radius: var(--r-card); background: var(--accent); color: #fff; font-size: 20px; font-weight: 800; text-decoration: none; }
     .resume small { display: block; font-size: 14px; }
     .resume[hidden] { display: none; }
-    .how { margin-top: 36px; color: var(--muted); font-size: 14px; font-weight: 700; line-height: 1.9; }
+    .how { margin-top: 36px; color: var(--ink-2); font-size: 14px; font-weight: 700; line-height: 1.9; }
   </style>
 </head>
 <body>
   <div class="top">
-    <img src="/favicon.svg" alt="" width="96" height="96" style="border-radius:24px">
+    <img src="/favicon.svg" alt="" width="96" height="96" style="border-radius:22px">
     <h1>人生ゲーム</h1>
     <p class="lead">大きな画面とみんなのスマホで遊ぼう</p>
     <a id="resume" class="resume" hidden></a>

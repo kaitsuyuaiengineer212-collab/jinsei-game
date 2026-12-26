@@ -573,7 +573,7 @@
     if (m) {
       box.appendChild(h('div', { class: 'my-rank' }, 'あなたは', h('b', null, m.rank + '位'), m.rank === 1 ? '優勝おめでとう！' : 'おつかれさま！'));
       box.appendChild(h('div', { class: 'my-money' }, J.money(m.money)));
-      if (m.result) box.appendChild(h('div', { class: 'sh-note', style: { color: '#e9e4fb', marginBottom: '16px' } }, 'ゴール時の現金 ' + U.yen(m.result.cash) + ' ／ 家の売却 ' + U.signed(m.result.sale) + ' ／ 着順ボーナス ' + U.signed(m.result.bonus)));
+      if (m.result) box.appendChild(h('div', { class: 'sh-note', style: { marginBottom: '16px' } }, 'ゴール時の現金 ' + U.yen(m.result.cash) + ' ／ 家の売却 ' + U.signed(m.result.sale) + ' ／ 着順ボーナス ' + U.signed(m.result.bonus)));
     } else box.appendChild(h('div', { class: 'my-rank' }, '結果発表'));
     var list = h('div', { class: 'rlist' });
     state.ranking.forEach(function (r) {

@@ -1,10 +1,12 @@
 /*
  * 盤面JSONから、3Dと2D地図の両方が使う幾何データを作る（THREEに依存しない）。
- *   ・各辺の曲線（エルミート補間。アンカーを必ず通る）
+ *   ・各辺の線：直線・角丸の曲がり角・地形なりの曲線（routes.js に形の指定がない旧盤面は、すべてエルミート曲線）
  *   ・マスの高さ（地形をなめらかにしたもの）
  *   ・地形の高さ関数、海岸線、経路までの距離
  * 座標：X+=東、Z+=南、Y-up。JSONの抽象ワールド単位。
  */
+
+import { ROUTES } from './routes.js';
 
 export const RIBBON_W = 0.9;      // マス帯の幅
 export const PLATE_TOP = 0.085;   // 地表からマス上面までの高さ
@@ -61,12 +63,13 @@ export function coastZ(x) {
   return 10.2 + 0.06 * (x + 14) + 1.25 * Math.exp(-Math.pow((x + 3.5) / 1.3, 2));
 }
 
-export function rawHeight(x, z) {
+export function rawHeight(x, z, extra) {
   let h = 0.32 + 0.22 * vnoise(x * 0.42 + 11, z * 0.42 - 7) + 0.1 * vnoise(x * 1.1, z * 1.1);
   for (const [cx, cz, r, hh] of HILLS) {
     const d2 = ((x - cx) * (x - cx) + (z - cz) * (z - cz)) / (r * r);
     if (d2 < 9) h += hh * Math.exp(-d2);
   }
+  if (extra) for (const [cx, cz, r, hh] of extra) h += hh * Math.exp(-((x - cx) ** 2 + (z - cz) ** 2) / (r * r));
   // 地図の外側を山で囲む（遠景）
   if (z < -18.5) h += (-18.5 - z) * 0.55;
   if (x > 8.5) h += (x - 8.5) * 0.5;
@@ -76,89 +79,162 @@ export function rawHeight(x, z) {
   return 0.06 + (h - 0.06) * smoothstep(0, -1.8, s);
 }
 
+// ---------- 経路の線 ----------
+const right = (d) => ({ x: -d.z, z: d.x }); // 進行方向の右手（X+東 Z+南）
+const CORNER_ZONE = 0.7;   // 角の点から、この距離までを「角」として扱う
+const INNER_R = 0.12, OUTER_R = 0.5, HALF = RIBBON_W / 2; // 帯の内側・外側の角の丸み
+// 90°の曲がり角。centre 線は半径 r、帯の左右の縁はそれぞれ自分の丸みで曲がる（外側が大きく削れず、内側が重ならない）
+function makeCorner(V, dA, dB, r) {
+  const side = dA.x * dB.z - dA.z * dB.x > 0 ? 1 : -1, rA = right(dA), rB = right(dB);
+  const rho = (o) => { const q = side * o; return Math.max(0.05, q > 0 ? lerp(r, INNER_R, Math.min(1.2, q / HALF)) : lerp(r, OUTER_R, -q / HALF)); };
+  const half = CORNER_ZONE - r + r * Math.PI / 4; // 角に入ってから中央までの、中心線の長さ
+  // t: 角の始まりからの距離の割合（0〜1 が前半、1〜2 が後半）。o: 右向きの横ずれ
+  const at = (t, o) => {
+    const back = t > 1, u = back ? 2 - t : t, p = rho(o), T = side * o + p, straight = CORNER_ZONE - T, d = u * (straight + p * Math.PI / 4);
+    const D = back ? { x: -dB.x, z: -dB.z } : dA, N = back ? rB : rA;
+    if (d <= straight) return { x: V.x - D.x * (CORNER_ZONE - d) + N.x * o, z: V.z - D.z * (CORNER_ZONE - d) + N.z * o };
+    const th = (d - straight) / p, kx = V.x - D.x * T + N.x * (o + side * p), kz = V.z - D.z * T + N.z * (o + side * p);
+    return { x: kx + p * (-side * N.x * Math.cos(th) + D.x * Math.sin(th)), z: kz + p * (-side * N.z * Math.cos(th) + D.z * Math.sin(th)) };
+  };
+  const dir = (t) => {
+    const u = t > 1 ? 2 - t : t, th = Math.max(0, (u * half - (CORNER_ZONE - r)) / r), a = t > 1 ? Math.PI / 2 - th : th;
+    return { x: dA.x * Math.cos(a) + dB.x * Math.sin(a), z: dA.z * Math.cos(a) + dB.z * Math.sin(a) };
+  };
+  return { V, r, half, at, dir, side, mid: at(1, 0), inward: { x: (dB.x - dA.x) * Math.SQRT1_2, z: (dB.z - dA.z) * Math.SQRT1_2 } };
+}
+// エルミート曲線（弧長の割合で引く）
+function hermite(A, B, TA, TB) {
+  const len = Math.hypot(B.x - A.x, B.z - A.z), m = len * 0.95, NS = 64;
+  const at = (u) => {
+    const u2 = u * u, u3 = u2 * u, h00 = 2 * u3 - 3 * u2 + 1, h10 = u3 - 2 * u2 + u, h01 = -2 * u3 + 3 * u2, h11 = u3 - u2;
+    return { x: h00 * A.x + h10 * m * TA.x + h01 * B.x + h11 * m * TB.x, z: h00 * A.z + h10 * m * TA.z + h01 * B.z + h11 * m * TB.z };
+  };
+  const cum = [0];
+  let q0 = at(0);
+  for (let i = 1; i <= NS; i++) { const q = at(i / NS); cum.push(cum[i - 1] + Math.hypot(q.x - q0.x, q.z - q0.z)); q0 = q; }
+  const arc = cum[NS];
+  const uOf = (f) => {
+    const s = Math.max(0, Math.min(1, f)) * arc;
+    let lo = 0, hi = NS;
+    while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (cum[mid] < s) lo = mid; else hi = mid; }
+    return (lo + (s - cum[lo]) / (cum[hi] - cum[lo] || 1)) / NS;
+  };
+  const dirU = (u) => { const p0 = at(Math.max(0, u - 0.002)), p1 = at(Math.min(1, u + 0.002)), dx = p1.x - p0.x, dz = p1.z - p0.z, l = Math.hypot(dx, dz) || 1; return { x: dx / l, z: dz / l }; };
+  return { arc, uOf, at: (f, o) => { const u = uOf(f), p = at(u); if (!o) return p; const r = right(dirU(u)); return { x: p.x + r.x * o, z: p.z + r.z * o }; }, dir: (f) => dirU(uOf(f)) };
+}
+
 // ---------- 盤面グラフ ----------
 export function buildLayout(def) {
-  const tiles = def.tiles;
+  const route = ROUTES[def.boardId] || null;
+  const raw = (x, z) => rawHeight(x, z, route && route.hills);
+  const own = (route && route.scenery) || {}, scenery = Object.assign({}, SCENERY, own, own.r304 ? { r304: smoothLine(own.r304) } : null);
+  const prev = new Map(def.tiles.map((t) => [t.id, []]));
+  for (const t of def.tiles) for (const n of t.next) prev.get(n).push(t.id);
+
+  // 曲がり角：前後のマスの向きから作る。マスの中心は、丸めた線の真ん中に置く
+  const corners = new Map();
+  let tiles = def.tiles;
+  if (route) {
+    const g = (id) => { const [x, z] = route.tiles[id].at; return { x, z }; };
+    const unit = (a, b) => { const dx = b.x - a.x, dz = b.z - a.z, l = Math.hypot(dx, dz) || 1; return { x: dx / l, z: dz / l }; };
+    for (const t of def.tiles) if (route.tiles[t.id].turn === 'corner') corners.set(t.id, makeCorner(g(t.id), unit(g(prev.get(t.id)[0]), g(t.id)), unit(g(t.id), g(t.next[0])), route.r));
+    tiles = def.tiles.map((t) => { const c = corners.get(t.id), p = c ? c.mid : g(t.id); return Object.assign({}, t, { anchor: { x: p.x, z: p.z } }); });
+  }
   const byId = new Map(tiles.map((t) => [t.id, t]));
-  const prev = new Map(tiles.map((t) => [t.id, []]));
-  for (const t of tiles) for (const n of t.next) prev.get(n).push(t.id);
   const P = (id) => byId.get(id).anchor;
+  const V = (id) => (corners.has(id) ? corners.get(id).V : P(id));
 
-  // マスの高さ：周囲をならした地形高（海より上）
-  const tileY = new Map();
-  for (const t of tiles) {
-    const { x, z } = t.anchor;
-    let s = rawHeight(x, z) * 2, w = 2;
-    for (let k = 0; k < 8; k++) {
-      const a = (k / 8) * Math.PI * 2;
-      s += rawHeight(x + Math.cos(a) * 0.9, z + Math.sin(a) * 0.9); w += 1;
-    }
-    tileY.set(t.id, Math.max(0.18, s / w));
-  }
-  // 隣どうしの段差を抑える（2回ならす）
-  for (let it = 0; it < 2; it++) {
-    const next = new Map();
-    for (const t of tiles) {
-      const nb = t.next.concat(prev.get(t.id));
-      let s = tileY.get(t.id) * 2;
-      for (const n of nb) s += tileY.get(n);
-      next.set(t.id, s / (2 + nb.length));
-    }
-    for (const [k, v] of next) tileY.set(k, v);
-  }
-
-  // 各ノードの進行方向（分岐はその先の平均、合流は手前の平均）
+  // 各マスの進行方向（分岐はその先の平均、合流は手前の平均）
   const tangent = new Map();
   for (const t of tiles) {
-    const a = t.anchor;
-    const nx = t.next.length ? t.next.map(P) : [a];
-    const pv = prev.get(t.id).length ? prev.get(t.id).map(P) : [a];
-    const ax = nx.reduce((s, p) => s + p.x, 0) / nx.length, az = nx.reduce((s, p) => s + p.z, 0) / nx.length;
-    const bx = pv.reduce((s, p) => s + p.x, 0) / pv.length, bz = pv.reduce((s, p) => s + p.z, 0) / pv.length;
-    let dx = ax - bx, dz = az - bz;
-    const l = Math.hypot(dx, dz) || 1;
-    tangent.set(t.id, { x: dx / l, z: dz / l });
+    const a = V(t.id), mean = (ids, sign) => {
+      let x = 0, z = 0;
+      for (const id of ids) { const p = V(id), dx = (p.x - a.x) * sign, dz = (p.z - a.z) * sign, l = route ? Math.hypot(dx, dz) || 1 : 1; x += dx / l / ids.length; z += dz / l / ids.length; }
+      return { x, z };
+    };
+    let o = mean(t.next, 1), i = mean(prev.get(t.id), -1);
+    if (route && !route.tiles[t.id].turn && t.next.length === 1 && prev.get(t.id).length === 1) { // 直線と曲線の境目：直線の向きにそろえる（折れ目を作らない）
+      const ci = route.tiles[prev.get(t.id)[0]].turn === 'curve', co = route.tiles[t.next[0]].turn === 'curve';
+      if (co && !ci) o = i; else if (ci && !co) i = o;
+    }
+    const x = o.x + i.x, z = o.z + i.z, l = Math.hypot(x, z) || 1;
+    tangent.set(t.id, { x: x / l, z: z / l });
   }
 
-  // 辺：エルミート曲線
-  const edges = [];
-  const edgeMap = new Map();
-  for (const t of tiles) {
-    for (const n of t.next) {
-      const A = t.anchor, B = P(n), TA = tangent.get(t.id), TB = tangent.get(n);
-      const len = Math.hypot(B.x - A.x, B.z - A.z);
-      const m = len * 0.95;
-      const yA = tileY.get(t.id), yB = tileY.get(n);
-      const at = (u) => {
-        const u2 = u * u, u3 = u2 * u;
-        const h00 = 2 * u3 - 3 * u2 + 1, h10 = u3 - 2 * u2 + u, h01 = -2 * u3 + 3 * u2, h11 = u3 - u2;
-        const x = h00 * A.x + h10 * m * TA.x + h01 * B.x + h11 * m * TB.x;
-        const z = h00 * A.z + h10 * m * TA.z + h01 * B.z + h11 * m * TB.z;
-        const y = lerp(yA, yB, smoothstep(0, 1, u));
-        return { x, y, z };
+  // 辺の平面上の線。plan.at(f, o)：弧長の割合 f、右への横ずれ o
+  const edges = [], edgeMap = new Map();
+  for (const t of tiles) for (const n of t.next) {
+    const cA = corners.get(t.id), cB = corners.get(n), A = t.anchor, B = P(n);
+    let plan;
+    if (!route || route.tiles[t.id].turn === 'curve' || route.tiles[n].turn === 'curve') plan = hermite(A, B, tangent.get(t.id), tangent.get(n));
+    else {
+      const a = V(t.id), b = V(n), L = Math.hypot(b.x - a.x, b.z - a.z), d = { x: (b.x - a.x) / L, z: (b.z - a.z) / L }, r = right(d);
+      const h0 = cA ? cA.half : 0, h1 = cB ? cB.half : 0, s0 = cA ? CORNER_ZONE : 0, leg = L - s0 - (cB ? CORNER_ZONE : 0), arc = h0 + leg + h1;
+      plan = {
+        arc, uOf: (f) => f,
+        at: (f, o = 0) => {
+          const s = f * arc;
+          if (s < h0) return cA.at(1 + s / h0, o);
+          if (s > h0 + leg && h1) return cB.at((s - h0 - leg) / h1, o);
+          const k = s0 + s - h0;
+          return { x: a.x + d.x * k + r.x * o, z: a.z + d.z * k + r.z * o };
+        },
+        dir: (f) => { const s = f * arc; return s < h0 ? cA.dir(1 + s / h0) : s > h0 + leg && h1 ? cB.dir((s - h0 - leg) / h1) : d; }
       };
-      const dir = (u) => {
-        const e = 0.002, p0 = at(Math.max(0, u - e)), p1 = at(Math.min(1, u + e));
-        const dx = p1.x - p0.x, dz = p1.z - p0.z, l = Math.hypot(dx, dz) || 1;
-        return { x: dx / l, z: dz / l };
-      };
-      // 弧長テーブル（等速移動・帯のUV用）
-      const NS = 64, cum = [0];
-      let prevP = at(0);
-      for (let i = 1; i <= NS; i++) { const q = at(i / NS); cum.push(cum[i - 1] + Math.hypot(q.x - prevP.x, q.z - prevP.z)); prevP = q; }
-      const arc = cum[NS];
-      // 弧長の割合 f(0..1) → 曲線パラメータ u
-      const uOf = (f) => {
-        const s = Math.max(0, Math.min(1, f)) * arc;
-        let lo = 0, hi = NS;
-        while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (cum[mid] < s) lo = mid; else hi = mid; }
-        const seg = cum[hi] - cum[lo] || 1;
-        return (lo + (s - cum[lo]) / seg) / NS;
-      };
-      const e = { from: t.id, to: n, len, arc, uOf, at, dir, atF: (f) => at(uOf(f)), dirF: (f) => dir(uOf(f)) };
-      edges.push(e);
-      edgeMap.set(t.id + '>' + n, e);
     }
+    const e = { from: t.id, to: n, len: Math.hypot(B.x - A.x, B.z - A.z), arc: plan.arc, plan };
+    edges.push(e);
+    edgeMap.set(t.id + '>' + n, e);
+  }
+
+  // マスの高さと傾き
+  const tileY = new Map(), slope = new Map();
+  if (route) {
+    // 坂のマスは1枚の平らな板として傾け、角・止まるマスは水平。高さは出発から順に積み上げる
+    const half = (id) => { const i = prev.get(id).map((p) => edgeMap.get(p + '>' + id).arc / 2), o = byId.get(id).next.map((n) => edgeMap.get(id + '>' + n).arc / 2); return [i[0] || 0, o[0] || 0]; };
+    const enter = new Map([[tiles[0].id, route.baseY]]);
+    for (const t of tiles) {
+      const y0 = enter.get(t.id), rise = route.tiles[t.id].rise || 0, [a, b] = half(t.id);
+      slope.set(t.id, rise / (a + b || 1));
+      tileY.set(t.id, y0 + rise * a / (a + b || 1));
+      for (const n of t.next) enter.set(n, y0 + rise);
+    }
+  } else {
+    // 周囲をならした地形高（海より上）
+    for (const t of tiles) {
+      const { x, z } = t.anchor;
+      let s = raw(x, z) * 2, w = 2;
+      for (let k = 0; k < 8; k++) {
+        const a = (k / 8) * Math.PI * 2;
+        s += raw(x + Math.cos(a) * 0.9, z + Math.sin(a) * 0.9); w += 1;
+      }
+      tileY.set(t.id, Math.max(0.18, s / w));
+    }
+    // 隣どうしの段差を抑える（2回ならす）
+    for (let it = 0; it < 2; it++) {
+      const next = new Map();
+      for (const t of tiles) {
+        const nb = t.next.concat(prev.get(t.id));
+        let s = tileY.get(t.id) * 2;
+        for (const n of nb) s += tileY.get(n);
+        next.set(t.id, s / (2 + nb.length));
+      }
+      for (const [k, v] of next) tileY.set(k, v);
+    }
+    for (const t of tiles) slope.set(t.id, 0);
+  }
+
+  // 辺の高さ：坂は「板どうしの継ぎ目（辺の中央）」で折れ、継ぎ目だけを短くならす
+  const SOFT = 0.12;
+  for (const e of edges) {
+    const { plan, arc } = e, yA = tileY.get(e.from), yB = tileY.get(e.to), gA = slope.get(e.from), gB = slope.get(e.to);
+    const yOf = route
+      ? (f) => { const s = f * arc, x = s - arc / 2, k = x <= -SOFT ? 0 : x >= SOFT ? x : (x + SOFT) ** 2 / (4 * SOFT); return yA + gA * s + (gB - gA) * k; }
+      : (f) => lerp(yA, yB, smoothstep(0, 1, plan.uOf(f)));
+    e.atF = (f, o) => { const c = Math.max(0, Math.min(1, f)), p = plan.at(c, o); p.y = yOf(c); return p; };
+    e.dirF = (f) => plan.dir(Math.max(0, Math.min(1, f)));
+    e.gradF = (f) => { const a = Math.max(0, f - 0.02), b = Math.min(1, f + 0.02); return (yOf(b) - yOf(a)) / ((b - a) * arc || 1); }; // 進むほど上がる割合
+    e.uOf = plan.uOf; e.at = e.atF; e.dir = e.dirF; // 以前の呼び名（どちらも弧長の割合で引く）
   }
 
   // 経路サンプル（距離計算・地形のならし用）
@@ -167,6 +243,7 @@ export function buildLayout(def) {
     const n = Math.max(8, Math.ceil(e.len / 0.12));
     for (let i = 0; i <= n; i++) { const p = e.at(i / n); samples.push(p); }
   }
+  for (const [id, c] of corners) samples.push({ x: c.V.x, y: tileY.get(id), z: c.V.z }); // 角の外側の板も、経路の一部として扱う
   const CELL = 1;
   const grid = new Map();
   const key = (ix, iz) => ix * 10007 + iz;
@@ -189,25 +266,35 @@ export function buildLayout(def) {
     return { d: Math.sqrt(best), y: by };
   }
 
+  // 2本の道にはさまれた所の高さ：近い方だけで決めると、まん中で段差になる。近さで重みをつけて混ぜる
+  function softPathY(x, z) {
+    const ix = Math.floor(x / CELL), iz = Math.floor(z / CELL);
+    let s = 0, w = 0;
+    for (let a = -3; a <= 3; a++) for (let b = -3; b <= 3; b++) {
+      const list = grid.get(key(ix + a, iz + b));
+      if (list) for (const p of list) { const d = (p.x - x) ** 2 + (p.z - z) ** 2 + 0.01, k = 1 / (d * d * d); s += p.y * k; w += k; }
+    }
+    return s / w;
+  }
   // 経路の帯まわりをならした地形
   function baseHeight(x, z) {
-    const raw = rawHeight(x, z);
-    const n = nearestPath(x, z);
-    if (n.d === Infinity) return raw;
-    return lerp(n.y - 0.02, raw, smoothstep(0.62, 2.1, n.d));
+    const h = raw(x, z), n = nearestPath(x, z);
+    if (n.d === Infinity) return h;
+    if (route && n.d > 0.75 && n.d < 2.1) n.y = lerp(n.y, softPathY(x, z), smoothstep(0.75, 1.0, n.d));
+    return lerp(n.y - 0.02, h, smoothstep(route ? 0.82 : 0.62, 2.1, n.d));
   }
   // 道路の下の地形：道に沿ってなめらかな高さに切り盛りする（道が壁のように浮かないように）
   const roadGrid = new Map();
-  for (const poly of [ROADS.r304, ROADS.wakamiya]) {
+  for (const poly of [scenery.r304, ROADS.wakamiya]) {
     const pts = resample(poly, 0.15);
-    const raw = pts.map((p) => {
+    const base = pts.map((p) => {
       let m = 0, n = 0;
       for (const o of [-0.5, -0.25, 0, 0.25, 0.5]) { m += baseHeight(p.x - p.dz * o, p.z + p.dx * o); n++; }
       return m / n;
     });
     pts.forEach((p, i) => {
       let sum = 0, n = 0;
-      for (let k = -6; k <= 6; k++) { const j = Math.max(0, Math.min(pts.length - 1, i + k)); sum += raw[j]; n++; }
+      for (let k = -6; k <= 6; k++) { const j = Math.max(0, Math.min(pts.length - 1, i + k)); sum += base[j]; n++; }
       const r = { x: p.x, z: p.z, y: Math.max(0.07, sum / n) };
       const k2 = key(Math.floor(p.x / CELL), Math.floor(p.z / CELL));
       if (!roadGrid.has(k2)) roadGrid.set(k2, []);
@@ -231,9 +318,10 @@ export function buildLayout(def) {
   // 実際の地形の高さ（経路の帯を最優先、その次に道路）
   function height(x, z) {
     const h = roadHeight(x, z);
-    for (const f of flats) {
-      const d = Math.max(Math.abs(x - f.x), Math.abs(z - f.z)) - f.half;
-      if (d < 0.45) return lerp(h, lerp(f.y, h, smoothstep(0.12, 0.45, d)), smoothstep(0.58, 0.72, nearestPath(x, z, 1).d)); // マスの帯の下は動かさない
+    let f = null, d = 0.45;
+    for (const q of flats) { const k = Math.max(Math.abs(x - q.x), Math.abs(z - q.z)) - q.half; if (k < d) { d = k; f = q; } } // いちばん近い区画だけに合わせる（隣の区画の斜面が食い込まないように）
+    if (f) {
+      return lerp(h, lerp(f.y, h, smoothstep(0.12, 0.45, d)), smoothstep(route ? 0.68 : 0.58, route ? 0.82 : 0.72, nearestPath(x, z, 1).d)); // マスの帯の下は動かさない
     }
     return h;
   }
@@ -260,7 +348,7 @@ export function buildLayout(def) {
   const bounds = { minX: Math.min(...xs), maxX: Math.max(...xs), minZ: Math.min(...zs), maxZ: Math.max(...zs) };
 
   return {
-    def, tiles, byId, prev, tileY, tangent, edges, edgeMap, samples, nearestPath, height, nearestTile, bounds, flats,
+    def, tiles, byId, prev, tileY, slope, tangent, corners, street: !!route, scenery, fences: (route && route.fences) || [], hills: route ? HILLS.concat(route.hills) : HILLS, edges, edgeMap, samples, nearestPath, height, nearestTile, bounds, flats,
     edge: (a, b) => edgeMap.get(a + '>' + b) || null,
     tilePos: (id) => { const t = byId.get(id); return { x: t.anchor.x, y: tileY.get(id), z: t.anchor.z }; }
   };
@@ -285,6 +373,11 @@ export const ROADS = {
   wakamiya: [[4.95, 11.6], [4.95, -0.9]],
 };
 export const MONORAIL = [[-8.6, -19.6], [-11.8, -17.4], [-15.4, -14.6], [-16.2, -9.6], [-15.9, -5.2], [-15.6, -0.6], [-14.4, 2.4], [-13.0, 3.8], [-15.0, 5.6], [-19.5, 7.6]];
+// 目印の建物の位置。schools: [x, z, グラウンドの位置（校舎から見て）]
+const SCENERY = {
+  r304: ROADS.r304, wakamiya: ROADS.wakamiya, monorail: MONORAIL, stationWest: [-14.3, 5.0],
+  schools: { nishi: [-14.3, -4.3, [0.3, 1.25]], tebiro: [-14.6, -7.6, [0.2, -1.35]], kamakura: [-14.7, 7.0, null], shichiri: [-8.4, 5.2, [0.1, -1.25]] }
+};
 export function coastRoad(offset, x0 = -24, x1 = 16, step = 0.5) {
   const pts = [];
   for (let x = x0; x <= x1; x += step) pts.push([x, coastZ(x) - offset]);

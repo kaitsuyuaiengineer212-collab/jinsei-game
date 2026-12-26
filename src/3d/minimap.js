@@ -2,7 +2,7 @@
  * 2D全体地図（ミニマップ／ポップアップ／WebGLなしの退避表示）。
  * 3Dと同じ盤面データ（アンカー・辺の曲線）から描く。北が上（Z+＝南＝下）。
  */
-import { HILLS, coastZ, ZONE_COLOR, ROADS, MONORAIL } from './layout.js';
+import { coastZ, ZONE_COLOR } from './layout.js';
 
 export class MiniMap {
   constructor(canvas, L, opts = {}) {
@@ -38,7 +38,7 @@ export class MiniMap {
     g.fillStyle = '#dcebc9';
     g.fillRect(0, 0, this.w, this.h);
     // 丘
-    for (const [cx, cz, r, hh] of HILLS) {
+    for (const [cx, cz, r, hh] of L.hills) {
       const [px, pz] = this.P(cx, cz);
       const gr = g.createRadialGradient(px, pz, 0, px, pz, r * s * 1.4);
       gr.addColorStop(0, `rgba(96,150,80,${Math.min(0.55, hh * 0.18)})`);
@@ -56,7 +56,7 @@ export class MiniMap {
     // 道路・モノレール（参考）
     g.setLineDash([s * 0.4, s * 0.35]);
     g.strokeStyle = 'rgba(110,110,110,0.55)'; g.lineWidth = Math.max(1, s * 0.12);
-    for (const poly of [ROADS.r304, ROADS.wakamiya, MONORAIL]) {
+    for (const poly of [L.scenery.r304, L.scenery.wakamiya, L.scenery.monorail]) {
       g.beginPath(); poly.forEach(([x, z], i) => { const [px, pz] = this.P(x, z); i ? g.lineTo(px, pz) : g.moveTo(px, pz); }); g.stroke();
     }
     g.setLineDash([]);

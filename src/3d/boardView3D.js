@@ -10,6 +10,7 @@ import { makeCar, makeRing, makeArrow } from './tokens.js';
 import { makeHouse } from './house.js';
 import { CameraController } from './camera.js';
 
+const _look = new THREE.Vector3();
 const v3 = (p) => new THREE.Vector3(p.x, p.y, p.z);
 
 export class BoardView3D {
@@ -67,7 +68,6 @@ export class BoardView3D {
     this.sea = buildSea();
     scene.add(this.sea);
     const rib = this.rib = buildRibbon(L, renderer);
-    this.tileGroups = rib.tiles;
     scene.add(rib.group);
     this.props = buildProps(L);
     scene.add(this.props.group);
@@ -492,7 +492,14 @@ export class BoardView3D {
         }
         if (!c.queue.length) { c.prog = 0; c.v = 0; c.planTiles = null; c.planLen = 0; }
         const p = this.routePoint(c, 0), ahead = this.routePoint(c, 0.18);
-        c.pos.set(p.x, p.y + PLATE_TOP, p.z);
+        // 坂では、前輪と後輪の接地点を結ぶ線に車体を合わせる（頂上や谷でも浮いたり埋まったりしない）
+        let ty = p.y;
+        c.grade = 0;
+        if (c.queue.length) {
+          const e = c.queue[0], w = 0.2 / e.arc, a = Math.max(0, c.prog - w), b = Math.min(1, c.prog + w), ya = e.atF(a).y, yb = e.atF(b).y;
+          c.grade = (yb - ya) / ((b - a) * e.arc); ty = Math.max(p.y - 0.012, ya + (yb - ya) * (c.prog - a) / (b - a));
+        } else c.grade = L.slope.get(c.restTile || c.tileId) || 0;
+        c.pos.set(p.x, ty + PLATE_TOP, p.z);
         const gy = Math.atan2(ahead.x - p.x, ahead.z - p.z);
         let dy = gy - c.yaw; while (dy > Math.PI) dy -= Math.PI * 2; while (dy < -Math.PI) dy += Math.PI * 2;
         c.yaw += dy * (1 - Math.exp(-16 * dt));
@@ -506,9 +513,10 @@ export class BoardView3D {
         const restId = c.restTile && L.byId.has(c.restTile) ? c.restTile : c.tileId;
         const tp = L.tilePos(restId);
         const sl = restId === c.tileId ? (c.slot || { x: 0, z: 0, s: 1 }) : { x: 0, z: 0, s: 1 };
-        const goal = new THREE.Vector3(tp.x + sl.x, tp.y + PLATE_TOP, tp.z + sl.z);
-        c.pos.lerp(goal, 1 - Math.exp(-7 * dt));
         const tg = L.tangent.get(restId);
+        c.grade = L.slope.get(restId) || 0;
+        const goal = new THREE.Vector3(tp.x + sl.x, tp.y + PLATE_TOP + (sl.x * tg.x + sl.z * tg.z) * c.grade, tp.z + sl.z);
+        c.pos.lerp(goal, 1 - Math.exp(-7 * dt));
         const gy = Math.atan2(tg.x, tg.z);
         let dy = gy - c.yaw; while (dy > Math.PI) dy -= Math.PI * 2; while (dy < -Math.PI) dy += Math.PI * 2;
         c.yaw += dy * (1 - Math.exp(-6 * dt));
@@ -518,7 +526,9 @@ export class BoardView3D {
         c.moving = false;
       }
       c.obj.position.copy(c.pos);
-      c.obj.rotation.y = c.yaw;
+      const lean = -Math.atan(c.grade || 0);
+      c.lean = c.lean == null ? lean : c.lean + (lean - c.lean) * (1 - Math.exp(-(c.moving ? 30 : 8) * dt));
+      c.obj.rotation.set(c.lean, c.yaw, 0, 'YXZ');
       const active = st && st.phase === 'playing' && st.currentId === id;
       body.position.y = active && !c.moving ? Math.abs(Math.sin(t * 3.2)) * 0.02 : body.position.y * 0.85;
     }
@@ -531,12 +541,17 @@ export class BoardView3D {
       this.ring.visible = true;
       if (cc.moving) this.ring.position.set(cc.pos.x, cc.pos.y + 0.012, cc.pos.z);
       else this.ring.position.lerp(new THREE.Vector3(tp.x, tp.y + PLATE_TOP + 0.012, tp.z), 1 - Math.exp(-10 * dt));
+      this.ring.rotation.set(cc.lean, cc.yaw, 0, 'YXZ');
       const pulse = 1 + 0.06 * Math.sin(t * 5);
       this.ring.scale.setScalar(pulse * (L.byId.get(cc.tileId).event.stop ? 1.25 : 1));
       this.ring.userData.ring.material.color.set(cur.color);
       this.ring.userData.glow.material.color.set(cur.color);
       this.updateArrows(cur, st, t);
-      this.cam.setTarget(cc.pos, this.lookDir(cur, cc, dt));
+      // 坂では少し先の高さも見て、上下の動きはゆっくり追う
+      const ahead = this.routePoint(cc, 1.3).y + PLATE_TOP, ly = cc.pos.y + (ahead - cc.pos.y) * 0.5;
+      if (this.lookId !== cur.id || this.lookY == null) { this.lookY = ly; this.lookId = cur.id; }
+      this.lookY += (ly - this.lookY) * (1 - Math.exp(-4 * dt));
+      this.cam.setTarget(_look.set(cc.pos.x, this.lookY, cc.pos.z), this.lookDir(cur, cc, dt));
     } else {
       this.ring.visible = false;
       this.arrows.forEach((a) => { a.visible = false; });
@@ -593,11 +608,12 @@ export class BoardView3D {
       const to = outs[i];
       if (!to) { a.visible = false; this.forkLabels[i].hidden = true; return; }
       const e = L.edge(tile.id, to);
-      const u = 0.5 + 0.08 * Math.sin(t * 3);
+      const u = 0.5 + (0.045 * Math.sin(t * 3) - 0.08) / e.arc; // 次のマスの文字に、できるだけかぶらない位置
       const p = e.at(u), d = e.dir(u);
       a.visible = true;
       a.position.set(p.x, p.y + PLATE_TOP + 0.03, p.z);
-      a.rotation.y = Math.atan2(d.x, d.z);
+      a.rotation.set(-Math.atan(e.gradF(u)), Math.atan2(d.x, d.z), 0, 'YXZ');
+      a.scale.setScalar(0.82);
       a.material.color.set(outs.length > 1 ? '#ffffff' : cur.color);
       a.material.emissive.set(outs.length > 1 ? '#ffffff' : cur.color);
       const el = this.forkLabels[i];

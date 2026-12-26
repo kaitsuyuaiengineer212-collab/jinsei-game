@@ -4,13 +4,13 @@
  * 動かない物はすべて升目ごとに1つへまとめ（Baker）、画面外は描かない。
  */
 import * as THREE from 'three';
-import { ROADS, MONORAIL, coastRoad, coastZ, resample, rng, smoothstep } from './layout.js';
+import { coastRoad, coastZ, resample, rng, smoothstep } from './layout.js';
 import { std, rbox, merge, gableRoofGeo, gableFillGeo, trunkGeo, coniferGeo, template, Baker, bakeGroup } from './models.js';
 import { buildLandmarks } from './landmarks.js';
 import { LOT } from './house.js';
 
 // ---------- 地形に沿う帯（道路・線路） ----------
-function groundStrip(L, poly, width, lift, mat, step = 0.2, edgeDrop = 0.02, footW = width) {
+function groundStrip(L, poly, width, lift, mat, step = 0.2, edgeDrop = 0.02, footW = width, shift = 0) {
   const pts = resample(poly, step);
   const pos = [], idx = [];
   // 断面：路肩を少し下げて丸みを出す
@@ -18,7 +18,7 @@ function groundStrip(L, poly, width, lift, mat, step = 0.2, edgeDrop = 0.02, foo
   pts.forEach((p) => {
     const rx = -p.dz, rz = p.dx;
     const y = Math.max(L.height(p.x - rx * footW / 2, p.z - rz * footW / 2), L.height(p.x + rx * footW / 2, p.z + rz * footW / 2), L.height(p.x, p.z), 0.07) + lift;
-    for (const [o, h] of prof) pos.push(p.x + rx * o, y + h, p.z + rz * o);
+    for (const [o, h] of prof) pos.push(p.x + rx * (o + shift), y + h, p.z + rz * (o + shift));
   });
   const m = prof.length;
   for (let i = 0; i < pts.length - 1; i++) for (let k = 0; k < m - 1; k++) {
@@ -158,11 +158,14 @@ function makeMonoCar() {
 
 
 // 購入住宅の区画：地域ごとに8つ。道・線路・目印の建物・マスの帯と重ならない場所を、地域の中心に近い順に選ぶ
-const RESERVED = [[-0.3, 3.2, 1.5], [0.6, 3.5, 0.8], [-14.3, 5.0, 1.3], [4.95, -1.4, 1.7], [6.15, 0.55, 0.8], [-2.4, 6.4, 1.0], [-6.6, -18.4, 2.0], [1.9, -14.9, 1.1], [2.6, -10.2, 1.0], [-14.3, -4.3, 1.3], [-13.6, -3.0, 1.0], [-14.6, -7.6, 1.3], [-14.6, -9.0, 1.0], [-14.7, 7.0, 1.3], [-8.4, 5.2, 1.3], [-8.4, 3.9, 1.0]];
+const RESERVED = [[-0.3, 3.2, 1.5], [0.6, 3.5, 0.8], [4.95, -1.4, 1.7], [6.15, 0.55, 0.8], [-2.4, 6.4, 1.0], [-6.6, -18.4, 2.0], [1.9, -14.9, 1.1], [2.6, -10.2, 1.0]];
 export function planPlots(L) {
   const centers = { west: [-11.9, 0.0], tebiro: [-14.6, -10.6], yama: [-4.7, -4.3] }, half = LOT / 2, taken = [];
-  const lines = [[ROADS.r304, 0.42], [ROADS.wakamiya, 0.45], [MONORAIL, 0.45], [[[-7.72, -11.3], [-6.6, -11.0], [-5.4, -10.4], [-4.4, -9.7]], 0.36], [[[-0.9, 11], [-1.05, 6], [-1.1, 3.2], [-1.4, -1.5], [-0.2, -8]], 0.3]].map(([p, w]) => [resample(p, 0.15), w]);
-  const clear = (x, z) => RESERVED.every(([a, b, r]) => (a - x) ** 2 + (b - z) ** 2 > r * r) && lines.every(([pts, w]) => pts.every((p) => (p.x - x) ** 2 + (p.z - z) ** 2 > w * w));
+  const lines = [[L.scenery.r304, 0.42], [L.scenery.wakamiya, 0.45], [L.scenery.monorail, 0.45], [[[-7.72, -11.3], [-6.6, -11.0], [-5.4, -10.4], [-4.4, -9.7]], 0.36], [[[-0.9, 11], [-1.05, 6], [-1.1, 3.2], [-1.4, -1.5], [-0.2, -8]], 0.3]].map(([p, w]) => [resample(p, 0.15), w]);
+  // 駅・学校・グラウンドの場所
+  const sc = L.scenery, fields = Object.values(sc.schools).filter((q) => q[2]).map(([x, z, f]) => [x + f[0], z + f[1]]);
+  const reserved = RESERVED.concat([[sc.stationWest[0], sc.stationWest[1], 1.3]], Object.values(sc.schools).map(([x, z]) => [x, z, 1.3]), fields.map(([x, z]) => [x, z, 1.0]));
+  const clear = (x, z) => reserved.every(([a, b, r]) => (a - x) ** 2 + (b - z) ** 2 > r * r) && lines.every(([pts, w]) => pts.every((p) => (p.x - x) ** 2 + (p.z - z) ** 2 > w * w));
   L.plots = {};
   for (const [rid, [cx, cz]] of Object.entries(centers)) {
     const cands = [];
@@ -172,7 +175,7 @@ export function planPlots(L) {
       for (let u = -1; good && u <= 1; u++) for (let v = -1; v <= 1; v++) {
         const px = x + u * half, pz = z + v * half, h = L.height(px, pz);
         lo = Math.min(lo, h); hi = Math.max(hi, h); sum += h / 9;
-        if (L.nearestPath(px, pz).d < 0.68 || !clear(px, pz)) { good = false; break; }
+        if (L.nearestPath(px, pz).d < (L.street ? 0.82 : 0.68) || !clear(px, pz)) { good = false; break; }
       }
       if (good && hi - lo < 1.1) cands.push({ x, z, y: sum, w: (gx * gx + gz * gz) * 0.03 + (hi - lo) * 9 });
     }
@@ -183,11 +186,12 @@ export function planPlots(L) {
       if (taken.some((p) => Math.abs(p.x - c.x) < LOT + 0.14 && Math.abs(p.z - c.z) < LOT + 0.14)) continue;
       let ry = 0, bd = Infinity; // 正面を、いちばん近い道（マスの帯）へ向ける
       for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2, d = L.nearestPath(c.x + Math.sin(a) * 0.9, c.z + Math.cos(a) * 0.9).d; if (d < bd - 0.02) { bd = d; ry = a; } }
-      const p = { x: c.x, y: c.y + 0.02, z: c.z, ry, half };
+      const p = { x: c.x, y: c.y + (L.street ? 0.06 : 0.02), z: c.z, ry, half };
       list.push(p); taken.push(p);
     }
   }
-  for (const p of taken) L.flats.push({ x: p.x, z: p.z, y: p.y - 0.02, half });
+  if (L.street) for (const [x, z] of fields) L.flats.push({ x, z, y: L.height(x, z), half: 0.95 }); // グラウンドも平らにする
+  for (const p of taken) L.flats.push({ x: p.x, z: p.z, y: p.y - (L.street ? 0.06 : 0.02), half });
   return L.plots;
 }
 
@@ -220,7 +224,7 @@ export function buildProps(L) {
   const roadMat = std('#85888d', { roughness: 0.92 }), walkMat = std('#dcd7ca', { roughness: 0.95 }), laneMat = std('#a9a9a4', { roughness: 0.95 });
   const lineMat = new THREE.MeshBasicMaterial({ color: 0xf4f1e6 });
   const coast = coastRoad(0.62);
-  const roadPolys = [ROADS.r304, ROADS.wakamiya, coast], roadW = [0.56, 0.6, 0.62];
+  const roadPolys = [L.scenery.r304, L.scenery.wakamiya, coast], roadW = [0.56, 0.6, 0.62];
   roadPolys.forEach((poly, i) => {
     group.add(groundStrip(L, poly, roadW[i] + 0.2, 0.014, walkMat, 0.2, 0.03));
     group.add(groundStrip(L, poly, roadW[i], 0.022, roadMat, 0.2, 0.02, roadW[i] + 0.2));
@@ -240,10 +244,7 @@ export function buildProps(L) {
   const ballast = std('#a39785', { roughness: 1 }), railM = std('#6e7075', { metalness: 0.5, roughness: 0.4 });
   const railStrip = (poly, w) => {
     group.add(groundStrip(L, poly, w, 0.012, ballast));
-    for (const off of [-0.075, 0.075]) {
-      const shifted = poly.map(([x, z], i) => { const a = poly[Math.max(0, i - 1)], b = poly[Math.min(poly.length - 1, i + 1)]; const dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz) || 1; return [x - dz / l * off, z + dx / l * off]; });
-      group.add(groundStrip(L, shifted, 0.02, 0.034, railM, 0.2, 0.005));
-    }
+    for (const off of [-0.075, 0.075]) group.add(groundStrip(L, poly, 0.02, 0.03, railM, 0.2, 0.005, w, off)); // 高さは砂利の道床にそろえる
     for (const p of resample(poly, 0.35)) occupy(p.x, p.z, w / 2 + 0.1);
   };
   const enoden = coastRoad(1.32, -24, 16, 0.5);
@@ -257,7 +258,7 @@ export function buildProps(L) {
   // ===== 懸垂式モノレール（丸い箱桁・T字の柱） =====
   const MONO_H = 1.75;
   // 折れ線を、各点（駅）を通るなめらかなカーブにする（centripetal Catmull-Rom）
-  const monoCurve = new THREE.CatmullRomCurve3(MONORAIL.map(([x, z]) => new THREE.Vector3(x, 0, z)), false, 'centripetal');
+  const monoCurve = new THREE.CatmullRomCurve3(L.scenery.monorail.map(([x, z]) => new THREE.Vector3(x, 0, z)), false, 'centripetal');
   const mpts = resample(monoCurve.getSpacedPoints(400).map((v) => [v.x, v.z]), 0.2);
   {
     const raw = mpts.map((p) => { let m = 0.1; for (const [a, b] of [[0, 0], [0.6, 0], [-0.6, 0], [0, 0.6], [0, -0.6]]) m = Math.max(m, H(p.x + a, p.z + b)); return m + MONO_H; });
@@ -384,8 +385,8 @@ export function buildProps(L) {
       }
     }
   };
-  avenue(['T02', 'T03', 'T04', 'T05'], 0.84, [-0.35, 0.35], 'spring', 0.95);
-  avenue(['T38', 'T39', 'T40', 'T41', 'T43', 'T44'], 0.84, [0], 'spring', 1.05);
+  avenue(['T02', 'T03', 'T04', 'T05'], L.street ? 1.0 : 0.84, [-0.35, 0.35], 'spring', 0.95);
+  avenue(L.street ? ['T38', 'T39', 'T40', 'T41'] : ['T38', 'T39', 'T40', 'T41', 'T43', 'T44'], L.street ? 1.05 : 0.84, [0], 'spring', 1.05);
   for (let z = 7.2; z > 0.9; z -= 0.6) for (const s of [-0.075, 0.075]) tree(4.95 + s, z, 'spring', 0.36, true, true);
   for (let z = 7.4; z > -0.3; z -= 0.9) for (const s of [-0.38, 0.38]) if (free(4.95 + s * 1.18, z, 0.02)) { tree(4.95 + s * 1.18, z, 'autumn', 0.55, true, true); occupy(4.95 + s * 1.18, z, 0.1); }
 
@@ -476,6 +477,7 @@ export function buildProps(L) {
   };
   // 中層の建物：階ごとの窓とバルコニー、1階の店、屋上の設備
   const building = (x, z, ry, floors, zone = 'ofuna') => {
+    if (L.street) floors = Math.min(floors, Math.max(2, Math.floor((L.nearestPath(x, z).d - 0.4) / 0.5))); // マスの近くは低くして、文字を隠さない
     const w = 0.72 + R() * 0.34, d = 0.6 + R() * 0.18, p = site(x, z, ry, w + 0.05, d + 0.05);
     if (!p) return false;
     const y = p.y, h = 0.1 + floors * 0.2, wall = pick(TOWN[zone].walls), kind = R(), acc = pick(['#b7674a', '#5f7f98', '#7d8a72', '#c9a05c']);
@@ -507,11 +509,11 @@ export function buildProps(L) {
   };
   // 大船の駅前（低〜中層の商業地）・手広交差点・若宮大路の店
   // 西鎌倉：県道沿いの桜並木（等間隔に植える）
-  resample(ROADS.r304.filter((p) => p[1] > -7.4 && p[1] < 3.4), 0.62).forEach((p, i, l) => {
+  resample(L.scenery.r304.filter((p) => p[1] > -7.4 && p[1] < 3.4), 0.62).forEach((p, i, l) => {
     const q = l[Math.min(l.length - 1, i + 1)], o = l[Math.max(0, i - 1)], len = Math.hypot(q.x - o.x, q.z - o.z) || 1, nx = -(q.z - o.z) / len, nz = (q.x - o.x) / len;
     for (const s of [-0.5, 0.5]) { const x = p.x + nx * s, z = p.z + nz * s; if (L.nearestPath(x, z).d > 0.72 && free(x, z, 0.03)) { tree(x, z, 'spring', 0.62, true, true); occupy(x, z, 0.12); } }
   });
-  const streetN = ROADS.r304.filter((p) => p[1] < -12.2), streetT = ROADS.r304.filter((p) => p[1] > -12.6 && p[1] < -8);
+  const streetN = L.scenery.r304.filter((p) => p[1] < -12.2), streetT = L.scenery.r304.filter((p) => p[1] > -12.6 && p[1] < -8);
   row(streetN, 0.86, 0.98, (x, z, ry) => { if (z > -18.6) (R() < 0.7 ? building(x, z, ry, 3 + Math.floor(R() * 3)) : shop(x, z, ry, 'ofuna')); });
   row(streetT, 0.8, 0.9, (x, z, ry) => shop(x, z, ry, 'tebiro'));
   row(cross, 0.76, 0.86, (x, z, ry) => shop(x, z, ry, 'tebiro'));
@@ -551,7 +553,7 @@ export function buildProps(L) {
     // 電柱
     for (const p of resample(thin, 1.9)) { const x = p.x - p.dz * 0.24, z = p.z + p.dx * 0.24, y = H(x, z); B.add(T.cyl, '#9a938a', x, y + 0.42, z, 0.022, 0.84, 0.022); B.add(T.box, '#8a837a', x, y + 0.76, z, 0.2, 0.014, 0.014, Math.atan2(p.dx, p.dz)); }
   }
-  row(ROADS.r304.filter((p) => p[1] > -8), 0.86, 0.9, (x, z, ry, zone) => (R() < 0.2 ? shop(x, z, ry, 'tebiro') : house(x, z, ry, zone)));
+  row(L.scenery.r304.filter((p) => p[1] > -8), 0.86, 0.9, (x, z, ry, zone) => (R() < 0.2 ? shop(x, z, ry, 'tebiro') : house(x, z, ry, zone)));
   row(coastRoad(2.3), 0, 0.95, (x, z, ry, zone) => { if (x > -15 && x < 6) (R() < 0.3 ? shop(x, z, 0, zone) : house(x, z, 0, zone)); });
 
   // 家並みのすき間：地域ごとの密度で家を足し、向きは近くの道にそろえる
@@ -617,7 +619,7 @@ export function buildProps(L) {
   const traffic = new THREE.Group();
   lively.add(traffic);
   const trafficMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5 });
-  const lanesT = [ROADS.r304.slice(0, -4), coastRoad(0.62, -19, 11)].map((p) => resample(p, 0.08));
+  const lanesT = [L.scenery.r304.slice(0, -4), coastRoad(0.62, -19, 11)].map((p) => resample(p, 0.08));
   const drivers = [];
   lanesT.forEach((pts, k) => { for (let i = 0; i < (k ? 9 : 10); i++) drivers.push({ pts, dir: i % 2 ? 1 : -1, off: i / (k ? 9 : 10), v: 0.42 + (i % 3) * 0.03, bus: i % 5 === 3, c: ['#f2f1ec', '#d9584c', '#5b86b0', '#e8bf4c', '#7d8891', '#69a37e'][(i * 5 + k) % 6] }); });
   // マスの帯を横切る所では小さくして隠す（コマやマスと重ならないように）

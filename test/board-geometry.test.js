@@ -1,0 +1,32 @@
+'use strict';
+/* 盤面の形の検査（描画専用の幾何）。ゲームのルールは他のテストで見る。 node test/board-geometry.test.js */
+const fs = require('fs'), path = require('path'), assert = require('assert'), esbuild = require('esbuild');
+const load = (f) => { const r = esbuild.buildSync({ entryPoints: [path.join(__dirname, '../src/3d', f)], bundle: true, write: false, format: 'cjs', platform: 'node', logLevel: 'error' }), m = { exports: {} }; new Function('module', 'exports', 'require', r.outputFiles[0].text)(m, m.exports, require); return m.exports; };
+const { buildLayout, RIBBON_W } = load('layout.js'), { titleLines, LABEL, amountText } = load('tileLabels.js');
+const def = (n) => JSON.parse(fs.readFileSync(path.join(__dirname, '../public/shared/boards', n + '.json')));
+const D2 = def('kamakura-72-v2'), D1 = def('kamakura-72-v1'), L = buildLayout(D2), O = buildLayout(D1);
+let n = 0;
+const ok = (name, f) => { f(); n++; console.log('  ok', name); };
+const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+const deg = (g) => Math.atan(Math.abs(g)) * 180 / Math.PI;
+const id2 = (a) => 'T' + a;
+
+ok('72マス・つながりは盤面データのまま', () => { assert.equal(L.tiles.length, 72); L.tiles.forEach((t, i) => { assert.equal(t.id, D2.tiles[i].id); assert.deepEqual(t.next, D2.tiles[i].next); assert.deepEqual(t.event, D2.tiles[i].event); }); });
+ok('4経路すべて62ステップ', () => { const c = []; (function walk(id, k) { const t = L.byId.get(id); if (!t.next.length) c.push(k); t.next.forEach((x) => walk(x, k + 1)); })('T00', 0); assert.deepEqual(c, [62, 62, 62, 62]); });
+ok('旧盤面はマスの位置を変えない', () => O.tiles.forEach((t, i) => { assert.equal(t.anchor.x, D1.tiles[i].anchor.x); assert.equal(t.anchor.z, D1.tiles[i].anchor.z); assert.equal(O.slope.get(t.id), 0); }));
+ok('辺の両端はマスの中心・高さと一致（コマが止まる位置とずれない）', () => { for (const B of [L, O]) for (const e of B.edges) for (const [f, id] of [[0, e.from], [1, e.to]]) { const p = e.atF(f), q = B.tilePos(id); assert(dist(p, q) < 1e-6 && Math.abs(p.y - q.y) < 1e-3, e.from + '>' + e.to); } });
+ok('どの辺も等速（同じ割合で同じ距離）で、途切れや跳びがない', () => { for (const e of L.edges) { let prev = e.atF(0); for (let i = 1; i <= 100; i++) { const p = e.atF(i / 100), d = dist(p, prev) / (e.arc / 100); assert(d > 0.97 && d < 1.03, `${e.from}>${e.to} ${d}`); assert(Math.abs(p.y - prev.y) < 0.01); prev = p; } } });
+ok('通常マスの前後で進行方向がつながる（折れない）', () => { for (const t of L.tiles) if (t.next.length === 1 && L.prev.get(t.id).length === 1 && !t.event.stop) { const a = L.edge(L.prev.get(t.id)[0], t.id).dirF(1), b = L.edge(t.id, t.next[0]).dirF(0); assert(a.x * b.x + a.z * b.z > 0.995, t.id); } });
+ok('経路の70〜85%が直線', () => { let s = 0, all = 0; for (const e of L.edges) for (let i = 0; i < 40; i++) { const a = e.dirF(i / 40), b = e.dirF((i + 1) / 40); all += e.arc; if (Math.abs(a.x * b.z - a.z * b.x) < 0.002) s += e.arc; } const r = s / all; console.log('     直線率', (r * 100).toFixed(1) + '%'); assert(r > 0.7 && r < 0.85); });
+ok('曲がり角は90°', () => { assert.equal(L.corners.size, 12); for (const [id, c] of L.corners) { const a = c.dir(0), b = c.dir(2); assert(Math.abs(a.x * b.x + a.z * b.z) < 1e-6, id); } });
+ok('帯どうしが重ならない', () => { for (let i = 0; i < L.edges.length; i++) for (let j = i + 1; j < L.edges.length; j++) { const a = L.edges[i], b = L.edges[j]; if (new Set([a.from, a.to, b.from, b.to]).size < 4) continue; let d = 9; for (let u = 0; u <= 1; u += 0.05) for (let v = 0; v <= 1; v += 0.05) d = Math.min(d, dist(a.atF(u), b.atF(v))); assert(d > RIBBON_W + 0.15, `${a.from}>${a.to} と ${b.from}>${b.to}: ${d.toFixed(2)}`); } });
+ok('マスの長さが足りる（文字のラベルが板に収まる）', () => { for (const t of L.tiles) { const p = L.prev.get(t.id)[0], q = t.next[0]; if (!p || !q) continue; const len = (L.edge(p, t.id).arc + L.edge(t.id, q).arc) / 2; assert(len > LABEL.size + 0.2, t.id + ' ' + len); } });
+ok('鎌倉山：登って尾根を越えて下る。高低差は幅の1.0〜1.5倍、勾配は18°以下', () => {
+  const y = (i) => L.tileY.get(id2(i)); assert(y(35) < y(36) && y(36) < y(37) && y(37) < y(38) && y(38) < y(39) && y(39) < y(40) && y(40) > y(41) && y(41) > y(47) && y(47) > y(48) && y(48) > y(49) && y(49) > y(50));
+  const h = y(40) - y(34); console.log('     高低差', h.toFixed(2), '（幅の', (h / RIBBON_W).toFixed(2), '倍）'); assert(h >= RIBBON_W && h <= RIBBON_W * 1.5 + 1e-9);
+  let g = 0; for (const e of L.edges) for (let i = 0; i <= 50; i++) g = Math.max(g, deg(e.gradF(i / 50))); console.log('     最大勾配', g.toFixed(1) + '°'); assert(g <= 18);
+});
+ok('分岐のどちらを通っても、合流の高さが同じ', () => { for (const [a, m] of [['T17', 'T22'], ['T21', 'T22'], ['T41', 'T47'], ['T46', 'T47']]) { const e = L.edge(a, m); assert(Math.abs(e.atF(0.999).y - L.tileY.get(m)) < 1e-3, a); } });
+ok('板の下で地形が浮いたり突き抜けたりしない', () => { for (const e of L.edges) for (let i = 0; i <= 20; i++) for (const o of [-0.45, 0, 0.45]) { const p = e.atF(i / 20, o), g = L.height(p.x, p.z); assert(g < p.y + 0.055 && g > p.y - 0.13, `${e.from}>${e.to} ${i / 20} ${o}: ${(g - p.y).toFixed(3)}`); } });
+ok('名前は最大3行・1行5文字以内、3行は例外だけ', () => { for (const D of [D1, D2]) { const three = []; for (const t of D.tiles) { const l = titleLines(t.event.title); assert(l.length <= 3 && l.every((x) => x.length <= 5), t.id + l); if (l.length > 2) three.push(t.id); assert(!/undefined|NaN/.test(amountText(t.event)), t.id); } assert(three.length <= 3, three.join()); } });
+console.log(`盤面の形: ${n}件すべて成功`);
