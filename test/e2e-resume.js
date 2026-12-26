@@ -96,7 +96,12 @@ const until = async (fn, ms = 10000) => { const t = Date.now(); while (Date.now(
     ok(await until(() => st(p3, () => __jg.linked && !!__jg.me), 12000) && JSON.stringify(h.state.players.map((q) => [q.name, q.money, q.tileId])) === before, '戻ると、お金も位置も同じまま続けられる');
 
     console.log('[5] 参加前に離れた・部屋が変わった');
-    const h2 = await host('kamakura-72-v2'), c5 = await newPhone(), p5 = await phone(c5);
+    const h2 = await host('kamakura-72-v2'), c0 = await newPhone(), p0 = await phone(c0);
+    await c0.route('**/socket.io/?*', async (r) => { await wait(1200); await r.continue().catch(() => {}); }); await c0.routeWebSocket(/socket\.io/, () => {}); // 遅い回線
+    const h0 = await host('kamakura-72-v2'); await p0.goto(B + '/play?room=' + h0.code); await p0.fill('#nameInput', 'はなこ'); await p0.click('#joinBtn');
+    ok(await p0.isHidden('#joinError') && /つないでいます/.test(await p0.textContent('#joinBtn')), '遅い回線で、開いてすぐ「参加する」を押してもエラーにしない');
+    ok(await until(() => h0.state.players.length === 1, 12000), 'つながりしだい、そのまま参加できる'); await c0.close();
+    const c5 = await newPhone(), p5 = await phone(c5);
     await p5.goto(B + '/play?room=' + h2.code); await p5.fill('#nameInput', 'たろう'); await vis(p5, 'hidden'); freeze(); await wait(5200); await vis(p5, 'visible'); await wait(700);
     await p5.click('#joinBtn'); ok(await until(() => h2.state.players.length === 1, 6000), '名前を入れる途中で離れても、戻って参加できる'); thaw();
     await p5.goto('about:blank'); await p5.goto(B + '/play?room=ZZZZ'); await p5.fill('#nameInput', 'たろう'); await p5.click('#joinBtn');

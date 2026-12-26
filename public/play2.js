@@ -79,6 +79,8 @@
       if (state) render();
     });
   }
+  var waiting = null, waitTimer = null;
+  function stopWaiting() { var w = waiting; waiting = null; clearTimeout(waitTimer); $('#joinBtn').disabled = false; $('#joinBtn').textContent = '参加する！'; return w; }
   function keepSeatInUrl(room, name) {
     var q = new URLSearchParams(location.search);
     q.set('room', room);
@@ -108,7 +110,14 @@
     var roomCode = ($('#roomField').hidden ? urlRoom : $('#roomInput').value.trim().toUpperCase()), name = $('#nameInput').value.trim();
     if (!/^[A-Z]{4}$/.test(roomCode)) return showError('ルームコード（英字4文字）を入れてね');
     if (!name) return showError('ニックネームを入れてね');
-    if (!socket.connected) return showError('今つながっていません。電波を確認して、もう一度押してね');
+    if (!socket.connected) { // 開いてすぐ押されたら、つながりしだい参加する
+      if (navigator.onLine === false) return showError('今つながっていません。電波を確認して、もう一度押してね');
+      waiting = { room: roomCode, name: name };
+      $('#joinBtn').disabled = true; $('#joinBtn').textContent = 'つないでいます…';
+      clearTimeout(waitTimer);
+      waitTimer = setTimeout(function () { stopWaiting(); showError('つながりませんでした。電波を確認して、もう一度押してね'); }, 20000);
+      return;
+    }
     join(roomCode, name, false);
   });
 
@@ -130,6 +139,7 @@
   }
   socket.on('connect', function () {
     clearTimeout(retryTimer);
+    if (waiting) { var w = stopWaiting(); return join(w.room, w.name, false); }
     var saved = J.store.get('jg_joined');
     var room = joined || (saved && (!urlRoom || saved === urlRoom) ? saved : null);
     if (room) join(room, J.store.get('jg_name') || '', true); else connView();
