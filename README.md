@@ -118,6 +118,12 @@ localhost で開いた場合、QRコードには自動でPCのLAN内IP（例：`
    - 手動で作る場合は「New → Web Service」で、Build Command に `npm install --omit=dev`、Start Command に `npm start` を指定します。
 3. デプロイが終わったら、`https://<サービス名>.onrender.com/host` を大画面で開きます。
 
+### 更新を反映する
+
+GitHub と連携し、サービスの Settings で Auto-Deploy を「On Commit」にしておくと、`main` へのプッシュで自動的に反映されます。公開リポジトリのURLだけで登録した場合は自動では反映されないので、「Manual Deploy → Deploy latest commit」を押します。
+
+反映するとサーバーが再起動するため、遊んでいる最中は避けてください。今動いている版は `/healthz` の `version`（コミット番号の先頭7文字）で確認できます。
+
 ### 公開するときに設定してほしい値
 
 - **`STATE_SECRET`**：長いランダムな文字列を、Render の Environment に登録してください。再起動に備えて大画面へ預ける控えには手札も含まれるため、その暗号化に使います。未設定でも動きますが、起動時に注意が出ます。値を変えると、それより前の控えからは手札を戻せません。

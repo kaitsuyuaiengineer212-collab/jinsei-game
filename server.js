@@ -49,7 +49,9 @@ app.get('/play', (req, res) => {
 app.get('/api/boards', (req, res) => res.json({ boards: [CLASSIC, ...BOARDS.keys()] }));
 app.use(express.static(PUB, { extensions: ['html'] }));
 
-app.get('/healthz', (req, res) => res.json({ ok: true, rooms: rooms.size }));
+// version … 動いている版（Render が入れるコミット番号の先頭7文字。手元では null）
+const VERSION = (process.env.RENDER_GIT_COMMIT || '').slice(0, 7) || null;
+app.get('/healthz', (req, res) => res.json({ ok: true, rooms: rooms.size, version: VERSION }));
 
 // PCのLAN内IP（ホストを localhost で開いたときにQRコードに入れる）
 app.get('/api/info', (req, res) => {
