@@ -215,3 +215,111 @@ export function fieldTexture() {
 function mulberry(a) {
   return function () { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 }
+
+// ---------- 静的な景観をまとめて描くための焼き込み ----------
+/*
+ * Baker：たくさんの部品を、地面の升目（CELL）ごとに1つの頂点色メッシュへまとめる。
+ *   ・描画回数は「見えている升目の数」だけになり、画面外の升目は描かれない
+ *   ・aSway … 風で揺れる量（枝葉の上ほど大きい。建物は0）
+ */
+const CELL = 8;
+const _c = new THREE.Color(), _v = new THREE.Vector3(), _n = new THREE.Vector3(), _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _s = new THREE.Vector3(), _p = new THREE.Vector3(), _nm = new THREE.Matrix3();
+export function template(geo) {
+  const g = geo.index ? geo.toNonIndexed() : geo.clone();
+  for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal') g.deleteAttribute(k);
+  if (!g.attributes.normal) g.computeVertexNormals();
+  const m = mergeVertices(g, 1e-4);
+  return { pos: m.attributes.position.array, nor: m.attributes.normal.array, idx: m.index.array };
+}
+export class Baker {
+  constructor() { this.cells = new Map(); this.tris = 0; }
+  // t … template()／x,y,z 位置／sx,sy,sz 大きさ／ry 向き
+  add(t, color, x, y, z, sx = 1, sy = 1, sz = 1, ry = 0, sway = 0) {
+    _m.compose(_p.set(x, y, z), _q.setFromEuler(_e.set(0, ry, 0)), _s.set(sx, sy, sz));
+    this.addM(t, color, _m, sway);
+  }
+  addM(t, color, m, sway = 0) {
+    const e = m.elements, k = Math.floor(e[12] / CELL) + ',' + Math.floor(e[14] / CELL);
+    let c = this.cells.get(k);
+    if (!c) this.cells.set(k, c = { parts: [], nv: 0, ni: 0 });
+    _nm.getNormalMatrix(m);
+    const n = t.pos.length / 3, pos = new Float32Array(n * 3), nor = new Int8Array(n * 4);
+    let y0 = Infinity, y1 = -Infinity;
+    for (let i = 0; i < n; i++) {
+      _v.fromArray(t.pos, i * 3).applyMatrix4(m).toArray(pos, i * 3);
+      _n.fromArray(t.nor, i * 3).applyMatrix3(_nm).normalize();
+      nor[i * 4] = _n.x * 127; nor[i * 4 + 1] = _n.y * 127; nor[i * 4 + 2] = _n.z * 127;
+      if (_v.y < y0) y0 = _v.y; if (_v.y > y1) y1 = _v.y;
+    }
+    // 真下を向いた面は見えないので持たない
+    const src = t.idx, keep = [];
+    for (let i = 0; i < src.length; i += 3) {
+      const a = src[i] * 3, b = src[i + 1] * 3, d = src[i + 2] * 3;
+      const ux = pos[b] - pos[a], uy = pos[b + 1] - pos[a + 1], uz = pos[b + 2] - pos[a + 2], wx = pos[d] - pos[a], wy = pos[d + 1] - pos[a + 1], wz = pos[d + 2] - pos[a + 2];
+      const nx = uy * wz - uz * wy, ny = uz * wx - ux * wz, nz = ux * wy - uy * wx, l = Math.hypot(nx, ny, nz);
+      if (l > 1e-12 && ny / l > -0.55) keep.push(src[i], src[i + 1], src[i + 2]);
+    }
+    _c.set(color);
+    c.parts.push({ pos, nor, idx: keep, col: [_c.r * 255, _c.g * 255, _c.b * 255], sway, y0, y1 });
+    c.nv += n; c.ni += keep.length; this.tris += keep.length / 3;
+  }
+  // 既存の Mesh（単色の MeshStandardMaterial）を取り込む。取り込めないものは false
+  addMesh(o, color) {
+    if (!o.isMesh || o.isInstancedMesh || !o.material || o.material.map || o.material.transparent || o.material.vertexColors || o.material.side === THREE.DoubleSide || o.material.isMeshBasicMaterial) return false;
+    o.updateWorldMatrix(true, false);
+    this.addM(template(o.geometry), color || o.material.color, o.matrixWorld);
+    return true;
+  }
+  build(mat) {
+    const out = [];
+    for (const c of this.cells.values()) {
+      const pos = new Float32Array(c.nv * 3), nor = new Int8Array(c.nv * 4), col = new Uint8Array(c.nv * 4), sw = new Float32Array(c.nv), idx = new Uint32Array(c.ni);
+      let v = 0, i = 0;
+      for (const p of c.parts) {
+        pos.set(p.pos, v * 3); nor.set(p.nor, v * 4);
+        const n = p.pos.length / 3, h = p.y1 - p.y0 || 1;
+        for (let k = 0; k < n; k++) {
+          const u = (p.pos[k * 3 + 1] - p.y0) / h, sh = p.sway ? 0.86 + 0.2 * u : 1; // 枝葉は下を少し暗く
+          for (let a = 0; a < 3; a++) col[(v + k) * 4 + a] = Math.min(255, p.col[a] * sh);
+          col[(v + k) * 4 + 3] = 255;
+          sw[v + k] = p.sway * u;
+        }
+        for (let k = 0; k < p.idx.length; k++) idx[i + k] = p.idx[k] + v;
+        v += n; i += p.idx.length;
+      }
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      g.setAttribute('normal', new THREE.BufferAttribute(nor, 4, true));
+      g.setAttribute('color', new THREE.BufferAttribute(col, 4, true));
+      g.setAttribute('aSway', new THREE.BufferAttribute(sw, 1));
+      g.setIndex(new THREE.BufferAttribute(idx, 1));
+      g.computeBoundingSphere();
+      const m = new THREE.Mesh(g, mat);
+      m.castShadow = m.receiveShadow = true;
+      m.matrixAutoUpdate = false;
+      out.push(m);
+    }
+    this.cells.clear();
+    return out;
+  }
+}
+// 動く乗り物など：グループ内の単色メッシュを1つの頂点色メッシュにまとめる（原点はグループの原点）
+export function bakeGroup(group, mat) {
+  const parts = [];
+  group.updateMatrixWorld(true);
+  const inv = group.matrixWorld.clone().invert();
+  group.traverse((o) => {
+    if (!o.isMesh) return;
+    const t = template(o.geometry), g = new THREE.BufferGeometry(), n = t.pos.length / 3, col = new Float32Array(n * 3), c = o.material.color;
+    g.setAttribute('position', new THREE.BufferAttribute(t.pos.slice(), 3));
+    g.setAttribute('normal', new THREE.BufferAttribute(t.nor.slice(), 3));
+    for (let i = 0; i < n; i++) { col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b; }
+    g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    g.setIndex(new THREE.BufferAttribute(new Uint32Array(t.idx), 1));
+    g.applyMatrix4(inv.clone().multiply(o.matrixWorld));
+    parts.push(g);
+  });
+  const m = new THREE.Mesh(mergeGeometries(parts, false), mat || new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, metalness: 0.08 }));
+  m.castShadow = true;
+  return m;
+}

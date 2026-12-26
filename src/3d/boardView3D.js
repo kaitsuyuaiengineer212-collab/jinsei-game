@@ -5,8 +5,9 @@ import * as THREE from 'three';
 import { buildLayout, PLATE_TOP } from './layout.js';
 import { buildTerrain, buildSea } from './terrain.js';
 import { buildRibbon } from './ribbon.js';
-import { buildProps, OCCLUDE } from './props.js';
-import { makeCar, makeRing, makeArrow, makeHouse } from './tokens.js';
+import { buildProps, planPlots, OCCLUDE } from './props.js';
+import { makeCar, makeRing, makeArrow } from './tokens.js';
+import { makeHouse } from './house.js';
 import { CameraController } from './camera.js';
 
 const v3 = (p) => new THREE.Vector3(p.x, p.y, p.z);
@@ -18,18 +19,18 @@ export class BoardView3D {
     this.state = null;
     this.listeners = {};
     this.labelEls = new Map();
+    this.offs = []; // 後片付け
   }
   on(ev, fn) { (this.listeners[ev] = this.listeners[ev] || []).push(fn); }
   fire(ev, a) { (this.listeners[ev] || []).forEach((f) => f(a)); }
 
-  init({ mount, overlay, def, quality = 'high' }) {
+  init({ mount, overlay, def, quality = 'high', still = false }) {
     this.mount = mount;
     this.overlay = overlay;
     this.def = def;
     const L = this.L = buildLayout(def);
     const renderer = this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-    renderer.setPixelRatio(Math.min(quality === 'low' ? 1 : 1.5, window.devicePixelRatio || 1));
-    renderer.shadowMap.enabled = quality !== 'low';
+    renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 0.92;
@@ -40,15 +41,15 @@ export class BoardView3D {
     const scene = this.scene = new THREE.Scene();
     const sky = new THREE.Color('#bfe3f2');
     scene.background = sky;
-    scene.fog = new THREE.Fog(sky, 34, 76);
+    scene.fog = new THREE.Fog(sky, 30, 66);
     const camera = this.camera = new THREE.PerspectiveCamera(45, 16 / 9, 0.1, 160);
     this.cam = new CameraController(camera);
 
     // 光：半球光＋太陽（暖色・やや南東の高い位置）
-    scene.add(new THREE.HemisphereLight(0xe4f2ff, 0x6d6a50, 1.25));
-    const sun = this.sun = new THREE.DirectionalLight(0xfff0d8, 2.8);
+    scene.add(new THREE.HemisphereLight(0xeaf4ff, 0x8a8468, 1.5));
+    const sun = this.sun = new THREE.DirectionalLight(0xfff0d8, 2.65);
     sun.position.set(6, 14, 8);
-    sun.castShadow = renderer.shadowMap.enabled;
+    sun.castShadow = true;
     sun.shadow.mapSize.set(2048, 2048);
     const sc = sun.shadow.camera;
     sc.left = -13; sc.right = 13; sc.top = 13; sc.bottom = -13; sc.near = 1; sc.far = 50;
@@ -56,7 +57,11 @@ export class BoardView3D {
     sun.shadow.radius = 3;
     sun.shadow.normalBias = 0.02;
     scene.add(sun, sun.target);
+    const fill = new THREE.DirectionalLight(0xe9f1ff, 0.75); // 日陰側の壁が灰色につぶれないための弱い光
+    fill.position.set(-7, 6, -6);
+    scene.add(fill);
 
+    planPlots(L); // 地形を作る前に宅地を決め、水平にならしておく
     const urban = [[-7.0, -17.0, 2.6], [0.4, 3.2, 1.6], [-11.6, 1.2, 1.1]];
     scene.add(buildTerrain(L, { urban }));
     this.sea = buildSea();
@@ -67,6 +72,10 @@ export class BoardView3D {
     this.props = buildProps(L);
     scene.add(this.props.group);
     this.plots = this.props.plots;
+    this.still = still;
+    this.setQuality(quality);
+    this.puffs = makePuffs();
+    scene.add(this.puffs.mesh);
 
     this.ring = makeRing();
     this.ring.visible = false;
@@ -118,11 +127,21 @@ export class BoardView3D {
     this.focusAt('T00', { instant: true });
     const loop = () => {
       this.raf = requestAnimationFrame(loop);
-      if (document.hidden) return;
+      if (document.hidden) return; // 見えていない間は描かない（戻ったら最新の state から続ける）
       this.update(this.clock.getDelta());
     };
     loop();
     return this;
+  }
+
+  // 画質：low は解像度1倍・影なし・飾りの動きを止める。ゲームの進行には影響しない
+  setQuality(q) {
+    this.quality = q === 'low' ? 'low' : 'high';
+    const low = this.quality === 'low';
+    this.renderer.setPixelRatio(Math.min(low ? 1 : 1.5, window.devicePixelRatio || 1));
+    this.sun.castShadow = !low;
+    this.props.setStill(low || this.still);
+    if (this.vw) this.resize();
   }
 
   setInsetRight(px) { this.insetTarget = px || 0; }
@@ -210,8 +229,10 @@ export class BoardView3D {
     else if (next.phase === 'over') this.cam.mode = 'RESULT';
     else if (cur) {
       this.cam.mode = next.stage === 'moving' ? 'FOLLOW' : next.stage === 'spinning' ? 'SPIN' : next.stage === 'choice' ? 'CHOICE' : next.stage === 'event' ? 'EVENT' : 'READY';
+      if (stageChanged && ['spinning', 'moving'].includes(next.stage)) this.endVisit(); // 次の操作が始まったら演出は切り上げる
       if (stageChanged && ['spinning', 'moving', 'choice'].includes(next.stage)) this.resetView();
       if (turnChanged) {
+        this.endVisit();
         this.resetView();
         const c = this.cars.get(cur.id);
         const far = c ? c.pos.distanceTo(this.cam.target) > 7 : false;
@@ -245,26 +266,83 @@ export class BoardView3D {
     }
   }
 
+  // 購入した家。色は盤面データの色一覧から引く（色の記録がない古い部屋は、その地域の標準の色）
+  houseLook(p) {
+    const h = p.house, H = this.def.housing, reg = H && (H.regions || []).find((r) => r.id === h.regionId);
+    const hex = (list, id, def) => { const c = list && (list.find((x) => x.id === id) || list.find((x) => x.id === def)); return c ? c.hex : undefined; };
+    return { wall: hex(H && H.wallColors, h.wall, reg && reg.defaultWall), roof: hex(H && H.roofColors, h.roof, reg && reg.defaultRoof) };
+  }
   syncHouses(st) {
     const want = new Map();
-    st.players.forEach((p) => { if (p.house && p.house.owning && !p.house.sold) want.set(p.id, p); });
+    st.players.forEach((p) => { if (p.house && (p.house.owning || p.house.sold) && p.house.plotId) want.set(p.id, p); });
+    const drop = (id, h) => {
+      this.scene.remove(h.obj); h.obj.geometry.dispose(); h.el.remove(); this.houses.delete(id); this.showSign(h.plotId, true);
+      if (this.visit && this.visit.id === id) this.endVisit();
+    };
     for (const [id, h] of this.houses) {
       const p = want.get(id);
-      if (!p || h.key !== p.house.plotId + p.house.gradeId + p.color) { this.scene.remove(h.obj); this.houses.delete(id); }
+      if (!p || h.key !== [p.house.plotId, p.house.gradeId, p.house.wall, p.house.roof, p.color].join()) drop(id, h);
     }
     for (const [id, p] of want) {
-      if (this.houses.has(id)) continue;
-      const [rid, k] = p.house.plotId.split('-');
-      const plot = (this.plots[rid] || [])[+k] || (this.plots[rid] || [])[0];
-      if (!plot) continue;
-      const obj = makeHouse(p.house.gradeId, p.color, rid);
-      obj.position.set(plot.x, plot.y + 0.04, plot.z);
-      obj.rotation.y = Math.atan2(-plot.x, -plot.z) * 0 + 0.3;
-      obj.scale.setScalar(0.01);
-      obj.userData.born = performance.now();
-      this.scene.add(obj);
-      this.houses.set(id, { obj, key: p.house.plotId + p.house.gradeId + p.color });
+      let h = this.houses.get(id);
+      if (!h) {
+        const [rid, k] = p.house.plotId.split('-');
+        const plot = (this.plots[rid] || [])[+k] || (this.plots[rid] || [])[0];
+        if (!plot) continue;
+        const look = this.houseLook(p), obj = makeHouse(rid, p.house.gradeId, look.wall, look.roof, p.color);
+        obj.position.set(plot.x, plot.y + 0.006, plot.z);
+        obj.rotation.y = plot.ry || 0;
+        this.scene.add(obj);
+        const el = document.createElement('button');
+        el.type = 'button'; el.className = 'k3d-house'; el.style.setProperty('--pc', p.color);
+        el.addEventListener('click', () => this.fire('house', id));
+        this.overlay.appendChild(el);
+        h = { obj, el, plot, plotId: p.house.plotId, key: [p.house.plotId, p.house.gradeId, p.house.wall, p.house.roof, p.color].join(), top: new THREE.Box3().setFromObject(obj).max.y };
+        this.houses.set(id, h);
+        this.showSign(h.plotId, false);
+      }
+      const text = p.name + 'の家' + (p.house.sold ? '（売却済み）' : '');
+      if (h.el.textContent !== text) h.el.textContent = text;
+      h.el.classList.toggle('sold', !!p.house.sold);
     }
+  }
+  showSign(plotId, on) {
+    const s = this.props.signs, i = s.userData.index.get(plotId);
+    if (i == null) return;
+    for (let k = 0; k < 12; k++) s.instanceMatrix.array[i * 16 + k] = on ? s.userData.base[i * 16 + k] : 0;
+    s.instanceMatrix.needsUpdate = true;
+  }
+  // 購入直後だけ：宅地へ寄る → 建つ → 表札 → 元の視点へ。ゲームの進行は待たせない
+  playHouse(id) {
+    const h = this.houses.get(id);
+    if (!h) return false;
+    this.resetView();
+    const f = h.plot.ry || 0, now = performance.now();
+    this.visit = { id, t0: now, build0: now + 900, build1: now + 2700, end: now + 4300 };
+    h.el.classList.add('building');
+    h.obj.scale.set(1, this.still ? 1 : 0.001, 1);
+    this.cam.goVisit(new THREE.Vector3(h.plot.x, h.plot.y + 0.1, h.plot.z), { x: -Math.sin(f + 0.35), z: -Math.cos(f + 0.35) }, 5.4, 48);
+    return true;
+  }
+  endVisit() {
+    const v = this.visit;
+    if (!v) return;
+    this.visit = null;
+    const h = this.houses.get(v.id);
+    if (h) { h.obj.scale.set(1, 1, 1); h.el.classList.remove('building', 'fresh'); }
+    this.puffs.mesh.visible = false;
+    this.cam.leaveVisit();
+  }
+  updateVisit(now) {
+    const v = this.visit, h = v && this.houses.get(v.id);
+    if (!h) return;
+    const u = Math.max(0, Math.min(1, (now - v.build0) / (v.build1 - v.build0)));
+    // 基礎から上へ伸び、最後に少しだけ弾む
+    const s = u < 0.8 ? 1 - Math.pow(1 - u / 0.8, 2.2) : 1 + 0.05 * Math.sin((u - 0.8) / 0.2 * Math.PI);
+    if (!this.still) h.obj.scale.set(1, Math.max(0.001, s), 1);
+    this.puffs.play(h.plot, u, this.still);
+    if (u >= 1 && h.el.classList.contains('building')) { h.el.classList.remove('building'); h.el.classList.add('fresh'); this.fire('built', v.id); }
+    if (now > v.end) this.endVisit();
   }
 
   // 現在地から少し先を見る進行方向
@@ -379,7 +457,8 @@ export class BoardView3D {
     const now = performance.now();
     const t = now / 1000;
     const L = this.L;
-    this.sea.userData.update(t);
+    if (!this.still && this.quality !== 'low') this.sea.userData.update(t);
+    if (this.visit) this.updateVisit(now);
     this.props.update(t);
     const st = this.state;
 
@@ -487,14 +566,6 @@ export class BoardView3D {
     this.sun.position.set(aim.x + 6, aim.y + 14, aim.z + 8);
     this.sun.target.position.copy(aim);
 
-    // 住宅の出現アニメーション
-    for (const h of this.houses.values()) {
-      const u = Math.min(1, (now - h.obj.userData.born) / 700);
-      const s = u < 1 ? 0.01 + (1 - Math.pow(1 - u, 3)) * 1.12 - Math.sin(u * Math.PI) * 0.1 : 1;
-      h.obj.scale.setScalar(s);
-      if (h.obj.userData.flag) h.obj.userData.flag.rotation.y = Math.sin(t * 3) * 0.3;
-    }
-
     this.renderer.render(this.scene, this.camera);
     this.updateLabels(cur);
 
@@ -503,7 +574,7 @@ export class BoardView3D {
     if (this.diagTimer > 0.25) {
       const d = this.diag();
       this.lastDiag = d;
-      if (cur && ['READY', 'FOLLOW', 'EVENT'].includes(this.cam.mode)) this.cam.adapt(d, this.diagTimer);
+      if (cur && !this.visit && ['READY', 'FOLLOW', 'EVENT'].includes(this.cam.mode)) this.cam.adapt(d, this.diagTimer);
       this.diagTimer = 0;
       this.fire('frame', d);
     }
@@ -569,6 +640,15 @@ export class BoardView3D {
         l.el.style.transform = `translate(${s.x.toFixed(1)}px, ${s.y.toFixed(1)}px) translate(-50%, -100%)`;
         l.el.style.opacity = String(Math.max(0, Math.min(1, (20 - d) / 6)));
       }
+    }
+    // 表札：近ければ「○○の家」、遠ければ小さな印だけ
+    for (const [id, h] of this.houses) {
+      const pos = new THREE.Vector3(h.plot.x, h.top + 0.12, h.plot.z), s = this.project(pos), d = camPos.distanceTo(pos), mine = this.visit && this.visit.id === id;
+      const vis = s.inFront && s.x > 0 && s.x < this.vw && s.y > 30 && s.y < this.vh && d < 30;
+      h.el.style.display = vis ? '' : 'none';
+      if (!vis) continue;
+      h.el.classList.toggle('far', d > 14 && !mine);
+      h.el.style.transform = `translate(${s.x.toFixed(1)}px, ${s.y.toFixed(1)}px) translate(-50%, -100%)`;
     }
     for (const el of this.forkLabels) {
       if (el.hidden) continue;
@@ -644,11 +724,34 @@ export class BoardView3D {
   dispose() {
     cancelAnimationFrame(this.raf);
     this.ro.disconnect();
+    this.scene.traverse((o) => { if (o.geometry) o.geometry.dispose(); const m = o.material; if (m) { if (m.map) m.map.dispose(); m.dispose(); } if (o.isInstancedMesh) o.dispose(); });
+    this.sun.shadow.map && this.sun.shadow.map.dispose();
     this.renderer.dispose();
-    this.scene.traverse((o) => { if (o.geometry) o.geometry.dispose(); });
     this.overlay.textContent = '';
     this.mount.removeChild(this.renderer.domElement);
   }
+}
+
+// 建築中の土ぼこりと紙ふぶき
+function makePuffs() {
+  const N = 26, mesh = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.05, 1), new THREE.MeshStandardMaterial({ roughness: 1 }), N), m = new THREE.Matrix4(), s = new THREE.Vector3();
+  const col = ['#efe6d2', '#efe6d2', '#f7d774', '#f28ba8', '#7cc6e0'];
+  for (let i = 0; i < N; i++) mesh.setColorAt(i, new THREE.Color(col[i % 5]));
+  mesh.visible = false; mesh.frustumCulled = false;
+  return {
+    mesh,
+    play(p, u, still) {
+      mesh.visible = !still && u > 0 && u < 1;
+      if (!mesh.visible) return;
+      for (let i = 0; i < N; i++) {
+        const dust = i % 5 < 2, a = i * 2.4, k = (u * (dust ? 2.6 : 1) + i * 0.13) % 1, r = dust ? 0.4 + k * 0.35 : 0.2 + k * 0.6;
+        const y = dust ? 0.04 + k * 0.12 : 0.5 + k * 1.1 - k * k * 1.1, z = dust ? 1.2 * (1 - k) : (u > 0.7 ? 0.45 * (1 - k) : 0.001);
+        m.makeRotationY(a).scale(s.setScalar(Math.max(0.001, z))).setPosition(p.x + Math.cos(a) * r, p.y + y, p.z + Math.sin(a) * r);
+        mesh.setMatrixAt(i, m);
+      }
+      mesh.instanceMatrix.needsUpdate = true;
+    }
+  };
 }
 
 export function webglAvailable() {

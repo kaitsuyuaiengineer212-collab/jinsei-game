@@ -211,7 +211,7 @@ async function resultScreen(watch, shot) {
     await host.waitForFunction(() => window.__jg.state.players.length === 4);
     await host.click('#btnStart');
     // ゲーム途中：家族を乗せた車がボードに並んでいる様子
-    await host.waitForFunction(() => window.__jg.state.players.some((p) => p.kids > 0) && window.__jg.state.players.some((p) => p.married), null, { timeout: 120000 });
+    await host.waitForFunction(() => window.__jg.state.phase === 'over' || (window.__jg.state.players.some((p) => p.kids > 0) && window.__jg.state.players.some((p) => p.married)), null, { timeout: 120000 });
     await shot(host, '17_host_family_cars');
     await shot(phone, '17_phone_family_cars');
     await host.waitForFunction(() => window.__jg.state.phase === 'over', null, { timeout: 120000 });

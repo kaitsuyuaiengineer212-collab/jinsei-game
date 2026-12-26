@@ -41,7 +41,7 @@ const ok = (m) => { passed++; console.log('  ✔ ' + m); };
   try {
     const host = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
     watch(host, 'host');
-    await host.goto(BASE + '/host3d');
+    await host.goto(BASE + '/host3d?board=kamakura-72-v1');
     await host.waitForFunction(() => window.__jg && window.__jg.state && window.__jg.view, null, { timeout: 20000 });
     const code = await host.evaluate(() => window.__jg.state.code);
     const st = () => host.evaluate(() => window.__jg.state);

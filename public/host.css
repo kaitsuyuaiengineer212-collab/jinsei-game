@@ -176,3 +176,8 @@ body.host { height: 100vh; overflow: hidden; }
 .rank-row .mn { font-size: 4.2vh; font-weight: 800; }
 .result .again { margin-top: 4vh; font-size: 3.4vh; padding: 1.6vh 4vw; position: relative; z-index: 2; opacity: 0; animation: fade-in 0.6s forwards; }
 @keyframes rank-in { from { opacity: 0; transform: translateY(3vh) scale(0.9); } to { opacity: 1; transform: none; } }
+/* 6人以上：見出しと「もう一回あそぶ」まで1画面に収める */
+.rank-list.many { gap: 0.7vh; }
+.rank-list.many .rank-row { padding: 0.35vh 2vw; border-radius: 1.4vh; }
+.rank-list.many .pcar { width: 9vh; height: 5.4vh; }
+.rank-list.many .rk { font-size: 3.4vh; } .rank-list.many .nm { font-size: 2.7vh; line-height: 1.25; } .rank-list.many .nm small { font-size: 1.7vh; } .rank-list.many .mn { font-size: 3.2vh; }

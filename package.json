@@ -6,9 +6,10 @@
   "private": true,
   "scripts": {
     "start": "node server.js",
-    "test": "node test/game72.test.js && node test/bot.js",
+    "test": "node test/life.test.js && node test/game72.test.js && node test/life-net.test.js && node test/bot.js",
     "e2e": "node test/e2e.js",
-    "build": "esbuild src/3d/entry.js --bundle --minify --format=iife --target=es2019 --outfile=public/dist/board3d.js --legal-comments=none"
+    "build": "esbuild src/3d/entry.js --bundle --minify --format=iife --target=es2019 --outfile=public/dist/board3d.js --legal-comments=none && esbuild src/3d/house-entry.js --bundle --minify --format=iife --target=es2019 --outfile=public/dist/house3d.js --legal-comments=none",
+    "test:life": "node test/e2e-life-edge.js && node test/e2e-life.js"
   },
   "engines": {
     "node": ">=18"

@@ -58,6 +58,7 @@
         showError(res ? res.error : '参加できませんでした');
         return;
       }
+      if (res.boardId === 'kamakura-72-v2') { J.store.set('jg_joined', res.code); J.store.set('jg_name', res.name); location.replace('/play?room=' + res.code); return; }
       showError('');
       retryCount = 0;
       $('#conn').hidden = true;

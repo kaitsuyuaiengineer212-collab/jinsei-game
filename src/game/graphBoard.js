@@ -6,9 +6,40 @@
 const fs = require('fs');
 const path = require('path');
 
-const EVENT_TYPES = ['start', 'money', 'talk', 'job', 'pay', 'fork', 'chance', 'training', 'house', 'maintenance', 'goal'];
+const EVENT_TYPES = ['start', 'money', 'talk', 'job', 'pay', 'fork', 'chance', 'training', 'house', 'maintenance', 'goal', 'card'];
 const isInt = (v) => Number.isInteger(v);
 const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
+
+// ルール第2版（ruleset: 'life'）の職業・カード・住宅・キャリア定義の検証
+function validateLife(def, E) {
+  const uniq = (list, n, name) => {
+    if (!Array.isArray(list) || list.length !== n) { E(`${name} が${n}件ではない`); return []; }
+    if (new Set(list.map((x) => x && x.id)).size !== n) E(`${name} のIDが重複`);
+    return list;
+  };
+  for (const j of uniq(def.jobs, 17, 'jobs')) {
+    const okPay = j.payType === 'fixed' ? isInt(j.fixedSalary) : j.payType === 'variable' && Array.isArray(j.payBands) && j.payBands.length === 3 && j.payBands.every(isInt);
+    if (!okPay) E(`職業 ${j.id}: 給与が不正`);
+    if (!j.name || !j.field || !j.iconKey || !j.ability || !j.ability.id || !j.ability.text) E(`職業 ${j.id}: 項目が足りない`);
+    if (j.ability && j.ability.limit !== null && !(isInt(j.ability.limit) && j.ability.limit > 0)) E(`職業 ${j.id}: 能力の上限が不正`);
+  }
+  const C = def.cards || {};
+  for (const c of uniq(C.types, 12, 'cards')) if (!c.name || !c.timing || !c.text || !(c.weight > 0)) E(`カード ${c.id}: 項目が足りない`);
+  if (C.handMax !== 3) E('手札の上限が3ではない');
+  const ids = new Set(def.tiles.map((t) => t.id));
+  for (const id of C.passGrantTiles || []) if (!ids.has(id)) E(`カード配布マス ${id} が存在しない`);
+  const K = def.career || {};
+  if (!Array.isArray(K.stages) || K.stages.length !== 4) E('キャリア段階が4つではない');
+  for (const k of ['promotion', 'license', 'training', 'jobChange', 'startup', 'sideJob', 'independent']) if (!K[k]) E(`career.${k} がない`);
+  const H = def.housing || {};
+  uniq(H.regions, 3, '住宅の地域'); uniq(H.grades, 3, '住宅の等級'); uniq(H.wallColors, 4, '外壁色'); uniq(H.roofColors, 4, '屋根色');
+  for (const r of H.regions || []) for (const g of H.grades || []) {
+    const v = H.prices && H.prices[r.id] && H.prices[r.id][g.id];
+    if (!v || !isInt(v.purchase) || !isInt(v.maintenance) || !isInt(v.resale)) E(`住宅 ${r.id}/${g.id}: 金額が不正`);
+  }
+  if (def.tiles.filter((t) => t.event && t.event.review).some((t) => !t.event.stop)) E('キャリア見直しマスが強制停止ではない');
+  if (!def.tiles.some((t) => t.event && t.event.review)) E('キャリア見直しマスがない');
+}
 
 // 起動時バリデータ。問題があればエラー文字列の配列を返す（空なら合格）
 function validateBoard(def) {
@@ -39,7 +70,7 @@ function validateBoard(def) {
       if (!isInt(ev.win) || !isInt(ev.lose)) E(`${t.id}: win/lose が整数ではない`);
       if (!(isInt(ev.threshold) && ev.threshold >= 1 && ev.threshold <= 10) && !['odd', 'even'].includes(ev.parity)) E(`${t.id}: chance 条件が不正`);
     }
-    if (ev.type === 'training' && !(isInt(ev.cost) && isInt(ev.salaryBonus) && isInt(ev.cap))) E(`${t.id}: training 値が不正`);
+    if (ev.type === 'training' && def.ruleset !== 'life' && !(isInt(ev.cost) && isInt(ev.salaryBonus) && isInt(ev.cap))) E(`${t.id}: training 値が不正`);
     if (ev.type === 'fork') {
       if (t.next.length !== 2) E(`${t.id}: 分岐の出辺が2本ではない`);
       const tos = (ev.options || []).map((o) => o && o.to);
@@ -53,10 +84,11 @@ function validateBoard(def) {
   if (!start) E('startTileId が存在しない');
   if (!goal) E('goalTileId が存在しない');
   if (!isInt(def.startMoney)) E('startMoney が整数ではない');
-  if (!Array.isArray(def.jobs) || def.jobs.length !== 10) E('jobs が10件ではない');
+  if (def.ruleset === 'life') validateLife(def, E);
+  else if (!Array.isArray(def.jobs) || def.jobs.length !== 10) E('jobs が10件ではない');
   const H = def.housing || {};
   if (!Array.isArray(H.regions) || !H.regions.length || !Array.isArray(H.grades) || !H.grades.length) E('housing が不正');
-  for (const g of H.grades || []) if (!isInt(g.purchase) || !isInt(g.resale) || !isInt(g.maintenance)) E(`住宅 ${g.id}: 金額が不正`);
+  for (const g of (def.ruleset === 'life' ? [] : H.grades || [])) if (!isInt(g.purchase) || !isInt(g.resale) || !isInt(g.maintenance)) E(`住宅 ${g.id}: 金額が不正`);
   if (!Array.isArray(def.finishBonus) || !def.finishBonus.every(isInt)) E('finishBonus が不正');
   if (errs.length || !start || !goal) return errs;
 
@@ -170,7 +202,7 @@ class GraphBoard {
 const BOARD_DIR = path.join(__dirname, '..', '..', 'public', 'shared', 'boards');
 const registry = new Map();
 function loadBoards() {
-  for (const f of ['kamakura-72-v1.json']) {
+  for (const f of ['kamakura-72-v1.json', 'kamakura-72-v2.json']) {
     try {
       const def = JSON.parse(fs.readFileSync(path.join(BOARD_DIR, f), 'utf8'));
       const errs = validateBoard(def);

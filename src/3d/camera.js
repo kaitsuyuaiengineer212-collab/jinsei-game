@@ -22,11 +22,14 @@ export class CameraController {
     this.pitchNow = 59;
     this.yawTarget = 0;
     this.target = new THREE.Vector3();
+    this.carPos = new THREE.Vector3();
+    this.carYaw = 0;
     this.smoothAim = new THREE.Vector3();
     this.manual = { yaw: 0, pitch: 0, dist: 0, active: false };
     this.tween = null;
     this.mode = 'LOBBY';
     this.initialized = false;
+    this.ov = null; // 住宅の建築を見に行く間だけの視点
     camera.fov = this.fov;
     camera.near = 0.1;
     camera.far = 160;
@@ -35,6 +38,8 @@ export class CameraController {
 
   // 追従対象（車の表示座標）と、進行方向（水平の単位ベクトル）
   setTarget(pos, forward) {
+    this.carPos.copy(pos);
+    if (this.ov) { if (forward) this.carYaw = Math.atan2(forward.x, forward.z); return; }
     this.target.copy(pos);
     if (forward) this.yawTarget = Math.atan2(forward.x, forward.z);
   }
@@ -46,7 +51,25 @@ export class CameraController {
     if (instant || !this.initialized) { this.snap(); return; }
     const from = this.smoothAim.clone();
     const dur = far ? 950 : 560;
-    this.tween = { t0: performance.now(), dur, from, fromYaw: this.yaw, far };
+    this.tween = { t0: performance.now(), dur, from, fromYaw: this.yaw, fromD: this.distNow, fromP: this.pitchNow, far };
+  }
+
+  get D() { return this.ov ? this.ov.dist : this.dist; }
+  get P() { return this.ov ? this.ov.pitch : this.pitch; }
+  get K() { return this.ov ? 0 : this.lookK; }
+  goVisit(pos, forward, dist, pitch) {
+    this.resetManual();
+    this.ov = { dist, pitch };
+    this.target.copy(pos);
+    this.yawTarget = Math.atan2(forward.x, forward.z);
+    this.tween = { t0: performance.now(), dur: 900, from: this.smoothAim.clone(), fromYaw: this.yaw, fromD: this.distNow, fromP: this.pitchNow, far: true };
+  }
+  leaveVisit() {
+    if (!this.ov) return;
+    this.ov = null;
+    this.target.copy(this.carPos);
+    this.yawTarget = this.carYaw;
+    this.tween = { t0: performance.now(), dur: 900, from: this.smoothAim.clone(), fromYaw: this.yaw, fromD: this.distNow, fromP: this.pitchNow, far: true };
   }
 
   resetManual() { this.manual = { yaw: 0, pitch: 0, dist: 0, active: false }; }
@@ -95,18 +118,20 @@ export class CameraController {
       const e = u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
       this.yaw = tw.fromYaw + wrap(yawGoal - tw.fromYaw) * e;
       const bump = tw.far ? Math.sin(u * Math.PI) * 3 : Math.sin(u * Math.PI) * 0.8;
-      this.distNow = this.dist + bump;
-      const goal = this.pose(this.target, this.yaw, this.distNow, this.pitch, this.lookK);
+      // 距離・俯角も、いまの値からなめらかにつなぐ
+      this.distNow = (tw.fromD == null ? this.D : tw.fromD + (this.D - tw.fromD) * e) + bump;
+      this.pitchNow = tw.fromP == null ? this.P : tw.fromP + (this.P - tw.fromP) * e;
+      const goal = this.pose(this.target, this.yaw, this.distNow, this.pitchNow, this.K);
       const aim = tw.from.clone().lerp(goal.aim, e);
       const pos = aim.clone();
-      const th = this.pitch * D2R;
+      const th = this.pitchNow * D2R;
       const f = new THREE.Vector3(Math.sin(this.yaw), 0, Math.cos(this.yaw));
       pos.addScaledVector(f, -this.distNow * Math.cos(th));
       pos.y += this.distNow * Math.sin(th);
       this.camera.position.copy(pos);
       this.smoothAim.copy(aim);
       this.camera.lookAt(aim);
-      if (u >= 1) { this.tween = null; this.yawVel = 0; this.pitchNow = this.pitch; this.lookKNow = this.lookK; }
+      if (u >= 1) { this.tween = null; this.yawVel = 0; this.pitchNow = this.P; this.lookKNow = this.K; }
       return;
     }
     // yaw：臨界減衰のばね（急に回り始めず、急に止まらない）。最大 70°/s
@@ -117,10 +142,10 @@ export class CameraController {
     this.yawVel = Math.max(-maxV, Math.min(maxV, this.yawVel));
     this.yaw = wrap(this.yaw + this.yawVel * dt);
     // 距離・lookahead もなめらかに
-    const distGoal = this.dist + this.manual.dist;
+    const distGoal = this.D + this.manual.dist;
     this.distNow += (distGoal - this.distNow) * (1 - Math.exp(-2.5 * dt));
-    this.lookKNow += (this.lookK - this.lookKNow) * (1 - Math.exp(-2 * dt));
-    const pitch = this.pitch + this.manual.pitch;
+    this.lookKNow += (this.K - this.lookKNow) * (1 - Math.exp(-2 * dt));
+    const pitch = this.P + this.manual.pitch;
     this.pitchNow += (pitch - this.pitchNow) * (1 - Math.exp(-8 * dt));
     // 注視点：12 s^-1 の追従。カメラ位置は注視点から幾何的に決める（位置と注視点が別々に揺れない）
     const { aim } = this.pose(this.target, this.yaw, this.distNow, this.pitchNow, this.lookKNow);
@@ -134,7 +159,7 @@ export class CameraController {
 
   // 画面内の車の位置・見えているマス数から、lookahead と距離をゆっくり補正（ヒステリシスつき）
   adapt(diag, dt) {
-    if (this.manual.active || this.tween || !diag) return;
+    if (this.manual.active || this.tween || this.ov || !diag) return;
     if (diag.carY != null) {
       if (diag.carY < 0.63) this.lookK = Math.min(0.3, this.lookK + 0.05 * dt);
       else if (diag.carY > 0.73) this.lookK = Math.max(0.04, this.lookK - 0.05 * dt);

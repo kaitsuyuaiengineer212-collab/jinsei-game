@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { PLATE_TOP } from './layout.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import { gableRoofGeo, gableFillGeo, broadleafGeo } from './models.js';
+import { bakeGroup } from './models.js';
 
 const lam = (c, o = {}) => new THREE.MeshLambertMaterial(Object.assign({ color: c, flatShading: true }, o));
 
@@ -26,7 +26,6 @@ function getShadowTex() {
 export function makeCar(color) {
   const g = new THREE.Group();
   const body = new THREE.Group();
-  g.add(body);
   const paint = new THREE.MeshStandardMaterial({ color, roughness: 0.32, metalness: 0.15 });
   const dark = new THREE.MeshStandardMaterial({ color: '#262c33', roughness: 0.7 });
   const glass = new THREE.MeshStandardMaterial({ color: '#9fd3f0', roughness: 0.08, metalness: 0.4 });
@@ -73,15 +72,18 @@ export function makeCar(color) {
     c.position.set(x, 0.075, z);
     body.add(w, c);
   }
-  body.traverse((o) => { if (o.isMesh) { o.castShadow = true; } });
+  const baked = bakeGroup(body);
+  body.clear();
+  body.add(baked);
   // 接地影
   const sh = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.86), new THREE.MeshBasicMaterial({ map: getShadowTex(), transparent: true, depthWrite: false }));
   sh.rotation.x = -Math.PI / 2;
   sh.position.y = 0.006;
   sh.renderOrder = 3;
   g.add(sh);
+  g.add(body);
   body.scale.setScalar(0.92);
-  g.userData = { body, paint };
+  g.userData = { body };
   return g;
 }
 
@@ -109,41 +111,5 @@ export function makeArrow(color = '#ffffff') {
   m.castShadow = true;
   return m;
 }
-
-// 購入住宅（グレード別の独自モデル）：丸みのある壁・軒の出のある屋根・窓・庭木・プレイヤー色の旗
-export function makeHouse(gradeId, color, regionId) {
-  const g = new THREE.Group();
-  const roofC = { west: '#3e5470', tebiro: '#7a4a36', yama: '#46604a' }[regionId] || '#555';
-  const wallM = sm('#fbf6ea'), roofM = sm(roofC), glassM = sm('#3a5066', { roughness: 0.12, metalness: 0.4 }), doorM = sm('#6a4a33');
-  const add = (geo, m, x, y, z, ry = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.rotation.y = ry; o.castShadow = true; o.receiveShadow = true; g.add(o); return o; };
-  const block = (w, h, d, x, z, rh) => {
-    add(new RoundedBoxGeometry(w, h, d, 3, 0.04), wallM, x, h / 2, z);
-    add(gableRoofGeo().scale(d + 0.12, rh, w + 0.1), roofM, x, h - 0.01, z, Math.PI / 2);
-    add(gableFillGeo().scale(d - 0.02, rh * 0.86, w - 0.02), wallM, x, h - 0.01, z, Math.PI / 2);
-    for (const s of [-0.25, 0.25]) add(new RoundedBoxGeometry(w * 0.2, h * 0.26, 0.02, 1, 0.006), glassM, x + w * s, h * 0.6, z + d / 2 + 0.005);
-  };
-  if (gradeId === 'compact') {
-    block(0.46, 0.32, 0.4, 0, 0, 0.2);
-    add(new RoundedBoxGeometry(0.08, 0.15, 0.02, 1, 0.006), doorM, 0, 0.075, 0.205);
-  } else if (gradeId === 'standard') {
-    block(0.56, 0.48, 0.46, 0, 0, 0.24);
-    block(0.26, 0.24, 0.22, 0.28, 0.24, 0.12);
-    add(new RoundedBoxGeometry(0.09, 0.17, 0.02, 1, 0.006), doorM, -0.1, 0.085, 0.235);
-  } else {
-    block(0.66, 0.56, 0.5, -0.04, -0.04, 0.27);
-    block(0.34, 0.32, 0.3, 0.24, 0.26, 0.16);
-    add(new RoundedBoxGeometry(0.1, 0.19, 0.02, 1, 0.006), doorM, -0.18, 0.095, 0.215);
-    for (const [x, z] of [[-0.32, 0.3], [0.36, -0.3]]) {
-      add(new THREE.CylinderGeometry(0.012, 0.018, 0.12, 6), sm('#7d5c40'), x, 0.06, z);
-      add(broadleafGeo(3).scale(0.1, 0.09, 0.1), sm('#5f9e4e'), x, 0.17, z);
-    }
-  }
-  // プレイヤー色の旗
-  const pole = add(new THREE.CylinderGeometry(0.012, 0.012, 0.5, 10), sm('#eeeeee', { metalness: 0.5, roughness: 0.3 }), -0.3, 0.25, 0.28);
-  const flag = add(new RoundedBoxGeometry(0.16, 0.1, 0.012, 1, 0.005), sm(color), -0.22, 0.44, 0.28);
-  g.userData = { pole, flag };
-  return g;
-}
-function sm(c, o = {}) { return new THREE.MeshStandardMaterial(Object.assign({ color: c, roughness: 0.75 }, o)); }
 
 export { PLATE_TOP };

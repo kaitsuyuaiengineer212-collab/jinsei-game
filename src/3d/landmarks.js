@@ -4,12 +4,14 @@
  *   北鎌倉の寺・学校
  */
 import * as THREE from 'three';
-import { std, rbox, place, merge, hipRoofGeo, gableRoofGeo, gableFillGeo, curvedRoofGeo, toriiGroup, clockTexture, fieldTexture, broadleafGeo, pineGeo, trunkGeo } from './models.js';
+import { std, rbox as rbox0, place, merge, hipRoofGeo, gableRoofGeo, gableFillGeo, curvedRoofGeo, toriiGroup, clockTexture, fieldTexture, broadleafGeo, pineGeo, trunkGeo } from './models.js';
 
 const C = {
   cream: '#f1e8d4', white: '#f7f5ef', vermilion: '#d4452f', copper: '#4d8a76', tile: '#474b52',
-  wood: '#7a4f33', stone: '#bdb6a6', glass: '#33495e', bronze: '#5f8a78', brick: '#7a3e33'
+  wood: '#7a4f33', stone: '#bdb6a6', glass: '#5a83a0', bronze: '#5f8a78', brick: '#7a3e33'
 };
+// 小さな部品は面取りを1段にして軽くする
+const rbox = (w, h, d, r) => (Math.max(w, h, d) > 0.7 && Math.min(w, h, d) > 0.2 ? rbox0(w, h, d, r, 2) : Math.min(w, h, d) < 0.045 ? new THREE.BoxGeometry(w, h, d) : rbox0(w, h, d, r, 1));
 const M = new Map();
 function mat(color, o) {
   const k = color + JSON.stringify(o || {});
@@ -84,7 +86,7 @@ export function buildLandmarks(env) {
     add(rbox(0.55, 0.025, 1.4, 0.01), '#cfc9bb', px, H(px, pz) + 0.012, pz, ry);
     add(rbox(0.16, 0.16, 0.5, 0.05), '#ffffff', px - 0.05, H(px, pz) + 0.1, pz + 0.35, ry);
     add(rbox(0.162, 0.05, 0.5, 0.02), '#2f9a5e', px - 0.05, H(px, pz) + 0.06, pz + 0.35, ry);
-    for (const dz of [-0.3, -0.5]) add(rbox(0.1, 0.08, 0.18, 0.03), '#f2c230', px + 0.1, H(px, pz) + 0.05, pz + dz, ry);
+    for (const dz of [-0.3, -0.55]) add(rbox(0.1, 0.08, 0.18, 0.03), '#f2c230', px + 0.1, H(px, pz) + 0.05, pz + dz, ry);
     tree(px + 0.15, pz + 0.05, 0.13);
     occupy(cx, cz, 1.25); occupy(px, pz, 0.6);
     label('鎌倉駅', cx, y + 1.5, cz);
@@ -92,7 +94,7 @@ export function buildLandmarks(env) {
 
   // ===== 西鎌倉駅：懸垂式モノレールの高架駅（かまぼこ屋根のホーム） =====
   {
-    const cx = -13.0, cz = 3.8;
+    const cx = -14.3, cz = 5.0; // T00・T53 のマスを隠さない位置
     const by = env.monoY(cx, cz);
     const d = env.monoDir(cx, cz);
     const ry = Math.atan2(d.x, d.z);
@@ -261,9 +263,23 @@ export function buildLandmarks(env) {
   {
     const x = -6.6, z = -18.4;
     const y = H(x, z);
-    add(rbox(3.0, 0.7, 0.9, 0.08), C.white, x, y + 0.35, z, 0.05);
-    for (let k = 0; k < 2; k++) add(rbox(3.02, 0.12, 0.92, 0.03), C.glass, x, y + 0.2 + k * 0.28, z, 0.05, { roughness: 0.2, metalness: 0.3 });
-    add(rbox(3.2, 0.06, 1.05, 0.03), '#5d7f9e', x, y + 0.73, z, 0.05);
+    // 駅ビル：低層の横長の棟＋高い棟＋ガラスの吹き抜け、屋上庭園、駅前のひさし
+    const W = frame(x, z, 0.05), part = (geo, c, lx, ly, lz) => { const [a, b] = W(lx, lz); return add(geo, c, a, y + ly, b, 0.05); };
+    part(rbox(2.3, 0.62, 0.86, 0.04), '#f3ede0', -0.35, 0.31, 0);
+    part(rbox(0.95, 1.2, 0.9, 0.04), '#f7f3ea', 1.05, 0.6, 0);
+    part(rbox(0.36, 0.86, 0.94, 0.03), '#7fb0c8', 0.42, 0.43, 0);
+    for (let f = 0; f < 3; f++) part(rbox(2.0, 0.09, 0.88, 0.01), '#6d95b0', -0.45, 0.14 + f * 0.19, 0);
+    for (let f = 0; f < 5; f++) part(rbox(0.74, 0.09, 0.92, 0.01), '#6d95b0', 1.05, 0.2 + f * 0.2, 0);
+    part(rbox(0.97, 0.05, 0.93, 0.01), '#c8683f', 1.05, 1.13, 0);
+    part(rbox(2.36, 0.05, 0.92, 0.02), '#cfd2cd', -0.35, 0.64, 0);
+    part(rbox(1.5, 0.03, 0.56, 0.01), '#8fbf6a', -0.55, 0.675, 0);
+    for (const [lx, lz] of [[-1.1, 0.1], [-0.7, -0.12], [-0.3, 0.12], [0.05, -0.08]]) part(broadleafGeo(1).scale(0.09, 0.08, 0.09), '#5f9e4e', lx, 0.75, lz);
+    part(rbox(1.0, 0.06, 0.95, 0.02), '#b9bfc2', 1.05, 1.22, 0); part(rbox(0.34, 0.16, 0.4, 0.02), '#a9b1b5', 1.12, 1.32, 0);
+    part(rbox(2.5, 0.035, 0.3, 0.015), '#4f7f9c', -0.2, 0.3, 0.55);
+    for (const lx of [-1.3, -0.6, 0.1, 0.8]) part(new THREE.CylinderGeometry(0.014, 0.014, 0.3, 8), '#8b9296', lx, 0.15, 0.67);
+    part(rbox(0.7, 0.14, 0.03, 0.01), '#2f7d74', -0.35, 0.52, 0.45);
+    // 駅前のバス乗り場
+    for (const k of [-0.7, 0.05]) { const [a, b] = W(k, 1.0); add(rbox(0.46, 0.15, 0.15, 0.03), '#ffffff', a, H(a, b) + 0.1, b, 0.05); add(rbox(0.42, 0.05, 0.155, 0.01), '#5c6f7e', a, H(a, b) + 0.13, b, 0.05); add(rbox(0.45, 0.03, 0.156, 0.01), '#d8662b', a, H(a, b) + 0.06, b, 0.05); }
     // ホームと電車（線路沿い）
     for (const [pz, cz2] of [[-19.62, '#e7e1d2']]) {
       add(rbox(4.2, 0.09, 0.22, 0.03), '#c9c4b8', -7.2, H(-7.2, pz) + 0.05, pz, 0.03);
@@ -318,6 +334,15 @@ export function buildLandmarks(env) {
       add(curvedRoofGeo(0.42, 0.78, 0.22), C.tile, gx, gy + 0.57, gz, ry + Math.PI / 2);
       occupy(gx, gz, 0.5);
     }
+    // 参道の石段（地面の傾きに沿って、道の手前まで）
+    for (let i = 0, d = gate ? 1.62 : 0.66; i < 16; i++, d += 0.15) {
+      const [sx, sz] = W(0, d);
+      if (L.nearestPath(sx, sz).d < 0.74) break;
+      const sy = H(sx, sz);
+      add(rbox(0.6, 0.09, 0.165, 0.01), i % 2 ? '#c9c4b6' : '#b5b0a3', sx, sy + 0.035, sz, ry);
+      for (const e of [-0.35, 0.35]) { const [ex, ez] = W(e, d); add(rbox(0.07, 0.14, 0.17, 0.01), '#9c988c', ex, H(ex, ez) + 0.05, ez, ry); }
+      occupy(sx, sz, 0.4);
+    }
     occupy(x, z, 0.85);
     if (name) label(name, x, y + 1.3, z);
   };
@@ -325,14 +350,19 @@ export function buildLandmarks(env) {
   temple(2.6, -10.2, -0.3, null, false);
 
   // ===== 学校（窓の帯のある校舎＋グラウンド） =====
-  const school = (x, z, ry, name, fieldOff) => {
+  const school = (x, z, ry, name, fieldOff, roofC = '#5f8fa0', treeC = '#f3b9c9') => {
     const y = H(x, z);
     const W = frame(x, z, ry);
-    add(rbox(2.0, 0.66, 0.6, 0.05), '#f2ede2', x, y + 0.33, z, ry);
+    add(rbox(2.0, 0.7, 0.6, 0.03), '#f7f1e2', x, y + 0.31, z, ry);
+    // 体育館（かまぼこ屋根）・時計・プール・校門の桜
+    { const [gx, gz] = W(-1.28, 0.05), gy = H(gx, gz); add(rbox(0.5, 0.36, 0.7, 0.03), '#efe6d2', gx, gy + 0.18, gz, ry); const v = new THREE.CylinderGeometry(0.29, 0.29, 0.76, 20, 1, false, 0, Math.PI); v.rotateZ(Math.PI / 2); v.rotateY(Math.PI / 2); v.scale(1, 0.5, 1); add(v, roofC, gx, gy + 0.35, gz, ry); occupy(gx, gz, 0.45); }
+    { const [cx2, cz2] = W(0.75, 0.19); const cf = add(new THREE.CylinderGeometry(0.075, 0.075, 0.02, 20).rotateX(Math.PI / 2), '#ffffff', cx2, y + 0.77, cz2, ry); cf.name = 'clock'; add(rbox(0.012, 0.05, 0.024, 0.003), '#333b42', ...(() => { const [a, b] = W(0.75, 0.195); return [a, y + 0.79, b]; })(), ry); }
+    for (const lx of [-0.8, -0.45, 0.35]) { const [tx, tz] = W(lx, 0.52); if (L.nearestPath(tx, tz).d > 0.75) tree(tx, tz, 0.13, treeC); }
     for (let f = 0; f < 3; f++) {
       for (const s of [-1, 1]) { const [wx, wz] = W(0, s * 0.302); add(rbox(1.8, 0.07, 0.01, 0.004), C.glass, wx, y + 0.14 + f * 0.19, wz, ry, { roughness: 0.2, metalness: 0.2 }); }
     }
-    add(rbox(2.06, 0.05, 0.66, 0.02), '#9aa3a8', x, y + 0.68, z, ry);
+    add(rbox(2.06, 0.05, 0.66, 0.02), roofC, x, y + 0.68, z, ry);
+    add(rbox(1.84, 0.02, 0.5, 0.01), '#d9dbd3', x, y + 0.71, z, ry);
     { const [tx, tz] = W(0.75, 0); add(rbox(0.3, 0.86, 0.36, 0.04), '#f2ede2', tx, H(tx, tz) + 0.43, tz, ry); }
     if (fieldOff) {
       const [fx, fz] = W(fieldOff[0], fieldOff[1]);
@@ -346,10 +376,10 @@ export function buildLandmarks(env) {
     occupy(x, z, 1.15);
     label(name, x, y + 1.35, z);
   };
-  school(-14.3, -4.3, 0.35, '西鎌倉小学校', [0.3, 1.25]);
-  school(-14.6, -7.6, -0.2, '手広中学校', [0.2, -1.35]);
-  school(-14.7, 7.0, 0.25, '鎌倉高校', null);
-  school(-8.4, 5.2, 0.05, '七里ガ浜高校', [0.1, -1.25]);
+  school(-14.3, -4.3, 0.35, '西鎌倉小学校', [0.3, 1.25], '#7d9c6a');
+  school(-14.6, -7.6, -0.2, '手広中学校', [0.2, -1.35], '#b77a55', '#6fb257');
+  school(-14.7, 7.0, 0.25, '鎌倉高校', null, '#4a86a5', '#5aa24d');
+  school(-8.4, 5.2, 0.05, '七里ガ浜高校', [0.1, -1.25], '#3f86a3', '#5aa24d');
   label('手広交差点', -7.7, H(-7.7, -11.6) + 0.9, -11.6);
   label('稲村ヶ崎', -3.5, H(-3.5, 11.2) + 1.0, 11.2);
   label('由比ヶ浜', 0.8, 0.9, 10.9);

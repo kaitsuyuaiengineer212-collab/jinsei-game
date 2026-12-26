@@ -6,10 +6,9 @@ import { coastZ, rawHeight, ZONE_SEASON_GRASS, smoothstep, rng } from './layout.
 
 const C = (hex) => new THREE.Color(hex);
 const AUTUMN_FOREST = C('#9c7a3c');
-const FOREST = C('#4f9446');
-const FOREST_SPRING = C('#5c9c4a');
+const FOREST_SPRING = C('#6da055');
 const ROCK = C('#a69a82');
-const SAND = C('#eedc9f');
+const SAND = C('#f0dfae');
 const WET_SAND = C('#d8c48a');
 const SEABED = C('#7cc0bd');
 const PAVE = C('#c9c6bb');
@@ -89,21 +88,29 @@ export function buildTerrain(L, opts = {}) {
     }
     col[k * 3] = tmp.r; col[k * 3 + 1] = tmp.g; col[k * 3 + 2] = tmp.b;
   }
-  const idx = [];
-  for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
-    const a = j * (nx + 1) + i, b = a + 1, c = a + nx + 1, d = c + 1;
-    idx.push(a, c, b, b, c, d);
-  }
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
-  geo.setIndex(idx);
-  geo.computeVertexNormals();
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0 });
-  const mesh = new THREE.Mesh(geo, mat);
-  mesh.receiveShadow = true;
-  mesh.name = 'terrain';
-  return mesh;
+  const pa = new THREE.BufferAttribute(pos, 3), ca = new THREE.BufferAttribute(col, 3), nor = new Float32Array(pos.length);
+  for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) {
+    const gx = (Y(i + 1, j) - Y(i - 1, j)) / (2 * step), gz = (Y(i, j + 1) - Y(i, j - 1)) / (2 * step), l = Math.hypot(gx, 1, gz), k = (j * (nx + 1) + i) * 3;
+    nor[k] = -gx / l; nor[k + 1] = 1 / l; nor[k + 2] = -gz / l;
+  }
+  const na = new THREE.BufferAttribute(nor, 3), group = new THREE.Group(), C2 = 28; // 28升ごとに分ける
+  group.name = 'terrain';
+  for (let cj = 0; cj < nz; cj += C2) for (let ci = 0; ci < nx; ci += C2) {
+    const idx = [], box = new THREE.Box3(), v = new THREE.Vector3();
+    for (let j = cj; j < Math.min(nz, cj + C2); j++) for (let i = ci; i < Math.min(nx, ci + C2); i++) {
+      const a = j * (nx + 1) + i, b = a + 1, c = a + nx + 1, d = c + 1;
+      idx.push(a, c, b, b, c, d);
+      box.expandByPoint(v.fromArray(pos, a * 3)); box.expandByPoint(v.fromArray(pos, d * 3));
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', pa); geo.setAttribute('normal', na); geo.setAttribute('color', ca); geo.setIndex(idx);
+    geo.boundingSphere = box.getBoundingSphere(new THREE.Sphere());
+    const m = new THREE.Mesh(geo, mat);
+    m.receiveShadow = true;
+    group.add(m);
+  }
+  return group;
 }
 
 function hash(x, z) {
@@ -122,10 +129,10 @@ function noise(x, z) {
 export function buildSea() {
   const { x0, x1 } = TERRAIN_BOUNDS;
   const w = x1 - x0 + 40, d = 34;
-  const geo = new THREE.PlaneGeometry(w, d, 110, 50);
+  const geo = new THREE.PlaneGeometry(w, d, 100, 44);
   geo.rotateX(-Math.PI / 2);
   geo.translate((x0 + x1) / 2, 0, 8 + d / 2);
-  const base = geo.attributes.position.array.slice();
+  const base = geo.attributes.position.array;
   const col = new Float32Array(geo.attributes.position.count * 3);
   const shallow = C('#5fc4cf'), deep = C('#1f6f9a'), tmp = new THREE.Color();
   for (let i = 0; i < geo.attributes.position.count; i++) {
@@ -135,7 +142,22 @@ export function buildSea() {
     col[i * 3] = tmp.r; col[i * 3 + 1] = tmp.g; col[i * 3 + 2] = tmp.b;
   }
   geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
-  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, transparent: true, opacity: 0.88, roughness: 0.25, metalness: 0.05 });
+  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, transparent: true, opacity: 0.9, roughness: 0.5, metalness: 0 });
+  const uT = { value: 0 };
+  mat.onBeforeCompile = (sh) => {
+    sh.uniforms.uT = uT;
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uT;\nvarying vec2 vSea;')
+      .replace('#include <beginnormal_vertex>', `vec3 objectNormal = normalize(vec3(-(0.024 * cos(position.x * 0.8 + uT * 0.9) + 0.0075 * cos(position.z * 1.1 - uT * 0.7 + position.x * 0.3)), 1.0, -0.0275 * cos(position.z * 1.1 - uT * 0.7 + position.x * 0.3)));`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+        vSea = position.xz;
+        transformed.y += 0.03 * sin(position.x * 0.8 + uT * 0.9) + 0.025 * sin(position.z * 1.1 - uT * 0.7 + position.x * 0.3);`);
+    // 沖の細い波の筋（独自の簡単な模様）
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uT;\nvarying vec2 vSea;')
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        float w1 = sin(vSea.y * 5.0 + 1.3 * sin(vSea.x * 0.9 + uT * 0.25) - uT * 0.9);
+        float w2 = sin(vSea.x * 1.7 + vSea.y * 0.6 + uT * 0.2) * sin(vSea.x * 0.53 - 1.7);
+        diffuseColor.rgb += 0.16 * smoothstep(0.93, 1.0, w1) * smoothstep(0.25, 0.8, w2);`);
+  };
   const mesh = new THREE.Mesh(geo, mat);
   mesh.name = 'sea';
   mesh.receiveShadow = true;
@@ -145,18 +167,13 @@ export function buildSea() {
     for (let x = x0 - 10; x <= x1 + 10; x += 0.4) pts.push(new THREE.Vector3(x, 0.03, coastZ(x) + off));
     const fg = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 400, k ? 0.035 : 0.06, 6, false);
     fg.scale(1, 0.25, 1);
+    fg.translate(0, 0.02, 0);
     const f = new THREE.Mesh(fg, new THREE.MeshBasicMaterial({ color: 0xf4fbff, transparent: true, opacity: 0.85, depthWrite: false }));
     mesh.add(f);
     return f;
   });
   mesh.userData.update = (t) => {
-    const p = geo.attributes.position.array;
-    for (let i = 0; i < p.length; i += 3) {
-      const x = base[i], z = base[i + 2];
-      p[i + 1] = 0.03 * Math.sin(x * 0.8 + t * 0.9) + 0.025 * Math.sin(z * 1.1 - t * 0.7 + x * 0.3);
-    }
-    geo.attributes.position.needsUpdate = true;
-    geo.computeVertexNormals();
+    uT.value = t;
     foams.forEach((f, k) => {
       const ph = t * 0.6 + k * 1.7;
       f.position.z = Math.sin(ph) * 0.12;

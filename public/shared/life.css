@@ -1,0 +1,62 @@
+/* ルール第2版の表示部品（スマホ・大画面で共通）。文字は暗色、地は明るい色で、比率4.5:1以上を保つ */
+.jgi { display: block; width: 100%; height: 100%; }
+.jgi.inl { display: inline-block; width: 1.15em; height: 1.15em; vertical-align: -0.2em; }
+
+.jobcard {
+  --cat: #2f6fb0; --tint: #e6f0fa;
+  display: flex; flex-direction: column; background: #fffdf6; color: #1f2a37; border-radius: 1em; overflow: hidden;
+  border: 0.18em solid var(--cat); text-align: left; font-size: 1rem;
+}
+.jobcard header { background: var(--cat); color: #fff; padding: 0.5em 0.8em 0.55em; display: flex; flex-direction: column; line-height: 1.25; }
+.jc-field { font-size: 0.78em; font-weight: 700; }
+.jc-name { font-size: 1.35em; font-weight: 800; }
+.jc-art { background: var(--tint); display: flex; justify-content: center; padding: 0.6em; }
+.jc-art .jgi { width: 5.6em; height: 5.6em; }
+.jc-pay { display: flex; align-items: center; justify-content: space-between; gap: 0.6em; padding: 0.5em 0.8em; border-bottom: 2px dashed #e5dfcd; }
+.jc-type { font-size: 0.82em; font-weight: 800; color: var(--cat); border: 2px solid var(--cat); border-radius: 0.5em; padding: 0.05em 0.5em; white-space: nowrap; }
+.jc-pay b { font-size: 1.5em; font-weight: 800; }
+.jc-pay small { font-size: 0.75rem; font-weight: 700; margin-left: 0.15em; }
+.jc-bands { display: flex; align-items: flex-end; gap: 0.6em; }
+.jc-bands span { display: flex; flex-direction: column; align-items: center; line-height: 1.15; }
+.jc-bands i { font-style: normal; font-size: 0.68em; font-weight: 700; color: #56606e; }
+.jc-bands b { font-size: 1.2em; }
+.jc-ability { padding: 0.55em 0.8em 0.7em; }
+.jc-ability > b { display: block; border-left: 0.3em solid var(--cat); padding-left: 0.5em; font-size: 1.02em; font-weight: 800; }
+.jc-ability p { margin: 0.25em 0 0.4em; font-size: 0.9em; font-weight: 700; line-height: 1.45; }
+.jc-limit { display: inline-block; font-size: 0.78em; font-weight: 800; background: var(--tint); color: #1f2a37; border-radius: 999px; padding: 0.12em 0.8em; }
+.cat-business { --cat: #a3541c; --tint: #fdeedd; }
+.cat-medical { --cat: #b93350; --tint: #fde6ea; }
+.cat-edu { --cat: #2b7156; --tint: #e0f4ea; }
+.cat-law { --cat: #7b5a12; --tint: #faf0d3; }
+.cat-creative { --cat: #a3327a; --tint: #fce6f4; }
+.cat-stage { --cat: #7a40a8; --tint: #f2e7fb; }
+.cat-digital { --cat: #c23b2a; --tint: #fde7e3; }
+.cat-sports { --cat: #25638f; --tint: #e2f0fa; }
+.cat-craft { --cat: #9a4a12; --tint: #fff0da; }
+.cat-space { --cat: #35459a; --tint: #e7eafb; }
+.cat-finance { --cat: #1c6d63; --tint: #ddf3ef; }
+
+.hcard { --k: #2f6fb0; --kt: #e6f0fa; display: flex; gap: 12px; background: #fffdf6; color: #1f2a37; border-radius: 16px; border: 2px solid var(--k); padding: 12px; text-align: left; }
+.hc-art { width: 64px; height: 64px; flex: none; background: var(--kt); border-radius: 12px; padding: 6px; }
+.hc-body { flex: 1; min-width: 0; }
+.hc-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.hc-head b { font-size: 16px; font-weight: 800; }
+.hc-kind { font-size: 11.5px; font-weight: 800; background: var(--k); color: #fff; border-radius: 999px; padding: 1px 9px; }
+.hcard p { margin: 4px 0 0; font-size: 14px; font-weight: 700; line-height: 1.5; }
+.hcard .hc-when { font-size: 12.5px; color: #4d5866; }
+.kind-guard { --k: #b93350; --kt: #fde6ea; }
+.kind-home { --k: #2b7156; --kt: #e0f4ea; }
+.kind-career { --k: #35459a; --kt: #e7eafb; }
+.kind-income { --k: #7b5a12; --kt: #faf0d3; }
+.kind-social { --k: #7a40a8; --kt: #f2e7fb; }
+.kind-chance { --k: #a3541c; --kt: #fdeedd; }
+.kind-local { --k: #1c6d63; --kt: #ddf3ef; }
+
+.facts { margin: 0; display: flex; flex-direction: column; gap: 2px; }
+.facts > div { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; padding: 5px 0; border-bottom: 1px solid rgba(31, 42, 55, 0.12); }
+.facts dt { font-size: 13px; font-weight: 700; color: #4d5866; flex: none; }
+.facts dd { margin: 0; font-size: 15px; font-weight: 800; text-align: right; }
+.facts .strong dd { font-size: 19px; }
+.facts .up dd { color: #14713a; }
+.facts .down dd { color: #b3271c; }
+.house-svg { width: 100%; height: 100%; display: block; }

@@ -281,7 +281,7 @@
     box.hidden = false;
     var n = state.ranking.length, step = 0.9;
     box.appendChild(h('h1', null, '🏆 結果発表 🏆'));
-    var list = h('div', { class: 'rank-list' });
+    var list = h('div', { class: 'rank-list' + (state.ranking.length > 5 ? ' many' : '') });
     state.ranking.forEach(function (r) {
       var delay = (n - r.rank) * step + 0.6;
       list.appendChild(h('div', { class: 'rank-row r' + r.rank, style: { animationDelay: delay + 's' } },

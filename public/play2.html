@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0f0c29">
+  <title>人生ゲーム</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@400;700;800&display=swap">
+  <link rel="stylesheet" href="/shared/base.css">
+  <link rel="stylesheet" href="/play.css">
+  <link rel="stylesheet" href="/shared/life.css">
+  <link rel="stylesheet" href="/play2.css">
+</head>
+<body class="play play2">
+  <!-- 参加画面 -->
+  <section id="join" class="screen join">
+    <img class="join-mark" src="/favicon.svg" alt="">
+    <h1>人生ゲーム</h1>
+    <p class="sub">ニックネームを入れて参加しよう</p>
+    <form id="joinForm" class="join-form" autocomplete="off">
+      <label id="roomField">ルームコード
+        <input id="roomInput" maxlength="4" inputmode="latin" autocapitalize="characters" placeholder="ABCD">
+      </label>
+      <div id="roomShow" class="room-show" hidden>ルーム <b id="roomShowCode"></b></div>
+      <label>ニックネーム
+        <input id="nameInput" maxlength="12" placeholder="12文字まで" enterkeyhint="go">
+      </label>
+      <div id="joinError" class="error" role="alert" hidden></div>
+      <button type="submit" class="pink big" id="joinBtn">参加する！</button>
+    </form>
+  </section>
+
+  <!-- ゲーム画面 -->
+  <section id="game" class="screen game" hidden>
+    <div class="topbar">
+      <span class="room-tag">ROOM <b id="roomTag"></b></span>
+      <span id="conn" class="conn2" role="status"></span>
+      <button class="ghost mini" id="btnVib"></button>
+      <button class="ghost mini" id="btnSound"></button>
+    </div>
+
+    <button class="me" id="me" aria-label="マイステータスを開く">
+      <span class="pcar me-car" id="meCar"></span>
+      <span class="me-info">
+        <span class="me-name" id="meName"></span>
+        <span class="me-job" id="meJob"></span>
+      </span>
+      <span class="me-money" id="meMoney"></span>
+      <span class="prog"><span class="prog-bar"><i id="progBar"></i></span><span id="progText"></span></span>
+    </button>
+
+    <div class="turnbox" id="turnbox" role="status" aria-live="polite">
+      <b id="turnText"></b><span id="status"></span>
+    </div>
+    <div class="live" id="live" hidden></div>
+
+    <div class="wheel-area">
+      <div class="wheel-box" id="wheelBox"></div>
+      <div class="wheel-result" id="wheelResult" hidden></div>
+    </div>
+    <button class="pink big spin-btn" id="spinBtn" disabled>ルーレットを回す！</button>
+    <div class="hint" id="hint"></div>
+    <button class="usecard" id="useCardBtn" hidden></button>
+
+    <div class="views" role="group" aria-label="自分の情報">
+      <button data-view="status"><span class="vi" data-icon="user"></span>ステータス</button>
+      <button data-view="hand"><span class="vi" data-icon="card"></span>手札 <b id="handCount">0/3</b></button>
+      <button data-view="log"><span class="vi" data-icon="talk"></span>できごと</button>
+    </div>
+
+    <div class="others-title">みんな</div>
+    <div class="others" id="others"></div>
+  </section>
+
+  <!-- 自分が選ぶ・確認する画面 -->
+  <div class="sheet-back" id="sheetBack" hidden></div>
+  <div class="sheet" id="sheet" role="dialog" aria-modal="false" aria-label="今の選択" hidden></div>
+
+  <!-- 閲覧（いつでも開ける。ゲームは止まらない） -->
+  <div class="viewer" id="viewer" role="dialog" aria-label="自分の情報" hidden>
+    <div class="vw-head">
+      <div class="vw-tabs" role="tablist">
+        <button role="tab" data-view="status">ステータス</button>
+        <button role="tab" data-view="hand">手札</button>
+        <button role="tab" data-view="log">できごと</button>
+      </div>
+      <button class="vw-close" id="vwClose" aria-label="閉じる"></button>
+    </div>
+    <button class="vw-turn" id="vwTurn" hidden></button>
+    <div class="vw-body" id="vwBody"></div>
+  </div>
+
+  <div class="ptoast" id="ptoast" role="status" aria-live="polite" hidden></div>
+  <section id="result" class="result" hidden></section>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="/shared/board.js"></script>
+  <script src="/shared/icons.js"></script>
+  <script src="/shared/common.js"></script>
+  <script src="/shared/lifeui.js"></script>
+  <script src="/play2.js"></script>
+</body>
+</html>

@@ -3,16 +3,15 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>人生ゲーム 飲み会エディション</title>
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E🎲%3C/text%3E%3C/svg%3E">
+  <title>人生ゲーム</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@400;700;800&display=swap">
   <link rel="stylesheet" href="/shared/base.css">
+  <link rel="stylesheet" href="/shared/life.css">
   <style>
     .top { max-width: 880px; margin: 0 auto; padding: 8vh 20px 40px; text-align: center; }
-    .dice { font-size: 84px; display: inline-block; animation: spin 6s linear infinite; }
-    @keyframes spin { to { transform: rotate(360deg); } }
     h1 { font-size: clamp(36px, 7vw, 64px); margin: 8px 0 0; background: linear-gradient(90deg, var(--yellow), var(--pink)); -webkit-background-clip: text; background-clip: text; color: transparent; }
     .lead { color: var(--muted); font-weight: 700; margin: 6px 0 36px; }
     .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 20px; text-align: left; }
@@ -27,18 +26,18 @@
 </head>
 <body>
   <div class="top">
-    <div class="dice">🎲</div>
+    <img src="/favicon.svg" alt="" width="96" height="96" style="border-radius:24px">
     <h1>人生ゲーム</h1>
-    <p class="lead">飲み会エディション ─ 大きな画面とみんなのスマホで遊ぼう</p>
+    <p class="lead">大きな画面とみんなのスマホで遊ぼう</p>
     <div class="cards">
       <div class="card">
-        <h2>🖥️ 大画面で始める</h2>
+        <h2>大画面で始める</h2>
         <p>PCやテレビにボードを映す人（ホスト）はこちら。QRコードが表示されます。</p>
-        <button class="pink" id="host3dBtn">🚙 鎌倉 3D（72マス・分岐あり）</button>
-        <button class="ghost" id="hostBtn" style="margin-top:10px">🎲 クラシック（45マス）</button>
+        <button class="pink" id="host3dBtn">鎌倉 72マス（3D・仕事・カード・家）</button>
+        <button class="ghost" id="hostBtn" style="margin-top:10px">クラシック（45マス）</button>
       </div>
       <div class="card">
-        <h2>📱 ルームコードで参加</h2>
+        <h2>ルームコードで参加</h2>
         <p>大画面に出ている英字4文字のコードを入力してね。</p>
         <form id="joinForm">
           <input id="code" maxlength="4" placeholder="ABCD" autocomplete="off" autocapitalize="characters">

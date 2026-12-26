@@ -225,8 +225,19 @@ export function buildLayout(def) {
     return { d: Math.sqrt(best), y: by };
   }
 
+  // 宅地：水平にならした四角い土地
+  const flats = [];
+
   // 実際の地形の高さ（経路の帯を最優先、その次に道路）
   function height(x, z) {
+    const h = roadHeight(x, z);
+    for (const f of flats) {
+      const d = Math.max(Math.abs(x - f.x), Math.abs(z - f.z)) - f.half;
+      if (d < 0.45) return lerp(h, lerp(f.y, h, smoothstep(0.12, 0.45, d)), smoothstep(0.58, 0.72, nearestPath(x, z, 1).d)); // マスの帯の下は動かさない
+    }
+    return h;
+  }
+  function roadHeight(x, z) {
     const h = baseHeight(x, z);
     const r = nearestRoad(x, z);
     if (r.d >= 1.5) return h;
@@ -249,15 +260,28 @@ export function buildLayout(def) {
   const bounds = { minX: Math.min(...xs), maxX: Math.max(...xs), minZ: Math.min(...zs), maxZ: Math.max(...zs) };
 
   return {
-    def, tiles, byId, prev, tileY, tangent, edges, edgeMap, samples, nearestPath, height, nearestTile, bounds,
+    def, tiles, byId, prev, tileY, tangent, edges, edgeMap, samples, nearestPath, height, nearestTile, bounds, flats,
     edge: (a, b) => edgeMap.get(a + '>' + b) || null,
     tilePos: (id) => { const t = byId.get(id); return { x: t.anchor.x, y: tileY.get(id), z: t.anchor.z }; }
   };
 }
 
 // ---------- 装飾用の道路・鉄道（ゲーム経路とは別） ----------
+// 折れ線の角をなめらかにする（各点を通る Catmull-Rom）
+function smoothLine(P, n = 8) {
+  const out = [];
+  for (let i = 0; i < P.length - 1; i++) {
+    const a = P[Math.max(0, i - 1)], b = P[i], c = P[i + 1], d = P[Math.min(P.length - 1, i + 2)];
+    for (let k = 0; k < n; k++) {
+      const t = k / n, f = (j) => 0.5 * (2 * b[j] + (c[j] - a[j]) * t + (2 * a[j] - 5 * b[j] + 4 * c[j] - d[j]) * t * t + (3 * b[j] - a[j] - 3 * c[j] + d[j]) * t * t * t);
+      out.push([f(0), f(1)]);
+    }
+  }
+  out.push(P[P.length - 1]);
+  return out;
+}
 export const ROADS = {
-  r304: [[-14.8, 10.2], [-14.2, 6.9], [-12.6, 3.05], [-10.95, 0.1], [-8.6, -1.7], [-8.15, -4.5], [-8.9, -7.1], [-8.2, -9.0], [-7.5, -12.0], [-6.35, -14.3], [-6.2, -19.5]],
+  r304: smoothLine([[-14.8, 10.2], [-14.2, 6.9], [-12.6, 3.05], [-10.95, 0.1], [-8.6, -1.7], [-8.15, -4.5], [-8.9, -7.1], [-8.2, -9.0], [-7.5, -12.0], [-6.35, -14.3], [-6.2, -19.5]]),
   wakamiya: [[4.95, 11.6], [4.95, -0.9]],
 };
 export const MONORAIL = [[-8.6, -19.6], [-11.8, -17.4], [-15.4, -14.6], [-16.2, -9.6], [-15.9, -5.2], [-15.6, -0.6], [-14.4, 2.4], [-13.0, 3.8], [-15.0, 5.6], [-19.5, 7.6]];
@@ -302,19 +326,22 @@ export const TILE_STYLE = {
   house: { fill: '#ffe08a', ink: '#1f4d2b', border: '#1f6b3a' },
   training: { fill: '#a9e0e8', ink: '#0e4750' },
   maintenance: { fill: '#f0c39a', ink: '#5e3210' },
+  card: { fill: '#f7b8cf', ink: '#6b1840' },
 };
 export function tileStyleKey(ev) {
   if (ev.type === 'money') return ev.delta >= 0 ? 'moneyPlus' : 'moneyMinus';
   return ev.type;
 }
-export const TILE_ICON = { start: '🚉', goal: '🏁', money: '💴', talk: '💬', pay: '💰', chance: '🎲', job: '💼', fork: '🔀', house: '🏡', training: '📈', maintenance: '🔧' };
+// 独自アイコン（public/shared/icons.js）の名前
+export const TILE_ICON = { start: 'station', goal: 'flag', money: 'coin', talk: 'talk', pay: 'pay', chance: 'dice', job: 'job', fork: 'fork', house: 'house', training: 'study', maintenance: 'wrench', card: 'card' };
 export function tileAmount(ev) {
   switch (ev.type) {
     case 'money': return (ev.delta > 0 ? '+' : '−') + Math.abs(ev.delta) + '万';
     case 'pay': return '給料';
     case 'chance': return '+' + ev.win + '／−' + Math.abs(ev.lose);
-    case 'training': return '−' + ev.cost + '万 給料+' + ev.salaryBonus;
+    case 'training': return ev.salaryBonus ? '−' + ev.cost + '万 給料+' + ev.salaryBonus : '研修';
     case 'maintenance': return '維持費';
+    case 'card': return 'カード';
     case 'talk': return 'トーク';
     case 'job': return 'STOP';
     case 'fork': return 'STOP';

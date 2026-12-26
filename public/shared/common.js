@@ -61,14 +61,20 @@
     for (var i = 0; i < state.players.length; i++) if (state.players[i].id === id) return state.players[i];
     return null;
   }
-  function jobText(p) { return p && p.job ? p.job.emoji + ' ' + p.job.name + '／' + p.job.salary + '万' : '無職'; }
-  function badges(p) { return (p.married ? '💍' : '') + (p.kids ? '👶'.repeat(Math.min(p.kids, 4)) : '') + (p.house ? '🏠' : ''); }
+  function jobText(p) {
+    if (p && p.job && p.job.ability) { // ルール第2版：給料は固定額か3段階
+      var v = p.job.salary;
+      return p.job.name + '／' + (v.type === 'fixed' ? v.amount : v.bands.join('・')) + '万';
+    }
+    return p && p.job ? p.job.emoji + ' ' + p.job.name + '／' + p.job.salary + '万' : '無職';
+  }
+  function badges(p) { return (p.married ? '💍' : '') + (p.kids ? '👶'.repeat(Math.min(p.kids, 4)) : '') + (p.house && !p.house.sold ? '🏠' : ''); }
 
   // 大画面のバナー・スマホの状況テキスト
   function statusText(state, viewerId) {
     if (!state) return '';
     if (state.phase === 'lobby') return 'スマホでQRコードを読み込んで参加してね！';
-    if (state.phase === 'over') return '🏆 結果発表！';
+    if (state.phase === 'over') return '結果発表！';
     var p = findPlayer(state, state.currentId);
     if (!p) return '';
     var me = viewerId && viewerId === p.id;
@@ -81,9 +87,15 @@
         return me ? 'あなたの番！ルーレットを回してね' : who + 'の番！スマホで回してね';
       case 'spinning': return 'ルーレット回転中…';
       case 'moving': return who + 'が移動中…';
-      case 'choice': return me ? 'どうする？選んでね' : who + 'が選択中…';
+      case 'choice':
+        if (state.event && state.event.actorId && state.event.actorId !== p.id) { // 共同企画のおさそい
+          var act = findPlayer(state, state.event.actorId);
+          return viewerId && viewerId === state.event.actorId ? 'おさそいが届いています' : (act ? act.name : '相手') + 'さんの返事を待っています';
+        }
+        return me ? 'どうする？選んでね' : who + 'が選択中…';
       case 'event':
         if (state.event && state.event.auto) return who + 'が移動するよ…';
+        if (state.event && state.event.autoMs) return who + '：' + state.event.title;
         return me ? 'OKを押して次の人へ' : p.name + 'さんのスマホでOKを押してね';
     }
     return '';

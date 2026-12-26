@@ -98,7 +98,6 @@ function sampleEdge(e, f0, f1, n = 18) {
 
 // ---------- テクスチャ ----------
 const FONT = '"M PLUS Rounded 1c", "Hiragino Maru Gothic ProN", "Hiragino Sans", "Noto Sans JP", sans-serif';
-const EMOJI = '"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
 function setFont(ctx, size, weight = 800) { ctx.font = `${weight} ${Math.round(size)}px ${FONT}`; }
 // 幅と高さの両方に収まるフォントサイズ
 function fitSize(ctx, lines, maxW, maxSize, minSize = 12) {
@@ -150,8 +149,7 @@ function drawContent(ctx, tile, st, box, compact) {
   ctx.fillText(num, x + 2, y + rowH * 0.42);
   ctx.globalAlpha = 1;
   ctx.textAlign = 'center';
-  ctx.font = `${Math.round(Math.min(rowH * 0.86, w * 0.3))}px ${EMOJI}`;
-  ctx.fillText(TILE_ICON[ev.type] || '✨', x + w / 2, y + rowH * 0.52);
+  if (window.JGIcons) window.JGIcons.draw(ctx, TILE_ICON[ev.type] || 'star', x + w / 2, y + rowH * 0.5, Math.min(rowH, w * 0.34), st.ink);
   // タイトル（1〜2行、幅と高さに収める）
   const perLine = titleH / lines.length;
   const fs = Math.min(fitSize(ctx, lines, w - 4, perLine * 0.82), perLine * 0.82);
@@ -257,16 +255,22 @@ export function buildRibbon(L, renderer) {
   const underGeos = [];
   const hw = UNDER_W / 2;
   const PROFILE = [[-hw - 0.035, -PLATE_TOP - 0.03], [-hw - 0.012, -0.03], [-hw, -0.008], [-hw + 0.025, 0], [hw - 0.025, 0], [hw, -0.008], [hw + 0.012, -0.03], [hw + 0.035, -PLATE_TOP - 0.03]];
-  // 下地：辺ごとに連続した帯
-  for (const e of L.edges) {
-    const n = Math.max(16, Math.ceil(e.arc / 0.06));
-    underGeos.push(profileStrip(sampleEdge(e, 0, 1, n), PROFILE, UNDER_TOP));
-  }
   // 丸いマス（分岐・合流・止まる・始点終点）の半径
   const roundR = new Map();
   for (const t of L.tiles) {
     const ni = L.prev.get(t.id).length, no = t.next.length;
     if (ni !== 1 || no !== 1 || t.event.stop) roundR.set(t.id, W * (t.event.stop || !ni || !no ? 0.74 : 0.62));
+  }
+  // 下地：辺ごとに連続した帯
+  for (const e of L.edges) {
+    const n = Math.max(16, Math.ceil(e.arc / 0.06));
+    const pts = sampleEdge(e, 0, 1, n);
+    // 丸いマスの下では、坂でも帯が台座より上に出ないようにする（文字を隠さない）
+    for (const id of [e.from, e.to]) {
+      const r = roundR.get(id), c = L.tilePos(id);
+      if (r) for (const p of pts) { const d = Math.hypot(p.x - c.x, p.z - c.z), k = Math.max(0, Math.min(1, (d - r - 0.1) / 0.45)); if (p.y > c.y - 0.012) p.y = c.y - 0.012 + (p.y - c.y + 0.012) * k; }
+    }
+    underGeos.push(profileStrip(pts, PROFILE, UNDER_TOP));
   }
   for (const t of L.tiles) {
     const ins = L.prev.get(t.id).map((p) => L.edge(p, t.id));
