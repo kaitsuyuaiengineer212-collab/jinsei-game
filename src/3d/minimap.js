@@ -2,7 +2,37 @@
  * 2D全体地図（ミニマップ／ポップアップ／WebGLなしの退避表示）。
  * 3Dと同じ盤面データ（アンカー・辺の曲線）から描く。北が上（Z+＝南＝下）。
  */
-import { coastZ, ZONE_COLOR } from './layout.js';
+import { coastZ, ZONE_COLOR, TILE_STYLE, tileStyleKey } from './layout.js';
+
+// 陸・丘・海・道路の下地（スマホの全体マップと共用）
+export function drawLand(g, L, P, s, w, h, W) {
+  // 陸
+  g.fillStyle = '#dcebc9';
+  g.fillRect(0, 0, w, h);
+  // 丘
+  for (const [cx, cz, r, hh] of L.hills) {
+    const [px, pz] = P(cx, cz);
+    const gr = g.createRadialGradient(px, pz, 0, px, pz, r * s * 1.4);
+    gr.addColorStop(0, `rgba(96,150,80,${Math.min(0.55, hh * 0.18)})`);
+    gr.addColorStop(1, 'rgba(96,150,80,0)');
+    g.fillStyle = gr;
+    g.beginPath(); g.arc(px, pz, r * s * 1.4, 0, Math.PI * 2); g.fill();
+  }
+  // 海と砂浜
+  
+  g.beginPath();
+  for (let x = W.x0 - 2; x <= W.x1 + 2; x += 0.3) { const [px, pz] = P(x, coastZ(x)); x === W.x0 - 2 ? g.moveTo(px, pz) : g.lineTo(px, pz); }
+  g.lineTo(w + 10, h + 10); g.lineTo(-10, h + 10); g.closePath();
+  g.fillStyle = '#8fcbd3'; g.fill();
+  g.strokeStyle = '#f3dfa6'; g.lineWidth = Math.max(2, s * 0.35); g.stroke();
+  // 道路・モノレール（参考）
+  g.setLineDash([s * 0.4, s * 0.35]);
+  g.strokeStyle = 'rgba(110,110,110,0.55)'; g.lineWidth = Math.max(1, s * 0.12);
+  for (const poly of [L.scenery.r304, L.scenery.wakamiya, L.scenery.monorail]) {
+    g.beginPath(); poly.forEach(([x, z], i) => { const [px, pz] = P(x, z); i ? g.lineTo(px, pz) : g.moveTo(px, pz); }); g.stroke();
+  }
+  g.setLineDash([]);
+}
 
 export class MiniMap {
   constructor(canvas, L, opts = {}) {
@@ -34,32 +64,7 @@ export class MiniMap {
     const L = this.L, s = this.s;
     g.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     g.clearRect(0, 0, this.w, this.h);
-    // 陸
-    g.fillStyle = '#dcebc9';
-    g.fillRect(0, 0, this.w, this.h);
-    // 丘
-    for (const [cx, cz, r, hh] of L.hills) {
-      const [px, pz] = this.P(cx, cz);
-      const gr = g.createRadialGradient(px, pz, 0, px, pz, r * s * 1.4);
-      gr.addColorStop(0, `rgba(96,150,80,${Math.min(0.55, hh * 0.18)})`);
-      gr.addColorStop(1, 'rgba(96,150,80,0)');
-      g.fillStyle = gr;
-      g.beginPath(); g.arc(px, pz, r * s * 1.4, 0, Math.PI * 2); g.fill();
-    }
-    // 海と砂浜
-    const W = this.world;
-    g.beginPath();
-    for (let x = W.x0 - 2; x <= W.x1 + 2; x += 0.3) { const [px, pz] = this.P(x, coastZ(x)); x === W.x0 - 2 ? g.moveTo(px, pz) : g.lineTo(px, pz); }
-    g.lineTo(this.w + 10, this.h + 10); g.lineTo(-10, this.h + 10); g.closePath();
-    g.fillStyle = '#8fcbd3'; g.fill();
-    g.strokeStyle = '#f3dfa6'; g.lineWidth = Math.max(2, s * 0.35); g.stroke();
-    // 道路・モノレール（参考）
-    g.setLineDash([s * 0.4, s * 0.35]);
-    g.strokeStyle = 'rgba(110,110,110,0.55)'; g.lineWidth = Math.max(1, s * 0.12);
-    for (const poly of [L.scenery.r304, L.scenery.wakamiya, L.scenery.monorail]) {
-      g.beginPath(); poly.forEach(([x, z], i) => { const [px, pz] = this.P(x, z); i ? g.lineTo(px, pz) : g.moveTo(px, pz); }); g.stroke();
-    }
-    g.setLineDash([]);
+    drawLand(g, L, (x, z) => this.P(x, z), s, this.w, this.h, this.world);
     // 経路（地域色）
     const curFork = {};
     const me = state && state.players ? state.players.find((p) => p.id === state.currentId) : null;
@@ -90,42 +95,12 @@ export class MiniMap {
     for (const t of L.tiles) {
       const [px, pz] = this.P(t.anchor.x, t.anchor.z);
       const ev = t.event;
-      const special = ev.stop || ev.type === 'start';
-      const r = special ? Math.max(4, s * 0.42) : Math.max(2, s * 0.2);
-      g.fillStyle = special ? '#ffd86b' : '#ffffff';
-      g.strokeStyle = special ? '#1f4d2b' : ZONE_COLOR[t.zone];
+      const special = ev.stop || ev.type === 'start', st = TILE_STYLE[tileStyleKey(ev)] || TILE_STYLE.moneyPlus;
+      const r = special ? Math.max(4, s * 0.42) : Math.max(2, s * (this.big ? 0.3 : 0.2));
+      g.fillStyle = this.big || special ? st.fill : '#ffffff'; // 大きい地図は、盤面と同じ色で種類がわかる
+      g.strokeStyle = special ? st.border || '#1f4d2b' : this.big ? '#4b4030' : ZONE_COLOR[t.zone];
       g.lineWidth = special ? 2 : 1.2;
       g.beginPath(); g.arc(px, pz, r, 0, Math.PI * 2); g.fill(); g.stroke();
-      if (this.big) {
-        g.fillStyle = '#1f2a24';
-        g.font = `800 ${Math.max(9, s * 0.36)}px "M PLUS Rounded 1c", sans-serif`;
-        g.textAlign = 'center'; g.textBaseline = 'middle';
-        if (special) g.fillText(t.id.slice(1), px, pz + 0.5);
-        else { g.fillStyle = 'rgba(31,42,36,0.8)'; g.fillText(t.id.slice(1), px + r + s * 0.25, pz - r - s * 0.1); }
-      }
-    }
-    // 大きい地図：地名・施設
-    if (this.big) {
-      g.textAlign = 'center'; g.textBaseline = 'middle';
-      const zoneLabelPos = {};
-      for (const t of L.tiles) { const a = zoneLabelPos[t.zone] || (zoneLabelPos[t.zone] = [0, 0, 0]); a[0] += t.anchor.x; a[1] += t.anchor.z; a[2]++; }
-      const zl = Object.fromEntries((L.def.zones || []).map((z) => [z.id, z.label + '（' + z.season + '）']));
-      const off = { west: [-2.6, -0.4], tebiro: [-3.2, 0], ofuna: [0, -2.4], kitakamakura: [2.6, 0], yama: [0.4, -0.2], coastwest: [-2.6, 0.4], shichiri: [0, -2.2], central: [2.8, 0] };
-      for (const [z, [sx, sz, n]] of Object.entries(zoneLabelPos)) {
-        const [px, pz] = this.P(sx / n + (off[z] || [0, 0])[0], sz / n + (off[z] || [0, 0])[1]);
-        g.font = `800 ${Math.max(12, s * 0.62)}px "M PLUS Rounded 1c", sans-serif`;
-        const w = g.measureText(zl[z]).width + 14;
-        g.fillStyle = 'rgba(255,253,245,0.88)'; roundRect(g, px - w / 2, pz - s * 0.45, w, s * 0.9, 6); g.fill();
-        g.fillStyle = ZONE_COLOR[z]; g.fillText(zl[z], px, pz);
-      }
-      g.font = `700 ${Math.max(10, s * 0.4)}px "M PLUS Rounded 1c", sans-serif`;
-      for (const t of L.tiles) {
-        if (!t.landmarkMotifs.length) continue;
-        const [px, pz] = this.P(t.anchor.x, t.anchor.z);
-        const name = t.landmarkMotifs[0].replace(/（.*?）/g, '');
-        g.fillStyle = 'rgba(40,40,40,0.75)';
-        g.fillText('◆' + name, px, pz + s * 0.75);
-      }
     }
     // カメラの視野
     if (view && view.length === 4) {
@@ -165,9 +140,4 @@ export class MiniMap {
     g.beginPath(); g.moveTo(nx, nz - (this.big ? 14 : 9)); g.lineTo(nx + (this.big ? 7 : 5), nz + 2); g.lineTo(nx - (this.big ? 7 : 5), nz + 2); g.closePath(); g.fill();
     g.fillText('N', nx, nz + (this.big ? 14 : 10));
   }
-}
-function roundRect(g, x, y, w, h, r) {
-  g.beginPath();
-  g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r);
-  g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath();
 }

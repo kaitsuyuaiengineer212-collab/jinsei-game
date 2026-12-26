@@ -2,18 +2,23 @@
 /* 盤面の形の検査（描画専用の幾何）。ゲームのルールは他のテストで見る。 node test/board-geometry.test.js */
 const fs = require('fs'), path = require('path'), assert = require('assert'), esbuild = require('esbuild');
 const load = (f) => { const r = esbuild.buildSync({ entryPoints: [path.join(__dirname, '../src/3d', f)], bundle: true, write: false, format: 'cjs', platform: 'node', logLevel: 'error' }), m = { exports: {} }; new Function('module', 'exports', 'require', r.outputFiles[0].text)(m, m.exports, require); return m.exports; };
-const { buildLayout, RIBBON_W } = load('layout.js'), { titleLines, LABEL, amountText } = load('tileLabels.js');
+const { buildLayout, RIBBON_W, PLATE_TOP, PLATE_T, TILE_STYLE, TILE_ICON, tileStyleKey, currencyOf } = load('layout.js'), { titleLines, LABEL, amountText } = load('tileLabels.js');
 const def = (n) => JSON.parse(fs.readFileSync(path.join(__dirname, '../public/shared/boards', n + '.json')));
-const D2 = def('kamakura-72-v2'), D1 = def('kamakura-72-v1'), L = buildLayout(D2), O = buildLayout(D1);
+const D2 = def('kamakura-72-v2'), D1 = def('kamakura-72-v1'), D3 = def('kamakura-82-v3'), O = buildLayout(D1);
+const USD = currencyOf(D3), BOARDS = [[D2, 72, 62], [D3, 82, 72]];
+let L;
 let n = 0;
 const ok = (name, f) => { f(); n++; console.log('  ok', name); };
 const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const deg = (g) => Math.atan(Math.abs(g)) * 180 / Math.PI;
 const id2 = (a) => 'T' + a;
 
-ok('72マス・つながりは盤面データのまま', () => { assert.equal(L.tiles.length, 72); L.tiles.forEach((t, i) => { assert.equal(t.id, D2.tiles[i].id); assert.deepEqual(t.next, D2.tiles[i].next); assert.deepEqual(t.event, D2.tiles[i].event); }); });
-ok('4経路すべて62ステップ', () => { const c = []; (function walk(id, k) { const t = L.byId.get(id); if (!t.next.length) c.push(k); t.next.forEach((x) => walk(x, k + 1)); })('T00', 0); assert.deepEqual(c, [62, 62, 62, 62]); });
 ok('旧盤面はマスの位置を変えない', () => O.tiles.forEach((t, i) => { assert.equal(t.anchor.x, D1.tiles[i].anchor.x); assert.equal(t.anchor.z, D1.tiles[i].anchor.z); assert.equal(O.slope.get(t.id), 0); }));
+for (const [D, COUNT, STEPS] of BOARDS) {
+L = buildLayout(D);
+console.log('—', D.boardId);
+ok('つながりは盤面データのまま', () => { assert.equal(L.tiles.length, COUNT); L.tiles.forEach((t, i) => { assert.equal(t.id, D.tiles[i].id); assert.deepEqual(t.next, D.tiles[i].next); assert.deepEqual(t.event, D.tiles[i].event); }); });
+ok('4経路すべて同じ歩数', () => { const c = []; (function walk(id, k) { const t = L.byId.get(id); if (!t.next.length) c.push(k); t.next.forEach((x) => walk(x, k + 1)); })('T00', 0); assert.deepEqual(c, Array(4).fill(STEPS)); });
 ok('辺の両端はマスの中心・高さと一致（コマが止まる位置とずれない）', () => { for (const B of [L, O]) for (const e of B.edges) for (const [f, id] of [[0, e.from], [1, e.to]]) { const p = e.atF(f), q = B.tilePos(id); assert(dist(p, q) < 1e-6 && Math.abs(p.y - q.y) < 1e-3, e.from + '>' + e.to); } });
 ok('どの辺も等速（同じ割合で同じ距離）で、途切れや跳びがない', () => { for (const e of L.edges) { let prev = e.atF(0); for (let i = 1; i <= 100; i++) { const p = e.atF(i / 100), d = dist(p, prev) / (e.arc / 100); assert(d > 0.97 && d < 1.03, `${e.from}>${e.to} ${d}`); assert(Math.abs(p.y - prev.y) < 0.01); prev = p; } } });
 ok('通常マスの前後で進行方向がつながる（折れない）', () => { for (const t of L.tiles) if (t.next.length === 1 && L.prev.get(t.id).length === 1 && !t.event.stop) { const a = L.edge(L.prev.get(t.id)[0], t.id).dirF(1), b = L.edge(t.id, t.next[0]).dirF(0); assert(a.x * b.x + a.z * b.z > 0.995, t.id); } });
@@ -28,5 +33,13 @@ ok('鎌倉山：登って尾根を越えて下る。高低差は幅の1.0〜1.5�
 });
 ok('分岐のどちらを通っても、合流の高さが同じ', () => { for (const [a, m] of [['T17', 'T22'], ['T21', 'T22'], ['T41', 'T47'], ['T46', 'T47']]) { const e = L.edge(a, m); assert(Math.abs(e.atF(0.999).y - L.tileY.get(m)) < 1e-3, a); } });
 ok('板の下で地形が浮いたり突き抜けたりしない', () => { for (const e of L.edges) for (let i = 0; i <= 20; i++) for (const o of [-0.45, 0, 0.45]) { const p = e.atF(i / 20, o), g = L.height(p.x, p.z); assert(g < p.y + 0.055 && g > p.y - 0.13, `${e.from}>${e.to} ${i / 20} ${o}: ${(g - p.y).toFixed(3)}`); } });
-ok('名前は最大3行・1行5文字以内、3行は例外だけ', () => { for (const D of [D1, D2]) { const three = []; for (const t of D.tiles) { const l = titleLines(t.event.title); assert(l.length <= 3 && l.every((x) => x.length <= 5), t.id + l); if (l.length > 2) three.push(t.id); assert(!/undefined|NaN/.test(amountText(t.event)), t.id); } assert(three.length <= 3, three.join()); } });
+}
+ok('名前は最大3行・1行5文字以内、3行は例外だけ。金額は盤面の通貨で書く', () => { for (const D of [D1, D2, D3]) { const three = []; for (const t of D.tiles) { const l = titleLines(t.event.title); assert(l.length <= 3 && l.every((x) => x.length <= 5), t.id + l); if (l.length > 2) three.push(t.id); const a = amountText(t.event, currencyOf(D)); assert(a && !/undefined|NaN/.test(a), t.id); if (D === D3) assert(!/万|円/.test(a), a); if (D === D3 && t.event.type === 'money') assert(/^[+−]\$[\d,]+$/.test(a), a); } assert(three.length <= 3, three.join()); } });
+ok('板の厚みと高さは指示書の範囲（帯の幅に対して 0.10〜0.16・0.18〜0.22）', () => { const r = [PLATE_T / RIBBON_W, PLATE_TOP / RIBBON_W]; console.log('     厚み', r[0].toFixed(3), '高さ', r[1].toFixed(3)); assert(r[0] >= 0.1 && r[0] <= 0.16 && r[1] >= 0.18 && r[1] <= 0.22); });
+ok('どの種類にも色と専用アイコンがあり、文字と地の明るさの差は 4.5 以上', () => {
+  const lum = (h) => { const c = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };
+  const cr = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+  const Icons = require('../public/shared/icons.js');
+  for (const t of D3.tiles) { const s = TILE_STYLE[tileStyleKey(t.event)]; assert(s && TILE_ICON[t.event.type], t.id); assert(cr(s.fill, s.ink) >= 4.5, t.event.type + ' ' + cr(s.fill, s.ink).toFixed(2)); if (s.pill) assert(cr(s.pill, '#ffffff') >= 4.5); assert(Icons.has ? Icons.has(TILE_ICON[t.event.type]) : true, TILE_ICON[t.event.type]); }
+});
 console.log(`盤面の形: ${n}件すべて成功`);

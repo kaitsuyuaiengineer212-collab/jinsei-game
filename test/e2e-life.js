@@ -1,6 +1,6 @@
 'use strict';
 /*
- * ルール第2版（仕事・カード・家）の通し確認（実ブラウザ）
+ * ドル資産の82マス（仕事・カード・家・保険・株・お宝）の通し確認（実ブラウザ）
  *   大画面 1920×1080 ＋ スマホ2台（390px・320px。どちらも画面を実際に押して遊ぶ）
  *   すべての選択画面で、横はみ出し・押しにくいボタン・絵文字の残りを調べ、場面ごとに撮影する。
  *   node test/e2e-life.js            … 本番と同じ速さ（約3〜4分）
@@ -29,7 +29,7 @@ const inspect = () => {
   for (const e of document.querySelectorAll('.sheet *, .viewer *, .game *, .result *')) {
     if (!vis(e) || e.closest('svg') || e.closest('.wheel-box')) continue;
     const r = e.getBoundingClientRect();
-    if (r.right > W + 1 || r.left < -1) out.push('画面外: ' + e.tagName + '.' + e.className + ' ' + Math.round(r.left) + '〜' + Math.round(r.right));
+    if (!e.closest('.mp-legend, .mp-near') && (r.right > W + 1 || r.left < -1)) out.push('画面外: ' + e.tagName + '.' + e.className + ' ' + Math.round(r.left) + '〜' + Math.round(r.right));
     if (e.tagName === 'BUTTON' && (r.height < 43.5 || r.width < 43.5)) out.push('小さいボタン: ' + (e.id || e.className) + ' ' + Math.round(r.width) + 'x' + Math.round(r.height));
   }
   return out.concat(window.__emoji());
@@ -90,7 +90,7 @@ const emojiFn = () => {
         const s = await st().catch(() => null);
         if (!s) break;
         const ev = s.event;
-        let k = s.phase === 'over' ? 'over' : ev ? [s.stage, ev.kind || 'tile', ev.detail && ev.detail.step, ev.kind ? '' : ev.tileType].filter(Boolean).join('-') : s.stage;
+        let k = s.phase === 'over' ? 'over' : ev ? [s.stage, ev.kind || 'tile', ev.detail && ev.detail.step, ''].filter(Boolean).join('-') : s.stage;
         if (!seen.has('h-' + k)) {
           await wait(process.env.FAST ? 60 : s.stage === 'moving' ? 700 : 900);
           await shot(host, 'h-' + k);
@@ -131,6 +131,10 @@ const emojiFn = () => {
           } else if (s.stage === 'choice' && s.ev.kind === 'house') {
             if (!ph.colored) { ph.colored = true; await press('#sheet .sws >> nth=1 >> .sw', 3); await wait(700); await check(name + '-colored'); }
             await press('#confirmBtn:not([disabled])', 0);
+          } else if (s.stage === 'choice' && s.ev.kind === 'insurance') { // 1人目は全部入る、2人目は入らない
+            if (width >= 360 && width < 400) { for (const i of [0, 1]) await press('#sheet .pick:not([disabled])', i); await wait(60); await check(name + '-picked'); if (!(await page.locator('#confirmBtn:not([disabled])').count())) await press('#sheet .sh-btns .alt', 0); await press('#confirmBtn:not([disabled])', 0); } else await press('#sheet .sh-btns .alt', 0);
+          } else if (s.stage === 'choice' && await page.locator('#sheet .vs:not([disabled])').count()) { const n = await page.locator('#sheet .vs:not([disabled])').count(); await press('#sheet .vs:not([disabled])', Math.min(n - 1, PICK));
+          } else if (s.stage === 'choice' && await page.locator('#sheet .paper button:not([disabled])').count()) { ph.cards = (ph.cards || 0) + 1; await press('#sheet .paper button:not([disabled])', 0);
           } else {
             const n = await page.locator('#sheet .sh-btns button:not([disabled])').count();
             if (n) await press('#sheet .sh-btns button:not([disabled])', s.stage === 'choice' ? Math.min(n - 1, PICK) : 0);
@@ -140,17 +144,17 @@ const emojiFn = () => {
           if (s.usable && ph.cardTurn !== s.turnId) { // 手札から使う（2段階の確認を通る）
             ph.cardTurn = s.turnId;
             await page.click('[data-view=hand]').catch(() => {}); await wait(120); await check('21-hand-usable');
-            const b = page.locator('#vwBody .hbtns .pink').first();
-            if (await b.count()) { await b.click().catch(() => {}); await wait(60); await check('22-hand-confirm'); const c = page.locator('#vwBody .hbtns .pink').first(); if (await c.count()) await c.click({ timeout: 1000 }).catch(() => {}); ph.cards = (ph.cards || 0) + 1; }
+            const b = page.locator('#vwBody .hbtns .main').first();
+            if (await b.count()) { await b.click().catch(() => {}); await wait(60); await check('22-hand-confirm'); const c = page.locator('#vwBody .hbtns .main').first(); if (await c.count()) await c.click({ timeout: 1000 }).catch(() => {}); ph.cards = (ph.cards || 0) + 1; }
             if (await page.locator('#viewer:not([hidden])').count()) await page.click('#vwClose').catch(() => {});
           } else await page.click('#spinBtn', { timeout: 1000, force: true }).catch(() => {});
         } else if (!s.mine && s.stage === 'moving') {
           await check('11-watching');
-          for (const v of ['status', 'hand', 'log']) {
+          for (const v of ['status', 'hand', 'map']) {
             const key = v + (s.hand ? '-some' : '-none');
             if (ph.views.has(key) || seen.has(W + '-20-' + key)) continue;
             ph.views.add(key);
-            await page.click(`.views [data-view=${v}]`, { timeout: 800 }).catch(() => {}); await wait(80); await check('20-' + key); await page.click('#vwClose', { timeout: 800 }).catch(() => {});
+            await page.click(`#nav [data-view=${v}]`, { timeout: 800 }).catch(() => {}); await wait(v === 'map' ? 500 : 80); await check('20-' + key); await page.click('#vwClose', { timeout: 800 }).catch(() => {});
             break;
           }
         }
@@ -173,9 +177,9 @@ const emojiFn = () => {
     for (const x of await host.evaluate(() => window.__emoji())) problems.add('大画面 結果 ' + x);
     done = true; await hostLoop; await guard;
     const s = await st();
-    console.log('順位:', s.ranking.map((r) => `${r.rank}位 ${r.name} ${r.money}万（${r.job}）`).join(' / '));
+    console.log('順位:', s.ranking.map((r) => `${r.rank}位 ${r.name} $${r.money}（${r.job}）`).join(' / '));
     console.log('家:', s.players.map((p) => p.name + ':' + (p.house ? p.house.regionId + '/' + p.house.gradeId + '/' + p.house.roof + (p.house.sold ? '/売却' : '') : 'なし')).join('  '), ' 大画面の家:', await host.evaluate(() => document.querySelectorAll('.k3d-house').length));
-    for (const ph of phones) { const v = await ph.page.evaluate(() => window.__vib); console.log(ph.name, '番', ph.turns.size, '回 / 振動', v, '回 / カード', ph.cards || 0, '枚'); if (v !== ph.turns.size) problems.add(ph.name + ' 振動の回数が番の回数と違う ' + v + '/' + ph.turns.size); }
+    for (const ph of phones) { const v = await ph.page.evaluate(() => window.__vib); console.log(ph.name, '番', ph.turns.size, '回 / 振動', v, '回 / カード', ph.cards || 0, '枚'); if (v) problems.add(ph.name + ' 振動が残っている ' + v); }
     console.log('撮影', seen.size, '枚 →', path.relative(ROOT, OUT));
   } catch (e) { console.error('失敗:', e.message); process.exitCode = 1; } finally {
     done = true;

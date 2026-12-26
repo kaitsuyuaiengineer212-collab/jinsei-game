@@ -48,7 +48,6 @@
     <div class="topbar">
       <span class="room-tag">ROOM <b id="roomTag"></b></span>
       <span id="conn" class="conn2" role="status"></span>
-      <button class="ghost mini" id="btnVib"></button>
       <button class="ghost mini" id="btnSound"></button>
     </div>
 
@@ -56,51 +55,50 @@
       <span class="pcar me-car" id="meCar"></span>
       <span class="me-info">
         <span class="me-name" id="meName"></span>
-        <span class="me-job" id="meJob"></span>
+        <span class="me-job" id="meJob" hidden></span>
       </span>
       <span class="me-money" id="meMoney"></span>
-      <span class="prog"><span class="prog-bar"><i id="progBar"></i></span><span id="progText"></span></span>
     </button>
 
     <div class="turnbox" id="turnbox" role="status" aria-live="polite">
-      <b id="turnText"></b><span id="status"></span>
+      <b id="turnText"></b><span id="status" hidden></span>
     </div>
-    <div class="live" id="live" hidden></div>
 
     <div class="wheel-area">
       <div class="wheel-box" id="wheelBox"></div>
       <div class="wheel-result" id="wheelResult" hidden></div>
     </div>
     <button class="pink big spin-btn" id="spinBtn" disabled>ルーレットを回す！</button>
-    <div class="hint" id="hint"></div>
-    <button class="usecard" id="useCardBtn" hidden></button>
+    <div class="hint" id="hint" hidden></div>
 
-    <div class="views" role="group" aria-label="自分の情報">
-      <button data-view="status"><span class="vi" data-icon="user"></span>ステータス</button>
-      <button data-view="hand"><span class="vi" data-icon="card"></span>手札 <b id="handCount">0/3</b></button>
-      <button data-view="log"><span class="vi" data-icon="talk"></span>できごと</button>
-    </div>
+    <nav class="nav3" id="nav" aria-label="自分の情報とマップ">
+      <button type="button" data-view="status"><span class="vi" data-icon="user"></span><span class="vl">ステータス</span></button>
+      <button type="button" data-view="hand"><span class="vi" data-icon="card"></span><span class="vl">手札<small id="handCount">0/3</small></span></button>
+      <button type="button" data-view="map"><span class="vi" data-icon="map"></span><span class="vl">マップ</span></button>
+    </nav>
 
+    <div class="live" id="live" hidden></div>
     <div class="others-title">みんな</div>
     <div class="others" id="others"></div>
   </section>
 
   <!-- 自分が選ぶ・確認する画面 -->
   <div class="sheet-back" id="sheetBack" hidden></div>
-  <div class="sheet" id="sheet" role="dialog" aria-modal="false" aria-label="今の選択" hidden></div>
+  <div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="shTitle" tabindex="-1" hidden></div>
 
   <!-- 閲覧（いつでも開ける。ゲームは止まらない） -->
-  <div class="viewer" id="viewer" role="dialog" aria-label="自分の情報" hidden>
+  <div class="viewer" id="viewer" role="dialog" aria-modal="true" aria-label="自分の情報とマップ" tabindex="-1" hidden>
     <div class="vw-head">
       <div class="vw-tabs" role="tablist">
         <button role="tab" data-view="status">ステータス</button>
         <button role="tab" data-view="hand">手札</button>
-        <button role="tab" data-view="log">できごと</button>
+        <button role="tab" data-view="map">マップ</button>
       </div>
       <button class="vw-close" id="vwClose" aria-label="閉じる"></button>
     </div>
     <button class="vw-turn" id="vwTurn" hidden></button>
     <div class="vw-body" id="vwBody"></div>
+    <div class="vw-map" id="vwMap" hidden></div>
   </div>
 
   <div class="ptoast" id="ptoast" role="status" aria-live="polite" hidden></div>
@@ -108,6 +106,7 @@
 
   <script src="/socket.io/socket.io.js"></script>
   <script src="/shared/board.js"></script>
+  <script src="/shared/money.js"></script>
   <script src="/shared/icons.js"></script>
   <script src="/shared/common.js"></script>
   <script src="/shared/lifeui.js"></script>

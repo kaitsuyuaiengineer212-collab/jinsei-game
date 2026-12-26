@@ -7,9 +7,13 @@
  */
 
 import { ROUTES } from './routes.js';
+import Money from '../../public/shared/money.js';
 
 export const RIBBON_W = 0.9;      // マス帯の幅
-export const PLATE_TOP = 0.085;   // 地表からマス上面までの高さ
+// 盤面の高さはここだけで決める（板・下地・コマ・リング・矢印・柵・文字がすべてこれを使う）
+export const PLATE_TOP = 0.172;   // 地表からマス上面まで（帯の幅の 0.19 倍）
+export const PLATE_T = 0.105;     // 見える板の厚み（帯の幅の 0.12 倍）
+export const UNDER_TOP = PLATE_TOP - PLATE_T; // 下地の上面
 export const SEA_Y = 0;
 
 // ---------- 乱数・ノイズ ----------
@@ -124,6 +128,12 @@ function hermite(A, B, TA, TB) {
 }
 
 // ---------- 盤面グラフ ----------
+// 出発から順にたどった並び（あとから足したマスが配列の末尾にあっても、道の順に処理できる）
+function order(tiles, byId, prev) {
+  const left = new Map(tiles.map((t) => [t.id, prev.get(t.id).length])), q = tiles.filter((t) => !left.get(t.id)), out = [];
+  while (q.length) { const t = q.shift(); out.push(t); for (const n of t.next) { left.set(n, left.get(n) - 1); if (!left.get(n)) q.push(byId.get(n)); } }
+  return out;
+}
 export function buildLayout(def) {
   const route = ROUTES[def.boardId] || null;
   const raw = (x, z) => rawHeight(x, z, route && route.hills);
@@ -193,7 +203,7 @@ export function buildLayout(def) {
     // 坂のマスは1枚の平らな板として傾け、角・止まるマスは水平。高さは出発から順に積み上げる
     const half = (id) => { const i = prev.get(id).map((p) => edgeMap.get(p + '>' + id).arc / 2), o = byId.get(id).next.map((n) => edgeMap.get(id + '>' + n).arc / 2); return [i[0] || 0, o[0] || 0]; };
     const enter = new Map([[tiles[0].id, route.baseY]]);
-    for (const t of tiles) {
+    for (const t of order(tiles, byId, prev)) {
       const y0 = enter.get(t.id), rise = route.tiles[t.id].rise || 0, [a, b] = half(t.id);
       slope.set(t.id, rise / (a + b || 1));
       tileY.set(t.id, y0 + rise * a / (a + b || 1));
@@ -375,7 +385,7 @@ export const ROADS = {
 export const MONORAIL = [[-8.6, -19.6], [-11.8, -17.4], [-15.4, -14.6], [-16.2, -9.6], [-15.9, -5.2], [-15.6, -0.6], [-14.4, 2.4], [-13.0, 3.8], [-15.0, 5.6], [-19.5, 7.6]];
 // 目印の建物の位置。schools: [x, z, グラウンドの位置（校舎から見て）]
 const SCENERY = {
-  r304: ROADS.r304, wakamiya: ROADS.wakamiya, monorail: MONORAIL, stationWest: [-14.3, 5.0],
+  r304: ROADS.r304, wakamiya: ROADS.wakamiya, monorail: MONORAIL, stationWest: [-14.3, 5.0], kamakura: [-0.3, 3.2], temples: [[1.9, -14.9, 0.4, true], [2.6, -10.2, -0.3, false]],
   schools: { nishi: [-14.3, -4.3, [0.3, 1.25]], tebiro: [-14.6, -7.6, [0.2, -1.35]], kamakura: [-14.7, 7.0, null], shichiri: [-8.4, 5.2, [0.1, -1.25]] }
 };
 export function coastRoad(offset, x0 = -24, x1 = 16, step = 0.5) {
@@ -407,40 +417,49 @@ export function resample(poly, step) {
 
 // ---------- 表示用の分類色（本作独自） ----------
 export const TILE_STYLE = {
-  start: { fill: '#ffd86b', ink: '#3b2f0a' },
-  goal: { fill: '#ffd86b', ink: '#3b2f0a' },
-  moneyPlus: { fill: '#f6e3a6', ink: '#5a4510' },
-  moneyMinus: { fill: '#f4a594', ink: '#6b1f12' },
-  talk: { fill: '#c3cbf2', ink: '#24306b' },
-  pay: { fill: '#9fe3c4', ink: '#0f4d35' },
-  chance: { fill: '#d3bdf0', ink: '#45207a' },
-  job: { fill: '#8fd3f4', ink: '#0d3c57' },
-  fork: { fill: '#ffe08a', ink: '#1f4d2b', border: '#1f6b3a' },
-  house: { fill: '#ffe08a', ink: '#1f4d2b', border: '#1f6b3a' },
-  training: { fill: '#a9e0e8', ink: '#0e4750' },
-  maintenance: { fill: '#f0c39a', ink: '#5e3210' },
-  card: { fill: '#f7b8cf', ink: '#6b1840' },
+  start: { fill: '#ffe489', ink: '#2c2a10', border: '#245d40' },
+  goal: { fill: '#ffe489', ink: '#2c2a10', border: '#c23b26' },
+  moneyPlus: { fill: '#f3bd35', ink: '#3a2a04' },
+  moneyMinus: { fill: '#ee735a', ink: '#3a0c04', pill: '#7f1a0e' },
+  pay: { fill: '#58bd80', ink: '#062d19', pill: '#0b4a2a' },
+  job: { fill: '#64aee2', ink: '#05263f' },
+  training: { fill: '#8cc7ec', ink: '#05263f' },
+  card: { fill: '#f08fb0', ink: '#470d25' },
+  talk: { fill: '#c3d0da', ink: '#1f2e3b' },
+  chance: { fill: '#bda2ea', ink: '#2a1056' },
+  fork: { fill: '#fff3c4', ink: '#173d26', border: '#1f6b3a' },
+  house: { fill: '#d0a06a', ink: '#331d07', border: '#7a4a1c' },
+  maintenance: { fill: '#dcb48a', ink: '#3a2109' },
+  treasure: { fill: '#f09a2e', ink: '#3b1d00', border: '#8a4b06' },
+  insurance: { fill: '#23827f', ink: '#ffffff', pill: '#0c3f3e' },
+  accident: { fill: '#f08e74', ink: '#3a0c04', pill: '#7f1a0e' },
+  stock: { fill: '#41609f', ink: '#ffffff', pill: '#1a2f5c' },
 };
 export function tileStyleKey(ev) {
   if (ev.type === 'money') return ev.delta >= 0 ? 'moneyPlus' : 'moneyMinus';
   return ev.type;
 }
 // 独自アイコン（public/shared/icons.js）の名前
-export const TILE_ICON = { start: 'station', goal: 'flag', money: 'coin', talk: 'talk', pay: 'pay', chance: 'dice', job: 'job', fork: 'fork', house: 'house', training: 'study', maintenance: 'wrench', card: 'card' };
-export function tileAmount(ev) {
+export const TILE_ICON = { start: 'station', goal: 'flag', money: 'coin', talk: 'talk', pay: 'pay', chance: 'dice', job: 'job', fork: 'fork', house: 'house', training: 'study', maintenance: 'wrench', card: 'card', treasure: 'chest', insurance: 'shield', accident: 'alert', stock: 'stock' };
+// マスに書く短い札。cur は盤面の通貨（省略時は従来の「万」）
+const MAN = { fmt: (n) => n + '万', signed: (n) => (n > 0 ? '+' : '−') + Math.abs(n) + '万' };
+export const currencyOf = (def) => (def && def.currency === 'USD' ? Money.usd : MAN);
+export function tileAmount(ev, cur = MAN) {
   switch (ev.type) {
-    case 'money': return (ev.delta > 0 ? '+' : '−') + Math.abs(ev.delta) + '万';
+    case 'money': return cur.signed(ev.delta);
     case 'pay': return '給料';
-    case 'chance': return '+' + ev.win + '／−' + Math.abs(ev.lose);
-    case 'training': return ev.salaryBonus ? '−' + ev.cost + '万 給料+' + ev.salaryBonus : '研修';
+    case 'chance': return cur === MAN ? '+' + ev.win + '／−' + Math.abs(ev.lose) : cur.signed(ev.win) + ' / ' + cur.signed(-Math.abs(ev.lose));
+    case 'training': return ev.salaryBonus ? cur.signed(-ev.cost) + ' 給料+' + (cur === MAN ? ev.salaryBonus : cur.fmt(ev.salaryBonus)) : '研修';
     case 'maintenance': return '維持費';
     case 'card': return 'カード';
     case 'talk': return 'トーク';
-    case 'job': return 'STOP';
-    case 'fork': return 'STOP';
-    case 'house': return 'STOP';
+    case 'job': case 'fork': case 'house': return 'STOP';
     case 'goal': return 'GOAL';
     case 'start': return 'START';
+    case 'treasure': return 'お宝';
+    case 'insurance': return '保険';
+    case 'accident': return '備え確認';
+    case 'stock': return '株取引';
   }
   return '';
 }

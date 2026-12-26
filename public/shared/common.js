@@ -44,7 +44,11 @@
   function $(sel, root) { return (root || document).querySelector(sel); }
 
   // ---------- 表示用 ----------
+  // 通貨は部屋の盤面で決まる（state.currency）。ドル盤面は $5,000 ／ −$500、旧盤面は従来の「万円」
+  var cur = null;
+  function setCurrency(code) { cur = code === 'USD' && window.JGMoney ? window.JGMoney.usd : null; if (window.JGIcons) window.JGIcons.setDollar(!!cur); }
   function money(n) {
+    if (cur) return cur.fmt(n);
     n = Math.round(n);
     var sign = n < 0 ? '-' : '';
     var a = Math.abs(n);
@@ -54,7 +58,7 @@
     }
     return sign + a + '万円';
   }
-  function delta(n) { return (n > 0 ? '+' : n < 0 ? '' : '±') + money(n); }
+  function delta(n) { return cur ? cur.signed(n) : (n > 0 ? '+' : n < 0 ? '' : '±') + money(n); }
   function initial(name) { return Array.from(String(name || '?'))[0] || '?'; }
   function findPlayer(state, id) {
     if (!state || !id) return null;
@@ -64,6 +68,7 @@
   function jobText(p) {
     if (p && p.job && p.job.ability) { // ルール第2版：給料は固定額か3段階
       var v = p.job.salary;
+      if (cur) return p.job.name + '／' + (v.type === 'fixed' ? cur.fmt(v.amount) : cur.list(v.bands));
       return p.job.name + '／' + (v.type === 'fixed' ? v.amount : v.bands.join('・')) + '万';
     }
     return p && p.job ? p.job.emoji + ' ' + p.job.name + '／' + p.job.salary + '万' : '無職';
@@ -84,7 +89,7 @@
       case 'await_spin':
         if (purpose === 'job') return me ? 'ルーレットを回して職業を決めよう！' : who + 'の職業をルーレットで決めるよ！';
         if (purpose === 'gamble') return me ? '運命のルーレットを回そう！' : who + 'の運命のルーレット！';
-        return me ? 'あなたの番！ルーレットを回してね' : who + 'の番！スマホで回してね';
+        return me ? 'あなたの番！' : who + 'の番！スマホで回してね';
       case 'spinning': return 'ルーレット回転中…';
       case 'moving': return who + 'が移動中…';
       case 'choice':
@@ -196,18 +201,25 @@
     }
     this.g.appendChild(s('circle', { r: R, fill: 'none', stroke: '#fffdf7', 'stroke-width': '5' }));
     this.g.appendChild(s('circle', { r: R + 3.5, fill: 'none', stroke: '#20302a', 'stroke-width': '3' }));
-    this.svg = s('svg', { viewBox: '-112 -124 224 236', class: 'wheel-svg' },
-      this.g,
+    // 回る円盤と、動かない影・針を別の層に分ける。回転中は円盤の層を回すだけで、描き直さない
+    var VB = '-112 -124 224 236', back = document.createElement('i');
+    back.className = 'wheel-shadow';
+    this.disc = s('svg', { viewBox: VB, class: 'wheel-disc' }, this.g);
+    this.svg = document.createElement('div');
+    this.svg.className = 'wheel-svg';
+    this.svg.appendChild(back);
+    this.svg.appendChild(this.disc);
+    this.svg.appendChild(s('svg', { viewBox: VB, class: 'wheel-pin' },
       s('circle', { r: '17', fill: '#20302a', stroke: '#fffdf7', 'stroke-width': '4' }),
       s('circle', { r: '6', fill: '#f4bd38' }),
       s('path', { d: 'M-12 -121 L12 -121 L0 -90 Z', fill: '#cf412a', stroke: '#fffdf7', 'stroke-width': '3', 'stroke-linejoin': 'round', class: 'wheel-needle' })
-    );
+    ));
     container.appendChild(this.svg);
     this.setRot(0);
   }
   Wheel.prototype.setRot = function (r) {
     this.rotation = r;
-    this.g.setAttribute('transform', 'rotate(' + r.toFixed(3) + ')');
+    this.disc.style.transform = 'rotate(' + r.toFixed(3) + 'deg)';
   };
   // 今の角度で針が指している数字
   Wheel.prototype.pointing = function () { return Math.floor(mod(-this.rotation, 360) / 36) + 1; };
@@ -420,7 +432,7 @@
 
   window.JG = {
     B: B, h: h, s: s, clear: clear, $: $,
-    money: money, delta: delta, initial: initial, findPlayer: findPlayer, jobText: jobText, badges: badges,
+    money: money, delta: delta, setCurrency: setCurrency, usd: function () { return !!cur; }, initial: initial, findPlayer: findPlayer, jobText: jobText, badges: badges,
     statusText: statusText, randomId: randomId, store: store, onReturn: onReturn, relink: relink, revive: revive, remember: remember,
     Wheel: Wheel, wheelTarget: wheelTarget, hashOffset: hashOffset, mod: mod,
     Sfx: Sfx, confetti: confetti, car: car, carKey: carKey, shade: shade

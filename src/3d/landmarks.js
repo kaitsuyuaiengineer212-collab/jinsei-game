@@ -39,7 +39,7 @@ export function buildLandmarks(env) {
 
   // ===== 鎌倉駅（ゴール）：三角屋根の時計塔のある駅舎、ホームと電車、駅前広場 =====
   {
-    const cx = -0.3, cz = 3.2, ry = 0.06, W = frame(cx, cz, ry);
+    const [cx, cz] = L.scenery.kamakura, ry = 0.06, W = frame(cx, cz, ry);
     const y = H(cx, cz);
     add(rbox(0.9, 0.48, 1.75, 0.05), C.cream, cx, y + 0.24, cz, ry);
     add(hipRoofGeo(0.9).scale(1.02, 0.26, 1.88), '#9b4c3b', cx, y + 0.48, cz, ry);
@@ -346,8 +346,7 @@ export function buildLandmarks(env) {
     occupy(x, z, 0.85);
     if (name) label(name, x, y + 1.3, z);
   };
-  temple(1.9, -14.9, 0.4, '寺社の谷戸', true);
-  temple(2.6, -10.2, -0.3, null, false);
+  L.scenery.temples.forEach(([x, z, ry, gate], i) => temple(x, z, ry, i ? null : '寺社の谷戸', gate));
 
   // ===== 学校（窓の帯のある校舎＋グラウンド） =====
   const school = (x, z, ry, name, fieldOff, roofC = '#5f8fa0', treeC = '#f3b9c9') => {

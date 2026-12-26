@@ -42,11 +42,11 @@ const until = async (fn, ms = 10000) => { const t = Date.now(); while (Date.now(
   const toast = (p) => p.textContent('#ptoast');
 
   try {
-    const h = await host('kamakura-72-v2'), c1 = await newPhone(), p1 = await phone(c1), c2 = await newPhone(), p2 = await phone(c2);
+    const h = await host('kamakura-82-v3'), c1 = await newPhone(), p1 = await phone(c1), c2 = await newPhone(), p2 = await phone(c2);
     await p1.goto(B + '/'); ok(await p1.isHidden('#resume'), '参加したことがない人のトップページには「続き」が出ない');
     await enter(p1, h.code, 'あおい'); await enter(p2, h.code, 'けんた');
     const id1 = await st(p1, () => __jg.myId);
-    ok(await p1.isHidden('#btnVib'), '振動に対応しない端末（iPhone）では、振動ボタンを出さない');
+    ok(await p1.locator('#btnVib').count() === 0, '振動ボタンはない');
     h.s.emit('host:start'); await until(() => h.state.phase === 'playing');
 
     console.log('[1] 離れている間に通信が黙って切れた');
@@ -96,9 +96,9 @@ const until = async (fn, ms = 10000) => { const t = Date.now(); while (Date.now(
     ok(await until(() => st(p3, () => __jg.linked && !!__jg.me), 12000) && JSON.stringify(h.state.players.map((q) => [q.name, q.money, q.tileId])) === before, '戻ると、お金も位置も同じまま続けられる');
 
     console.log('[5] 参加前に離れた・部屋が変わった');
-    const h2 = await host('kamakura-72-v2'), c0 = await newPhone(), p0 = await phone(c0);
+    const h2 = await host('kamakura-82-v3'), c0 = await newPhone(), p0 = await phone(c0);
     await c0.route('**/socket.io/?*', async (r) => { await wait(1200); await r.continue().catch(() => {}); }); await c0.routeWebSocket(/socket\.io/, () => {}); // 遅い回線
-    const h0 = await host('kamakura-72-v2'); await p0.goto(B + '/play?room=' + h0.code); await p0.fill('#nameInput', 'はなこ'); await p0.click('#joinBtn');
+    const h0 = await host('kamakura-82-v3'); await p0.goto(B + '/play?room=' + h0.code); await p0.fill('#nameInput', 'はなこ'); await p0.click('#joinBtn');
     ok(await p0.isHidden('#joinError') && /つないでいます/.test(await p0.textContent('#joinBtn')), '遅い回線で、開いてすぐ「参加する」を押してもエラーにしない');
     ok(await until(() => h0.state.players.length === 1, 12000), 'つながりしだい、そのまま参加できる'); await c0.close();
     const c5 = await newPhone(), p5 = await phone(c5);
@@ -109,7 +109,7 @@ const until = async (fn, ms = 10000) => { const t = Date.now(); while (Date.now(
     await p5.fill('#roomInput', h2.code); await p5.click('#joinBtn'); ok(await until(() => st(p5, () => __jg.linked)), '正しいコードで入れる');
 
     console.log('[6] 前の盤面');
-    for (const b of ['kamakura-72-v1', 'classic-45']) {
+    for (const b of ['kamakura-72-v2', 'kamakura-72-v1', 'classic-45']) {
       const o = await host(b), c = await newPhone(), p = await phone(c); await enter(p, o.code, 'みさき'); await vis(p, 'hidden'); freeze(); o.s.emit('host:start'); await until(() => o.state.phase === 'playing'); await vis(p, 'visible');
       const t = await until(() => st(p, () => __jg.state.phase === 'playing'), 25000); ok(t && t < 5000, `${b} でも、戻ると今の状態になる（${t}ミリ秒）`); thaw();
     }

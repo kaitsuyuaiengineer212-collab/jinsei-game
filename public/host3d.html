@@ -22,8 +22,8 @@
 
   <!-- 左上：エリア・ターン -->
   <div class="hud hud-area" id="hudArea">
-    <div class="area-name" id="areaName">西鎌倉</div>
-    <div class="area-sub"><span id="areaSeason">春</span><span class="dotsep">・</span><span id="turnNo">準備中</span></div>
+    <div class="area-name" id="turnNo">準備中</div>
+    <div class="area-sub" id="areaSeason">春</div>
   </div>
 
   <!-- 上中央：状況 -->
@@ -65,7 +65,7 @@
   <!-- 右下：2D全体地図 -->
   <button class="hud minimap" id="miniWrap" title="全体地図を開く">
     <canvas id="miniMap"></canvas>
-    <span class="mini-hint">🗺 全体地図</span>
+    <span class="mini-hint">🗺 マップ</span>
   </button>
 
   <!-- 右：イベントカード（現在地を隠さない位置） -->
@@ -75,7 +75,7 @@
 
   <div class="map-pop" id="mapPop" hidden>
     <div class="map-pop-inner">
-      <div class="map-pop-head"><b>鎌倉 72マス 全体地図</b><span class="muted">西鎌倉駅 → 鎌倉駅・閲覧のみ（ゲームは変わりません）</span><button class="hud-btn" id="mapClose">✕</button></div>
+      <div class="map-pop-head"><b>全体マップ</b><span class="muted"></span><button class="hud-btn" id="mapClose">✕</button></div>
       <canvas id="bigMap"></canvas>
     </div>
   </div>
@@ -95,9 +95,9 @@
         <div class="url big-url" id="joinUrlBig"></div>
       </div>
       <div class="lobby-right">
-        <div class="lobby-kicker">人生ゲーム・鎌倉 72マス</div>
+        <div class="lobby-kicker" id="boardSize">人生ゲーム・鎌倉</div>
         <h1>スマホでQRを読み込んで参加！</h1>
-        <p class="muted">西鎌倉駅から鎌倉駅まで。仕事を選び、カードを使い、好きな街に家を建てよう。1〜8人。</p>
+        <p class="muted">西鎌倉駅から鎌倉駅まで。仕事を選び、カードを使い、好きな街に家を建てよう。お宝や株で、最後の資産が変わる。1〜8人。</p>
         <div class="lobby-code">ルームコード <b id="lobbyCode">----</b></div>
         <div class="chips" id="chips"></div>
         <button class="pink start-btn" id="btnStart" disabled>ゲームスタート！</button>
@@ -119,6 +119,7 @@
 
   <script src="/socket.io/socket.io.js"></script>
   <script src="/shared/board.js"></script>
+  <script src="/shared/money.js"></script>
   <script src="/shared/icons.js"></script>
   <script src="/shared/common.js"></script>
   <script>JGIcons.autoReplace(document.body);</script>

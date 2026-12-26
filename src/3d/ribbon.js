@@ -6,12 +6,12 @@
  * 下地・板・文字はそれぞれ1つのメッシュにまとめる（描画は3回）。
  */
 import * as THREE from 'three';
-import { RIBBON_W, PLATE_TOP, TILE_STYLE, tileStyleKey } from './layout.js';
+import { RIBBON_W, PLATE_TOP, PLATE_T, UNDER_TOP, TILE_STYLE, tileStyleKey, currencyOf } from './layout.js';
 import { buildLabels } from './tileLabels.js';
 
 const UNDER_W = RIBBON_W + 0.18;
-const UNDER_TOP = PLATE_TOP - 0.026; // 下地の上面（板の厚みが見える高さ）
-const PLATE_HW = RIBBON_W / 2 + 0.012, GAP = 0.03, ROUND = 0.12, BEVEL = 0.018; // 板：半幅・継ぎ目・角の丸み・面取り
+const PLATE_HW = RIBBON_W / 2 + 0.012, GAP = 0.03, ROUND = 0.12, BEVEL = 0.016, RIM = 0.034; // 板：半幅・継ぎ目・角の丸み・面取り・濃い縁の幅
+const SIDE = -PLATE_T - 0.02; // 板の側面の下端（下地に少し沈める）
 const DISC_R = RIBBON_W * 0.74;
 
 class Mesher {
@@ -79,12 +79,13 @@ export function buildRibbon(L, renderer) {
   // ---------- 板 ----------
   const plates = new Mesher(), spots = [];
   for (const t of L.tiles) {
-    const c = L.tilePos(t.id), st = style(t), fill = shade(st.fill, -0.025, 1.22), edge = shade(st.fill, -0.13), lip = shade(st.fill, 0.045);
+    const c = L.tilePos(t.id), st = style(t), fill = shade(st.fill, -0.02, 1.16), edge = shade(st.fill, -0.2), lip = shade(st.fill, -0.07), rim = shade(st.fill, -0.1);
     if (roundR.has(t.id)) {
       const R = roundR.get(t.id), y = c.y + PLATE_TOP, ring = st.border ? new THREE.Color(st.border) : null, rings = [
-        { pts: circle(c, R, y - 0.045), c: edge }, { pts: circle(c, R, y - BEVEL * 0.8), c: edge }, { pts: circle(c, R - BEVEL, y), c: lip }, { pts: circle(c, R - BEVEL, y), c: ring || fill, seam: true }
+        { pts: circle(c, R, y + SIDE), c: edge }, { pts: circle(c, R, y - BEVEL * 0.8), c: edge }, { pts: circle(c, R - BEVEL, y), c: lip }, { pts: circle(c, R - BEVEL, y), c: ring || rim, seam: true }
       ];
-      if (ring) rings.push({ pts: circle(c, R - 0.062, y), c: ring }, { pts: circle(c, R - 0.062, y), c: fill, seam: true });
+      const w = ring ? 0.066 : BEVEL + RIM;
+      rings.push({ pts: circle(c, R - w, y), c: ring || rim }, { pts: circle(c, R - w, y), c: fill, seam: true });
       loft(plates, rings, fan(plates));
       spots.push({ tile: t, pos: { x: c.x, y: y + 0.004, z: c.z }, fwd: L.tangent.get(t.id), slope: 0, free: true });
       continue;
@@ -111,8 +112,8 @@ export function buildRibbon(L, renderer) {
       });
       return side(-1).concat(side(1).reverse());
     };
-    const top = loop(BEVEL, 0);
-    loft(plates, [{ pts: loop(0, -0.045), c: edge }, { pts: loop(0, -BEVEL * 0.8), c: edge }, { pts: top, c: lip }, { pts: top, c: fill, seam: true }], (ring, n) => {
+    const top = loop(BEVEL, 0), inn = loop(BEVEL + RIM, 0);
+    loft(plates, [{ pts: loop(0, SIDE), c: edge }, { pts: loop(0, -BEVEL * 0.8), c: edge }, { pts: top, c: lip }, { pts: top, c: rim, seam: true }, { pts: inn, c: rim }, { pts: inn, c: fill, seam: true }], (ring, n) => {
       for (let i = 0; i < n / 2 - 1; i++) { const l0 = ring[i], l1 = ring[i + 1], r0 = ring[n - 1 - i], r1 = ring[n - 2 - i]; plates.idx.push(l0, r0, l1, r0, r1, l1); }
     });
     // 文字を置く場所：直線は板の中央、曲がり角は内側へ少し寄せた広い所
@@ -123,8 +124,8 @@ export function buildRibbon(L, renderer) {
     spots.push({ tile: t, pos: { x: mid.x, y: mid.y + PLATE_TOP + 0.004, z: mid.z }, fwd: f, slope: tilt, free: false });
   }
 
-  const add = (M, mat) => { const m = new THREE.Mesh(M.geometry(), mat); m.receiveShadow = true; group.add(m); return m; };
-  add(under, new THREE.MeshStandardMaterial({ color: 0xf6ead0, roughness: 0.85 })).name = 'under';
+  const add = (M, mat) => { const m = new THREE.Mesh(M.geometry(), mat); m.receiveShadow = true; m.castShadow = true; group.add(m); return m; };
+  add(under, new THREE.MeshStandardMaterial({ color: 0xe2cb9c, roughness: 0.9 })).name = 'under';
   add(plates, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7 })).name = 'plates';
   // 山道の柵：坂の傾きに沿わせ、高さが伝わるようにする
   if (L.fences.length) {
@@ -136,12 +137,12 @@ export function buildRibbon(L, renderer) {
         if (!clear(k / n) || !clear((k + 1) / n)) continue;
         for (const dy of [0, -0.055]) {
           const b = M.pos.length / 3;
-          for (const f of [k / n, (k + 1) / n]) for (const [o, h] of RAIL) { const p = e.atF(f, off + o); M.add(p.x, p.y + h + dy + 0.02, p.z); }
+          for (const f of [k / n, (k + 1) / n]) for (const [o, h] of RAIL) { const p = e.atF(f, off + o); M.add(p.x, p.y + h + dy + PLATE_TOP - 0.05, p.z); }
           for (let q = 0; q < 4; q++) M.idx.push(b + q, b + q + 1, b + q + 5, b + q + 1, b + q + 6, b + q + 5);
         }
         if (k % 5 === 0) { // 杭
           const p = e.atF(k / n, off), w = 0.022, b = M.pos.length / 3;
-          for (const y of [-0.12, 0.175]) for (const [x, z] of [[-w, -w], [w, -w], [w, w], [-w, w]]) M.add(p.x + x, p.y + y, p.z + z);
+          for (const y of [-0.12, PLATE_TOP + 0.105]) for (const [x, z] of [[-w, -w], [w, -w], [w, w], [-w, w]]) M.add(p.x + x, p.y + y, p.z + z);
           for (let q = 0; q < 4; q++) { const r = (q + 1) % 4; M.idx.push(b + q, b + q + 4, b + r, b + r, b + q + 4, b + r + 4); }
           M.idx.push(b + 4, b + 6, b + 5, b + 4, b + 7, b + 6);
         }
@@ -150,7 +151,7 @@ export function buildRibbon(L, renderer) {
     const f = add(M, new THREE.MeshStandardMaterial({ color: 0xb98f63, roughness: 0.9, flatShading: true }));
     f.name = 'fence'; f.castShadow = true;
   }
-  const labels = buildLabels(spots, renderer);
+  const labels = buildLabels(spots, renderer, currencyOf(L.def));
   group.add(labels.mesh);
   return { group, spots, labels, orient: labels.orient, dispose: labels.dispose };
 }

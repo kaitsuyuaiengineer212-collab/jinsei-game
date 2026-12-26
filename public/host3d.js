@@ -1,10 +1,10 @@
-/* 大画面（鎌倉72マス 3D） */
+/* 大画面（鎌倉の3D盤面） */
 (function () {
   'use strict';
   var J = window.JG, U = window.LifeUI, I = window.JGIcons, h = J.h, $ = J.$;
-  var BOARDS = ['kamakura-72-v2', 'kamakura-72-v1'];
+  var BOARDS = ['kamakura-82-v3', 'kamakura-72-v2', 'kamakura-72-v1']; // 先頭が標準
   var params = new URLSearchParams(location.search);
-  var wantBoard = BOARDS.indexOf(params.get('board')) >= 0 ? params.get('board') : BOARDS[0]; // 新しく作る部屋の盤面（旧盤面は ?board=kamakura-72-v1）
+  var wantBoard = BOARDS.indexOf(params.get('board')) >= 0 ? params.get('board') : BOARDS[0]; // 新しく作る部屋の盤面（旧盤面は ?board=kamakura-72-v2 など）
   var socket = io({ reconnectionDelayMax: 4000 });
   var code = params.get('room');
   code = code ? code.toUpperCase() : null;
@@ -33,6 +33,8 @@
   function start(d) {
     def = d;
     (def.zones || []).forEach(function (z) { ZONES[z.id] = z; });
+    J.setCurrency(def.currency);
+    $('#boardSize').textContent = '人生ゲーム・鎌倉 ' + def.tiles.length + 'マス';
     L = K3D.buildLayout(def);
     var use3d = params.get('mode') !== '2d' && K3D.webglAvailable();
     if (use3d) {
@@ -51,7 +53,7 @@
     if (!view) switchTo2D(use3d ? '3D表示を開始できなかったため、2D地図で表示しています' : null);
     mini = new K3D.MiniMap($('#miniMap'), L, {});
     bigMap = new K3D.MiniMap($('#bigMap'), L, { big: true });
-    window.addEventListener('resize', function () { mini.resize(); if (fallback) fallback.resize(); if (!$('#mapPop').hidden) bigMap.resize(); drawMini(); });
+    window.addEventListener('resize', function () { mini.resize(); if (fallback) fallback.resize(); if (!$('#mapPop').hidden) bigMap.resize(); drawMini(true); });
     qualityBtn();
     if (state) { try { render(); } finally { first = false; } }
   }
@@ -89,8 +91,11 @@
     if (state) fallback.draw(state);
   }
 
-  function drawMini() {
-    if (!mini || !state || !view) return;
+  var miniAt = 0;
+  function drawMini(force) { // 小さな地図は、動いている間も1秒に数回で足りる
+    var t = performance.now();
+    if (!mini || !state || !view || (!force && t - miniAt < 240)) return;
+    miniAt = t;
     mini.draw(state, view ? view.viewPolygon() : null);
   }
 
@@ -154,11 +159,8 @@
   // ---------- HUD ----------
   function renderHud() {
     var cur = J.findPlayer(state, state.currentId);
-    var tileId = cur ? cur.tileId : 'T00';
-    var t = L.byId.get(tileId);
-    var z = ZONES[t.zone] || { label: '', season: '' };
-    $('#areaName').textContent = z.label;
-    $('#areaSeason').textContent = z.season;
+    var t = L.byId.get(cur ? cur.tileId : 'T00');
+    $('#areaSeason').textContent = (ZONES[t.zone] || {}).season || '';
     $('#hudArea').style.setProperty('--zc', zoneColor(t.zone));
     $('#turnNo').textContent = state.phase === 'playing' ? 'ターン ' + state.turnId : state.phase === 'over' ? '結果発表' : '参加受付中';
     var banner = $('#banner');
@@ -172,9 +174,9 @@
       if (mc.dataset.key !== key) { mc.dataset.key = key; J.clear(mc).appendChild(J.car(cur)); }
       $('#meName').textContent = cur.name + 'さんの番';
       $('#meJob').textContent = J.jobText(cur) + (life() ? '・手札' + cur.handCount + '枚' : '') + (cur.house && !cur.house.sold ? ' 🏡' : '');
-      $('#meTile').textContent = '📍 ' + cur.tileId.slice(1) + ' ' + cur.tileTitle + '（ゴールまで' + cur.left + 'マス）';
+      $('#meTile').textContent = 'ゴールまで ' + cur.left + 'マス';
       var mm = $('#meMoney');
-      mm.textContent = J.money(cur.money);
+      J.clear(mm); mm.appendChild(h('small', null, '現金')); mm.appendChild(document.createTextNode(J.money(cur.money)));
       mm.className = 'me-money' + (cur.money < 0 ? ' minus' : '');
     }
     $('#proxySpin').hidden = !(state.phase === 'playing' && state.stage === 'await_spin' && !state.event);
@@ -199,8 +201,8 @@
         !p.connected ? h('span', { class: 'tag' }, 'オフライン') : null);
       box.appendChild(h('div', { class: 'prow' + (p.id === state.currentId ? ' turn' : '') + (p.connected ? '' : ' offline') },
         h('span', { class: 'pcar' }, J.car(p)),
-        h('div', { class: 'pinfo' }, name, h('div', { class: 'pjob' }, J.jobText(p) + '・' + p.tileId.slice(1) + ' ' + (p.tileTitle || '') + (life() ? '・手札' + p.handCount : ''))),
-        h('div', { class: 'pmoney ' + (p.money < 0 ? 'minus' : '') }, J.money(p.money))));
+        h('div', { class: 'pinfo' }, name, h('div', { class: 'pjob' }, J.jobText(p) + '・' + (p.tileTitle || '') + (life() ? '・手札' + p.handCount : ''))),
+        h('div', { class: 'pmoney ' + (p.money < 0 ? 'minus' : '') }, h('small', null, p.goaled ? '最終' : '現金'), J.money(p.money))));
     });
     var log = J.clear($('#log'));
     state.log.forEach(function (l) { log.appendChild(h('div', null, l.text)); });
@@ -274,13 +276,12 @@
     var card = J.clear($('#eventCard'));
     card.className = 'event-card ' + (ev.tone || 'neutral');
     card.appendChild(h('div', { class: 'ev-who' }, h('span', { class: 'dot', style: { background: p.color } }, J.initial(p.name)), p.name + 'さん'));
-    var t = ev.tileId && L.byId.get(ev.tileId);
-    if (t) card.appendChild(h('div', { class: 'ev-tile' }, t.id.slice(1) + '・' + ((ZONES[t.zone] || {}).label || '')));
     if (ev.kind === 'jobDone' && ev.detail) card.appendChild(U.jobCard(ev.detail.job));
     else if (!(life() && state.stage === 'choice' && ev.detail)) card.appendChild(ev.icon ? h('div', { class: 'ev-icon' }, I.svg(ev.icon)) : h('div', { class: 'ev-emoji' }, ev.emoji || '✨'));
     card.appendChild(h('div', { class: 'ev-title' }, ev.title));
     if (ev.text) card.appendChild(h('div', { class: 'ev-text' }, ev.text));
     if (ev.delta) card.appendChild(h('div', { class: 'ev-delta ' + (ev.delta > 0 ? 'plus' : 'minus') }, J.delta(ev.delta)));
+    if (ev.kind === 'goal' && ev.detail && ev.detail.result) card.appendChild(U.facts(U.resultRows(ev.detail.result)));
     if (ev.note && ev.kind !== 'jobDone') card.appendChild(h('div', { class: 'ev-note' }, ev.note));
     var rich = life() && state.stage === 'choice' && ev.detail && choicePanel(card, ev);
     if (state.stage === 'choice' && ev.options && !rich) {
@@ -291,7 +292,6 @@
       });
       card.appendChild(opts);
     }
-    if (ev.timeoutMs) card.appendChild(h('div', { class: 'ev-time' }, h('i', { style: { animationDuration: ev.timeoutMs + 'ms' } })));
     if (ev.prompt) card.appendChild(h('div', { class: 'ev-prompt' }, '📱 ' + ev.prompt));
     var status, act = J.findPlayer(state, ev.actorId) || p;
     if (state.stage === 'event' && ev.autoMs) status = '';
@@ -302,7 +302,7 @@
     var btns = h('div', { class: 'ev-btns' });
     if (state.stage === 'event' && !ev.auto) btns.appendChild(h('button', { class: 'ghost', onclick: function () { socket.emit('host:next', { eventId: ev.id }); } }, '次へ ▶'));
     if (state.stage === 'await_spin') btns.appendChild(h('button', { class: 'ghost', onclick: function () { socket.emit('host:spin', { askId: state.askId }); } }, '代わりに回す'));
-    var plain = life() && state.stage === 'choice' && !rich, listed = plain || (rich && ev.kind !== 'jobPick' && !(ev.detail && ev.detail.step === 'design')); // 一覧の行を押せるときは、残りの操作だけ並べる
+    var plain = life() && state.stage === 'choice' && !rich, listed = plain || (rich && ['jobPick', 'insurance', 'stock'].indexOf(ev.kind) < 0 && !(ev.detail && ev.detail.step === 'design')); // 一覧の行を押せるときは、残りの操作だけ並べる
     if (listed) btns.appendChild(h('small', { class: 'ev-hint' }, '代わりに選ぶときは、項目を押します'));
     if (state.stage === 'choice' && ev.options) ev.options.filter(function (o) { return !listed || (!plain && (o.key === 'back' || o.key === 'skip')); }).forEach(function (o) {
       btns.appendChild(h('button', { class: 'ghost', disabled: !!o.disabled, onclick: function () { socket.emit('host:choose', { key: o.key, eventId: ev.id }); } }, (o.short || o.label) + '（代理）'));
@@ -322,15 +322,23 @@
     }
     if (ev.kind === 'career') {
       card.appendChild(h('div', { class: 'ev-list' }, ev.options.map(function (o) {
-        return listRow(ev, o, o.text, o.key === 'keep' ? '' : o.cost ? o.cost + '万円' : '無料');
+        return listRow(ev, o, o.text, o.key === 'keep' ? '' : o.cost ? U.yen(o.cost) : '無料');
       })));
+      return true;
+    }
+    if (ev.kind === 'insurance') { // 加入の中身は本人だけ。大画面では何の保険かだけを見せる
+      card.appendChild(h('div', { class: 'ev-list' }, d.offers.map(function (o) { return h('div', { class: 'el' }, h('b', null, o.name), h('span', null, o.event + '（' + U.signed(-o.loss) + '）を ' + U.yen(o.cover) + ' 補償'), h('em', null, '保険料 ' + U.yen(o.premium))); })));
+      return true;
+    }
+    if (ev.kind === 'stock') {
+      card.appendChild(h('div', { class: 'ev-stock' }, h('div', null, h('small', null, '今の株価'), h('b', null, U.yen(d.price)), d.last ? U.move(d.last.delta) : null), U.spark(d.history, 200, 70)));
       return true;
     }
     if (ev.kind !== 'house') return false;
     if (d.step !== 'design') {
       card.appendChild(h('div', { class: 'ev-list' }, ev.options.filter(function (o) { return o.key !== 'back' && o.key !== 'skip'; }).map(function (o) {
         var q = o.quote;
-        return listRow(ev, o, q ? '点検 ' + q.maintenance + '万×2・売却 ' + q.resale + '万・損益 ' + U.signed(q.profit) : o.text, '');
+        return listRow(ev, o, q ? '点検 ' + U.short(q.maintenance) + '×2・売却 ' + U.short(q.resale) + '・損益 ' + U.signed(q.profit) : o.text, '');
       })));
       return true;
     }
@@ -345,7 +353,7 @@
       else { var flat = function (o) { J.clear(box).appendChild(U.houseSvg(o.gradeId, o.wall, o.roof)); }; flat(look); housePrev = { box: box, set: flat, dispose: function () {} }; }
     }
     card.appendChild(h('div', { class: 'ev-colors' }, h('i', { style: { background: w.hex } }), '外壁 ' + w.name, h('i', { style: { background: f.hex } }), '屋根 ' + f.name));
-    card.appendChild(U.facts([['購入額', q.price + '万円', 'strong'], ['点検（2回分）', q.maintenance * 2 + '万円'], ['ゴールで売却', q.resale + '万円'], ['差引の損益', U.signed(q.profit), 'up'], ['買ったあとの所持金', U.yen(q.balance)]]));
+    card.appendChild(U.facts([['購入額', U.yen(q.price), 'strong'], ['点検（2回分）', U.yen(q.maintenance * 2)], ['ゴールで売却', U.yen(q.resale)], ['差引の損益', U.signed(q.profit), 'up'], ['買ったあとの所持金', U.yen(q.balance)]]));
     return !!H;
   }
   // 一覧の行は、そのまま代理の選択ボタンになる
@@ -380,6 +388,7 @@
       if (f.type === 'house') { if (view) view.playHouse(f.playerId); else J.Sfx.fanfare(); }
       else if (f.type === 'goal') { J.Sfx.fanfare(); party(90); }
       else if (f.type === 'job') { J.Sfx.fanfare(); party(60); }
+      else if (f.type === 'treasure') { J.Sfx.fanfare(); party(30); }
       else if (['ability', 'card', 'stage', 'draw'].indexOf(f.type) >= 0) { fxQueue.push(f); if (fxQueue.length > 4) fxQueue.shift(); nextFx(); }
     });
   }
@@ -433,7 +442,8 @@
       list.appendChild(h('div', { class: 'rank-row r' + r.rank, style: { animationDelay: delay + 's' } },
         h('div', { class: 'rk' }, r.rank + '位'),
         h('span', { class: 'pcar' }, J.car(J.findPlayer(state, r.id) || r)),
-        h('div', { class: 'nm' }, r.name, h('small', null, r.job + (r.finishOrder ? '・' + r.finishOrder + '着' : '') + (r.result ? '・現金' + r.result.cash + (r.result.sale ? '＋家' + r.result.sale : '') + '＋着順' + r.result.bonus : ''))),
+        h('div', { class: 'nm' }, r.name, h('small', null, r.job + (r.finishOrder ? '・' + r.finishOrder + '着' : '') + (!r.result ? '' : !J.usd() ? '・現金' + r.result.cash + (r.result.sale ? '＋家' + r.result.sale : '') + '＋着順' + r.result.bonus : '')),
+          r.result && J.usd() ? h('div', { class: 'bd' }, U.resultRows(r.result).filter(Boolean).map(function (x) { return h('span', { class: x[2] || '' }, x[0].replace('ボーナス', '').replace('の返済', ''), h('b', null, x[1])); })) : null),
         h('div', { class: 'mn ' + (r.money < 0 ? 'minus' : '') }, J.money(r.money))));
     });
     box.appendChild(list);
@@ -446,7 +456,7 @@
   // ---------- 全体地図 ----------
   function openMap() {
     $('#mapPop').hidden = false;
-    bigMap.resize();
+    bigMap.w = 0; bigMap.resize();
     bigMap.draw(state, view ? view.viewPolygon() : null);
   }
   function closeMap() { $('#mapPop').hidden = true; }
@@ -478,7 +488,7 @@
     renderToast();
     renderFx();
     renderResult();
-    drawMini();
+    drawMini(true);
   }
 
   // ---------- ボタン ----------

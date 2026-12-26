@@ -24,6 +24,7 @@
   var UI = {
     station: [L(R(5, 3, 14, 14, 3)), L('M5 11h14M12 4v7M8 21l2-4M16 21l-2-4'), F(C(8.5, 14, 1.2)), F(C(15.5, 14, 1.2))],
     coin: [L(C(12, 12, 8.5)), L('M8.5 7.5l3.5 5 3.5-5M12 12.5v4.5M9 13h6M9 15.4h6', 1.8)],
+    dollar: [L(C(12, 12, 8.5)), L('M15 9.200c-.6-1.100-1.700-1.600-3-1.600-1.700 0-3 .8-3 2.200 0 3 6.100 1.500 6.100 4.500 0 1.400-1.400 2.200-3.100 2.200-1.500 0-2.700-.6-3.200-1.800M12 5.900v1.700M12 16.500v1.700', 1.800)],
     receipt: [L('M6 3h12v18l-3-2-3 2-3-2-3 2Z'), L('M9 8h6M9 12h6', 1.8)],
     talk: [L('M4 5h16v11h-8l-5 4v-4H4Z'), F(C(8.5, 10.5, 1.2)), F(C(12, 10.5, 1.2)), F(C(15.5, 10.5, 1.2))],
     job: [L(R(3, 8, 18, 12, 2.5)), L('M9 8V5h6v3M3 13h18M12 12v3')],
@@ -41,8 +42,6 @@
     career: [L('M3 20h5v-4h5v-4h5V8h3'), L('M4 11l7-7M6.5 4H11v4.5')],
     sound: [L('M4 9.5v5h3.5L12 18.5v-13L7.5 9.5ZM15 9a4 4 0 0 1 0 6M17.5 6.5a8 8 0 0 1 0 11')],
     mute: [L('M4 9.5v5h3.5L12 18.5v-13L7.5 9.5ZM15.5 9.5l5 5M20.5 9.5l-5 5')],
-    vibrate: [L(R(8, 4, 8, 16, 2)), L('M4.5 8v8M19.5 8v8M2 10v4M22 10v4', 1.8)],
-    vibrateOff: [L(R(8, 4, 8, 16, 2)), L('M3 3l18 18')],
     online: [F(C(12, 18, 1.8)), L('M8 14.5a5.6 5.6 0 0 1 8 0M5 11a10 10 0 0 1 14 0M2.2 7.6a14 14 0 0 1 19.6 0')],
     offline: [F(C(12, 18, 1.8)), L('M8 14.5a5.6 5.6 0 0 1 8 0M5 11a10 10 0 0 1 14 0M3 3l18 18')],
     sync: [L('M20 11a8 8 0 0 0-14.5-3.6M4 4v4h4M4 13a8 8 0 0 0 14.5 3.6M20 20v-4h-4')],
@@ -70,6 +69,22 @@
     ticket: [L('M3 7h18v3.500a1.800 1.800 0 0 0 0 3.500V17H3v-3a1.800 1.800 0 0 0 0-3.500ZM14.500 7v2M14.500 11v2M14.500 15v2')],
     heart: [L('M12 20C5 15 3.500 11.500 3.500 8.800A4.300 4.300 0 0 1 12 7a4.300 4.300 0 0 1 8.500 1.800C20.500 11.500 19 15 12 20Z')],
     chapel: [L('M12 2v5M10 4h4M6 21v-9l6-5 6 5v9ZM10 21v-4a2 2 0 0 1 4 0v4')],
+    chest: [L('M3.5 11V9.5A4.5 4.5 0 0 1 8 5h8a4.5 4.5 0 0 1 4.5 4.500V11M3.500 11h17v8.500h-17ZM3.500 11h6M14.500 11h6'), F(R(9.8, 9, 4.4, 5.200, 1))],
+    shield: [L('M12 3l7.500 2.800V11c0 5-3.200 8.300-7.500 10-4.300-1.700-7.500-5-7.500-10V5.800Z'), L('M8.500 11.800l2.500 2.500 4.500-4.800')],
+    alert: [L('M12 3.800L21.500 20h-19ZM12 10v4.800'), F(C(12, 17.200, 1.200))],
+    stock: [L('M3.500 4v16.500h17M7 15.500l3.800-4.500 3.200 2.800 5.500-7M15.500 6.500h4.200v4.200')],
+    note: [L(R(4, 3.500, 16, 17, 2)), L('M8 8h8M8 12h8M8 16h4', 1.800)],
+    locate: [L(C(12, 12, 6)), F(C(12, 12, 2)), L('M12 2.500V6M12 18v3.500M2.500 12H6M18 12h3.500')],
+    plus: [L('M12 5v14M5 12h14', 2.600)],
+    minus: [L('M5 12h14', 2.600)],
+    'tr-glass': [L('M7 3.500h10l-1 7a4 4 0 0 1-8 0ZM12 14.500v5M8 20.500h8M7.500 8h9')],
+    'tr-wood': [L(R(3.500, 8, 17, 12, 2)), L('M3.500 12.500h17M9 8V5.500h6V8'), F(C(12, 15.800, 1.300))],
+    'tr-camera': [L(R(3, 7.500, 18, 12, 2)), L(C(12, 13.500, 3.600)), L('M8 7.500V5h4v2.500'), F(C(17.500, 10.500, 1))],
+    'tr-monorail': [L('M2.500 4h19M8 4v3M16 4v3'), L(R(4, 7, 16, 9.500, 4)), L('M4.500 11.500h15M12 7.500v4M8 19.500h8')],
+    'tr-craft': [L('M8 4h8M9 4c0 3-4 4-4 9a7 7 0 0 0 14 0c0-5-4-6-4-9M5.500 12c3 2 10 2 13 0')],
+    'tr-paint': [L(R(3.500, 4, 17, 14, 1.500)), L('M6 15.500l4-5 3 3.500 2-2 3 3.500'), F(C(15.500, 8.500, 1.400)), L('M9 21h6')],
+    'tr-scope': [L('M3.500 12.500l12-6 2.200 4.500-12 6ZM15.500 6.500l3.500-1.500 2 4-3.300 2M10.500 14.500L7.500 21M11.500 14l4 7')],
+    'tr-chest': [L('M3.500 11V9.500A4.500 4.500 0 0 1 8 5h8a4.500 4.500 0 0 1 4.500 4.500V11M3.500 11h17v8.500h-17Z'), F('M12 8.800l1.500 3 3.300.5-2.400 2.300.6 3.300-3-1.600-3 1.600.6-3.300-2.400-2.300 3.300-.5Z')],
     box: [L('M3.500 7.500L12 3.500l8.500 4v9L12 20.500l-8.500-4ZM3.500 7.500L12 12l8.500-4.500M12 12v8.500')],
     horse: [L('M6 21c0-6 1-8 3-10L7 8l5-5 1 2c4 0 6.500 4 6.500 8 0 3-1 5-1.500 8M12 13l-3 2'), F(C(12.500, 8, 1))],
     mask: [L('M4 5c5 2 11 2 16 0v7c0 5-4 8.500-8 9-4-.5-8-4-8-9ZM8 10.500c1-.8 2-.8 3 0M13 10.500c1-.8 2-.8 3 0M8.500 15c2 2 5 2 7 0')],
@@ -137,14 +152,16 @@
     'card-c12': [S('M9 26h46v29H9Z', '#fff1d6'), P('M7 12h50l3 14H4Z', '#53c7a5'), P('M17.700 12h9.500l-1 14H15ZM37 12h9.500l3 14H38Z', W), N('M7 12h50l3 14H4Z', K, 2.200), P('M32 50c-8-5-10-9-10-12a5 5 0 0 1 10-2 5 5 0 0 1 10 2c0 3-2 7-10 12Z', '#f27d9d')]
   };
 
-  var ALL = {};
+  var ALL = {}, dollar = false;
+  // お金の硬貨は、部屋の通貨に合わせる（ドルの盤面では $）
+  function pick(name) { return ALL[name === 'coin' && dollar ? 'dollar' : name] || ALL.star; }
   [[UI, 24], [JOBS, 64], [CARDS, 64]].forEach(function (g) { Object.keys(g[0]).forEach(function (k) { ALL[k] = { box: g[1], shapes: g[0][k] }; }); });
 
   // ---------- 描画 ----------
   var NS = 'http://www.w3.org/2000/svg';
   function svg(name, o) {
     o = o || {};
-    var ic = ALL[name] || ALL.star;
+    var ic = pick(name);
     var el = document.createElementNS(NS, 'svg');
     el.setAttribute('viewBox', '0 0 ' + ic.box + ' ' + ic.box);
     el.setAttribute('class', 'jgi' + (o.class ? ' ' + o.class : ''));
@@ -161,13 +178,13 @@
     return el;
   }
   function markup(name, color) {
-    var ic = ALL[name] || ALL.star, c = color || '#1d3a2a';
+    var ic = pick(name), c = color || '#1d3a2a';
     return '<svg xmlns="' + NS + '" viewBox="0 0 ' + ic.box + ' ' + ic.box + '">' + ic.shapes.map(function (s) {
       return '<path d="' + s[0] + '" fill="' + (s[1] ? (s[1] === 'ink' ? c : s[1]) : 'none') + '"' + (s[2] ? ' stroke="' + (s[2] === 'ink' ? c : s[2]) + '" stroke-width="' + s[3] + '" stroke-linecap="round" stroke-linejoin="round"' : '') + '/>';
     }).join('') + '</svg>';
   }
   function draw(ctx, name, x, y, size, color) {
-    var ic = ALL[name] || ALL.star;
+    var ic = pick(name);
     ctx.save();
     ctx.translate(x - size / 2, y - size / 2);
     ctx.scale(size / ic.box, size / ic.box);
@@ -214,5 +231,5 @@
     }).observe(rootEl, { childList: true, characterData: true, subtree: true });
   }
 
-  return { svg: svg, draw: draw, markup: markup, names: Object.keys(ALL), has: function (k) { return !!ALL[k]; }, EMOJI: EMOJI, autoReplace: autoReplace, JOBS: Object.keys(JOBS), CARDS: Object.keys(CARDS) };
+  return { setDollar: function (v) { dollar = !!v; }, svg: svg, draw: draw, markup: markup, names: Object.keys(ALL), has: function (k) { return !!ALL[k]; }, EMOJI: EMOJI, autoReplace: autoReplace, JOBS: Object.keys(JOBS), CARDS: Object.keys(CARDS) };
 });

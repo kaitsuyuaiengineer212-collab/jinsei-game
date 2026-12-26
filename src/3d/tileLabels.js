@@ -1,21 +1,20 @@
 /*
- * マスの文字（番号・アイコン・名前・金額）。
+ * マスの文字（アイコン・名前・金額）。マスの番号は内部だけで使い、盤面には書かない。
  *   ・盤面の形とは切り離し、変形しない正方形のラベルとして描く。大きさは全マス共通（ワールド寸法で固定）
  *   ・全マス分を1枚の画像にまとめ、1回の描画で済ませる
  *   ・Webフォントが後から読めたときは、描き直す
  */
 import * as THREE from 'three';
-import { TILE_STYLE, TILE_ICON, tileStyleKey, tileAmount } from './layout.js';
+import { TILE_STYLE, TILE_ICON, tileStyleKey, tileAmount, currencyOf } from './layout.js';
 
 // 文字の大きさの共通ルール（ワールド単位。帯の幅 0.9 ＝ 300px と見たときの px を併記）
 export const LABEL = {
   size: 0.84,    // ラベルの一辺
-  title: 0.155,  // 名前 800（約52px）
-  amount: 0.158, // 金額・給料・STOP 800（53px）
-  number: 0.106, // 番号 700（35px。名前の68%）
-  icon: 0.158,
+  title: 0.16,   // 名前 800
+  amount: 0.166, // 金額・給料・STOP 800
+  icon: 0.196,
   line: 1.05,    // 行の高さ
-  pillH: 0.178, pillPad: 0.05
+  pillH: 0.186, pillPad: 0.05
 };
 const CELL = 304, PX = CELL / LABEL.size; // 1ラベルの画素数
 const FAMILY = '"M PLUS Rounded 1c"', FALLBACK = '"Hiragino Maru Gothic ProN", "Hiragino Sans", "Yu Gothic", "Meiryo", "Noto Sans JP", sans-serif';
@@ -25,7 +24,8 @@ const font = (size, w) => `${w} ${(size * PX).toFixed(1)}px ${FAMILY}, ${FALLBAC
 const LINES = {
   '地域フリーマーケット': ['地域の', 'フリマ'], '将来の仕事を決める': ['仕事を', '決める'], '将来の仕事を選ぶ': ['仕事を', '選ぶ'], 'ちょっとした贈り物': ['ちょっと', 'した贈り物'],
   '海辺のワークショップ': ['海辺の', 'ワーク', 'ショップ'], '技能を磨く': ['技能を', '磨く'], 'まちを歩く': ['まちを', '歩く'], '生活道具の故障': ['生活道具', 'の故障'], '新しい技能': ['新しい', '技能'],
-  '駅周辺で買い物': ['駅周辺で', '買い物'], '地域サービス': ['地域', 'サービス'], '西鎌倉駅から出発': ['西鎌倉駅', 'から出発'], '丘を下る給料日': ['丘を下る', '給料日'], '地域コース合流': ['地域コース', '合流'], '二度目の住まい点検': ['二度目の', '住まい点検']
+  '駅周辺で買い物': ['駅周辺で', '買い物'], '地域サービス': ['地域', 'サービス'], '西鎌倉駅から出発': ['西鎌倉駅', 'から出発'], '丘を下る給料日': ['丘を下る', '給料日'], '地域コース合流': ['地域コース', '合流'], '二度目の住まい点検': ['二度目の', '住まい点検'],
+  'まちづくり株': ['まち', 'づくり株'], '株の追加取引': ['株の', '追加取引'], '車のトラブル': ['車の', 'トラブル'], '住まいの備え': ['住まいの', '備え'], 'もしもの備え': ['もしもの', '備え']
 };
 const NO_HEAD = 'ーっゃゅょッャュョ、。）」';
 export function titleLines(t) {
@@ -41,24 +41,22 @@ export function titleLines(t) {
   }
   return best ? best.l : [t];
 }
-export const amountText = (ev) => (ev.type === 'training' ? (ev.cost ? '−' + ev.cost + '万' : '研修') : tileAmount(ev));
+export const amountText = (ev, cur = currencyOf(null)) => (ev.type === 'training' ? (ev.cost ? cur.signed(-ev.cost) : '研修') : tileAmount(ev, cur));
 
 function roundRect(ctx, x, y, w, h, r) {
   ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
 }
 const pillColor = (ev) => (ev.stop ? '#b62f22' : ev.type === 'money' ? (ev.delta >= 0 ? '#14693a' : '#b0301c') : ev.type === 'pay' ? '#14693a' : '#3b4650');
 
-function drawLabel(ctx, ox, oy, tile) {
+function drawLabel(ctx, ox, oy, tile, cur) {
   const ev = tile.event, st = TILE_STYLE[tileStyleKey(ev)] || TILE_STYLE.moneyPlus, S = CELL, cx = ox + S / 2;
-  const lines = titleLines(ev.title), lh = LABEL.title * LABEL.line * PX * (lines.length > 2 ? 0.95 : 1), th = lines.length * lh, pill = LABEL.pillH * PX, icon = LABEL.icon * PX;
-  const gap = lines.length > 2 ? 0.006 * PX : 0.026 * PX, body = icon + th + pill + gap * 2;
+  // 増える額と減る額の両方があるマスは、札を上下2枚に分けて、ほかのマスと同じ文字の大きさにする
+  const amt = amountText(ev, cur), pair = ev.type === 'chance' && amt.includes(' / ') ? amt.split(' / ') : null;
+  const lines = titleLines(ev.title), lh = LABEL.title * LABEL.line * PX * (lines.length > 2 || pair ? 0.95 : 1), th = lines.length * lh, pill = LABEL.pillH * PX * (pair ? 0.93 : 1), icon = LABEL.icon * PX * (pair ? 0.76 : 1);
+  const gap = lines.length > 2 || pair ? 0.006 * PX : 0.026 * PX, body = icon + th + (pair ? pill * 2 + gap : pill) + gap * 2;
   let y = oy + (S - body) / 2;
   ctx.textBaseline = 'middle';
-  // 上段：番号（左）とアイコン（中央）
   ctx.fillStyle = st.ink;
-  ctx.font = font(LABEL.number, 700);
-  ctx.textAlign = 'right';
-  ctx.fillText(tile.id.slice(1), cx - icon * 0.62, y + icon / 2 + 1);
   if (typeof window !== 'undefined' && window.JGIcons) window.JGIcons.draw(ctx, TILE_ICON[ev.type] || 'star', cx, y + icon / 2, icon, st.ink);
   y += icon + gap;
   // 名前
@@ -68,13 +66,18 @@ function drawLabel(ctx, ox, oy, tile) {
   for (const [i, l] of lines.entries()) { ctx.fillText(l, cx, y + lh * (i + 0.5) + 1); over = Math.max(over, ctx.measureText(l).width - S); }
   y += th + gap;
   // 金額の札
-  const amt = amountText(ev);
-  ctx.font = font(LABEL.amount, 800);
-  const w = ctx.measureText(amt).width + LABEL.pillPad * 2 * PX;
-  ctx.fillStyle = pillColor(ev);
-  roundRect(ctx, cx - w / 2, y, w, pill, pill * 0.3); ctx.fill();
-  ctx.fillStyle = '#fff';
-  ctx.fillText(amt, cx, y + pill / 2 + 2);
+  const pad = LABEL.pillPad * 2 * PX;
+  const plate = (txt, color, top) => {
+    ctx.font = font(LABEL.amount, 800);
+    let tw = ctx.measureText(txt).width;
+    if (tw + pad > S * 0.96) { ctx.font = font(LABEL.amount * (S * 0.96 - pad) / tw, 800); tw = ctx.measureText(txt).width; }
+    ctx.fillStyle = color;
+    roundRect(ctx, cx - (tw + pad) / 2, top, tw + pad, pill, pill * 0.3); ctx.fill();
+    ctx.fillStyle = '#fff';
+    ctx.fillText(txt, cx, top + pill / 2 + 2);
+    return tw + pad;
+  };
+  const w = pair ? Math.max(plate(pair[0], '#14693a', y), plate(pair[1], '#b0301c', y + pill + gap)) : plate(amt, ev.stop ? pillColor(ev) : st.pill || pillColor(ev), y);
   return Math.max(over, w - S);
 }
 
@@ -82,7 +85,7 @@ const NEAR = Math.PI / 4 + 0.2; // これ以上傾いたら90°回す（行き�
 const wrap = (a) => { while (a > Math.PI) a -= Math.PI * 2; while (a < -Math.PI) a += Math.PI * 2; return a; };
 
 /* spots: [{tile, pos:{x,y,z}, fwd:{x,z}, slope, free}]  free＝丸いマス（いつもカメラを向く） */
-export function buildLabels(spots, renderer) {
+export function buildLabels(spots, renderer, cur) {
   const n = spots.length, cols = Math.ceil(Math.sqrt(n)), rows = Math.ceil(n / cols), cv = document.createElement('canvas');
   cv.width = cols * CELL; cv.height = rows * CELL;
   const ctx = cv.getContext('2d');
@@ -90,7 +93,7 @@ export function buildLabels(spots, renderer) {
   const paint = () => {
     ctx.clearRect(0, 0, cv.width, cv.height);
     info.overflow = [];
-    spots.forEach((s, i) => { if (drawLabel(ctx, (i % cols) * CELL, Math.floor(i / cols) * CELL, s.tile) > 0) info.overflow.push(s.tile.id); });
+    spots.forEach((s, i) => { if (drawLabel(ctx, (i % cols) * CELL, Math.floor(i / cols) * CELL, s.tile, cur) > 0) info.overflow.push(s.tile.id); });
   };
   paint();
   const tex = new THREE.CanvasTexture(cv);
@@ -99,9 +102,9 @@ export function buildLabels(spots, renderer) {
   tex.premultiplyAlpha = true;
   let alive = true;
   if (document.fonts && document.fonts.load) {
-    const text = [...new Set(spots.map((s) => s.tile.id + s.tile.event.title + titleLines(s.tile.event.title).join('') + amountText(s.tile.event)).join(''))].join('');
-    Promise.all([document.fonts.load(font(LABEL.title, 800), text), document.fonts.load(font(LABEL.number, 700), '0123456789')])
-      .then((r) => { if (alive && r[0].length) { info.webfont = true; paint(); tex.needsUpdate = true; } }).catch(() => {});
+    const text = [...new Set(spots.map((s) => s.tile.event.title + titleLines(s.tile.event.title).join('') + amountText(s.tile.event, cur)).join(''))].join('');
+    document.fonts.load(font(LABEL.title, 800), text)
+      .then((r) => { if (alive && r.length) { info.webfont = true; paint(); tex.needsUpdate = true; } }).catch(() => {});
   }
   const pos = new Float32Array(n * 12), nor = new Float32Array(n * 12), uv = new Float32Array(n * 8), idx = [];
   const mk = spots.map((s, i) => {

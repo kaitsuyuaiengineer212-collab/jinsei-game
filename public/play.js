@@ -67,7 +67,7 @@
         showError(res ? res.error : '参加できませんでした');
         return;
       }
-      if (res.boardId === 'kamakura-72-v2') { J.remember(res.code, res.name); location.replace('/play?room=' + res.code); return; }
+      if (['kamakura-82-v3', 'kamakura-72-v2'].indexOf(res.boardId) >= 0) { J.remember(res.code, res.name); location.replace('/play?room=' + res.code); return; }
       showError('');
       retryCount = 0;
       $('#conn').hidden = true;
@@ -197,7 +197,6 @@
     // 自分の番が来たら知らせる
     var turnStart = myTurn && state.stage === 'await_spin' && state.pending.purpose === 'move' && !state.event;
     if (turnStart && !wasMyTurn && !first) {
-      if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
       J.Sfx.turn();
     }
     wasMyTurn = turnStart;
@@ -268,7 +267,6 @@
     if (ev.id !== lastEventId) {
       if (lastEventId !== null && mine && !first) J.Sfx.forTone(ev.tone);
       lastEventId = ev.id;
-      if (mine && navigator.vibrate && !first && state.stage !== 'event') navigator.vibrate(80);
     }
   }
 

@@ -7,6 +7,7 @@ const fs = require('fs');
 const path = require('path');
 
 const EVENT_TYPES = ['start', 'money', 'talk', 'job', 'pay', 'fork', 'chance', 'training', 'house', 'maintenance', 'goal', 'card'];
+const ASSET_TYPES = ['treasure', 'insurance', 'accident', 'stock']; // def.assets がある盤面だけで使える
 const isInt = (v) => Number.isInteger(v);
 const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
 
@@ -41,6 +42,35 @@ function validateLife(def, E) {
   if (!def.tiles.some((t) => t.event && t.event.review)) E('キャリア見直しマスがない');
 }
 
+// お宝・保険・株・約束手形の定義（ドル盤面）の検証
+function validateAssets(def, E) {
+  const A = def.assets, pos = (v) => isInt(v) && v > 0;
+  if (def.ruleset !== 'life') E('assets は ruleset: life の盤面だけで使えます');
+  if (def.currency !== 'USD') E('assets のある盤面の通貨が USD ではない');
+  const T = A.treasure || {}, items = T.items || [];
+  if (!items.length || new Set(items.map((x) => x.id)).size !== items.length) E('お宝の一覧が不正');
+  for (const x of items) if (!x.id || !x.name || !x.iconKey || !pos(x.price) || !pos(x.stock)) E(`お宝 ${x.id}: 項目が不正`);
+  if (!pos(T.maxPerPlayer)) E('お宝の所持上限が不正');
+  if (items.reduce((s, x) => s + x.stock, 0) < 8 * T.maxPerPlayer) E('お宝の在庫が8人分に足りない');
+  const I = A.insurance || {}, ins = new Map((I.types || []).map((x) => [x.id, x]));
+  if (!ins.size || ins.size !== I.types.length || !(isInt(I.hitMax) && I.hitMax >= 1 && I.hitMax <= 9)) E('保険の定義が不正');
+  for (const x of ins.values()) if (!x.name || !x.event || !pos(x.premium) || !pos(x.loss) || !pos(x.cover) || x.cover > x.loss) E(`保険 ${x.id}: 金額が不正`);
+  const S = A.stock || {};
+  if (!S.name || ![S.start, S.min, S.max, S.maxShares].every(pos) || S.min > S.start || S.start > S.max) E('株の定義が不正');
+  if (!Array.isArray(S.moves) || !S.moves.length || !S.moves.every((m, i) => Array.isArray(m) && isInt(m[0]) && isInt(m[1]) && (!i || m[0] > S.moves[i - 1][0])) || S.moves[S.moves.length - 1][0] !== 10) E('株価の動きの表が1〜10を満たしていない');
+  const N = A.note || {};
+  if (![N.principal, N.face, N.keepCash].every(pos) || N.face < N.principal) E('約束手形の定義が不正');
+  for (const t of def.tiles) {
+    const ev = t.event || {};
+    if (!ASSET_TYPES.includes(ev.type)) continue;
+    if (!['pass', 'land'].includes(ev.timing)) E(`${t.id}: timing が不正`);
+    if (ev.stop) E(`${t.id}: 資産マスは強制停止にできない`);
+    if (ev.type === 'insurance' && !(Array.isArray(ev.offers) && ev.offers.length && ev.offers.every((x) => ins.has(x)))) E(`${t.id}: 保険の種類が不正`);
+    if (ev.type === 'accident' && !ins.has(ev.insurance)) E(`${t.id}: 対応する保険がない`);
+    if (ev.type === 'stock' && typeof ev.update !== 'boolean') E(`${t.id}: update がない`);
+  }
+}
+
 // 起動時バリデータ。問題があればエラー文字列の配列を返す（空なら合格）
 function validateBoard(def) {
   const errs = [];
@@ -63,7 +93,7 @@ function validateBoard(def) {
     for (const n of t.next) if (!byId.has(n)) E(`${t.id}: next ${n} が存在しない`);
     if (!Array.isArray(t.landmarkMotifs)) E(`${t.id}: landmarkMotifs が配列ではない`);
     const ev = t.event || {};
-    if (!EVENT_TYPES.includes(ev.type)) E(`${t.id}: 不明なイベント種別 ${ev.type}`);
+    if (!EVENT_TYPES.includes(ev.type) && !(def.assets && ASSET_TYPES.includes(ev.type))) E(`${t.id}: 不明なイベント種別 ${ev.type}`);
     if (typeof ev.title !== 'string' || typeof ev.tileLabel !== 'string') E(`${t.id}: title/tileLabel がない`);
     if (ev.type === 'money' && !isInt(ev.delta)) E(`${t.id}: delta が整数ではない`);
     if (ev.type === 'chance') {
@@ -84,6 +114,7 @@ function validateBoard(def) {
   if (!start) E('startTileId が存在しない');
   if (!goal) E('goalTileId が存在しない');
   if (!isInt(def.startMoney)) E('startMoney が整数ではない');
+  if (def.assets) validateAssets(def, E);
   if (def.ruleset === 'life') validateLife(def, E);
   else if (!Array.isArray(def.jobs) || def.jobs.length !== 10) E('jobs が10件ではない');
   const H = def.housing || {};
@@ -181,6 +212,15 @@ class GraphBoard {
     }
     return n;
   }
+  // ここより先で、まだ止まる・通る可能性のあるマス（分岐の未選択側は両方を含む。今いるマスは含まない）
+  ahead(id, forkChoices) {
+    const out = new Set(), walk = (x) => {
+      const t = this.byId.get(x), c = forkChoices && forkChoices[x];
+      for (const n of t.next.length > 1 && t.next.includes(c) ? [c] : t.next) if (!out.has(n)) { out.add(n); walk(n); }
+    };
+    walk(id);
+    return [...out].map((x) => this.byId.get(x));
+  }
   // id に至るために必要な分岐選択として整合しているか
   isReachableWith(id, forkChoices) {
     let cur = this.start;
@@ -202,7 +242,7 @@ class GraphBoard {
 const BOARD_DIR = path.join(__dirname, '..', '..', 'public', 'shared', 'boards');
 const registry = new Map();
 function loadBoards() {
-  for (const f of ['kamakura-72-v1.json', 'kamakura-72-v2.json']) {
+  for (const f of ['kamakura-72-v1.json', 'kamakura-72-v2.json', 'kamakura-82-v3.json']) {
     try {
       const def = JSON.parse(fs.readFileSync(path.join(BOARD_DIR, f), 'utf8'));
       const errs = validateBoard(def);
@@ -218,4 +258,4 @@ function loadBoards() {
   return registry;
 }
 
-module.exports = { validateBoard, allPaths, GraphBoard, loadBoards, registry, EVENT_TYPES };
+module.exports = { validateBoard, allPaths, GraphBoard, loadBoards, registry, EVENT_TYPES, ASSET_TYPES };

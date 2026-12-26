@@ -8,6 +8,7 @@ import { coastRoad, coastZ, resample, rng, smoothstep } from './layout.js';
 import { std, rbox, merge, gableRoofGeo, gableFillGeo, trunkGeo, coniferGeo, template, Baker, bakeGroup } from './models.js';
 import { buildLandmarks } from './landmarks.js';
 import { LOT } from './house.js';
+import { Rail, Shuttle } from './motion.js';
 
 // ---------- 地形に沿う帯（道路・線路） ----------
 function groundStrip(L, poly, width, lift, mat, step = 0.2, edgeDrop = 0.02, footW = width, shift = 0) {
@@ -158,13 +159,13 @@ function makeMonoCar() {
 
 
 // 購入住宅の区画：地域ごとに8つ。道・線路・目印の建物・マスの帯と重ならない場所を、地域の中心に近い順に選ぶ
-const RESERVED = [[-0.3, 3.2, 1.5], [0.6, 3.5, 0.8], [4.95, -1.4, 1.7], [6.15, 0.55, 0.8], [-2.4, 6.4, 1.0], [-6.6, -18.4, 2.0], [1.9, -14.9, 1.1], [2.6, -10.2, 1.0]];
+const RESERVED = [[4.95, -1.4, 1.7], [6.15, 0.55, 0.8], [-2.4, 6.4, 1.0], [-6.6, -18.4, 2.0]];
 export function planPlots(L) {
   const centers = { west: [-11.9, 0.0], tebiro: [-14.6, -10.6], yama: [-4.7, -4.3] }, half = LOT / 2, taken = [];
   const lines = [[L.scenery.r304, 0.42], [L.scenery.wakamiya, 0.45], [L.scenery.monorail, 0.45], [[[-7.72, -11.3], [-6.6, -11.0], [-5.4, -10.4], [-4.4, -9.7]], 0.36], [[[-0.9, 11], [-1.05, 6], [-1.1, 3.2], [-1.4, -1.5], [-0.2, -8]], 0.3]].map(([p, w]) => [resample(p, 0.15), w]);
   // 駅・学校・グラウンドの場所
   const sc = L.scenery, fields = Object.values(sc.schools).filter((q) => q[2]).map(([x, z, f]) => [x + f[0], z + f[1]]);
-  const reserved = RESERVED.concat([[sc.stationWest[0], sc.stationWest[1], 1.3]], Object.values(sc.schools).map(([x, z]) => [x, z, 1.3]), fields.map(([x, z]) => [x, z, 1.0]));
+  const [kx, kz] = sc.kamakura, reserved = RESERVED.concat([[kx, kz, 1.5], [kx + 0.9, kz + 0.3, 0.8]], sc.temples.map(([x, z]) => [x, z, 1.1]), [[sc.stationWest[0], sc.stationWest[1], 1.3]], Object.values(sc.schools).map(([x, z]) => [x, z, 1.3]), fields.map(([x, z]) => [x, z, 1.0]));
   const clear = (x, z) => reserved.every(([a, b, r]) => (a - x) ** 2 + (b - z) ** 2 > r * r) && lines.every(([pts, w]) => pts.every((p) => (p.x - x) ** 2 + (p.z - z) ** 2 > w * w));
   L.plots = {};
   for (const [rid, [cx, cz]] of Object.entries(centers)) {
@@ -408,14 +409,16 @@ export function buildProps(L) {
 
   // ===== 街並み =====
   // 敷地 w×d が地面にのるか調べ、床の高さと基礎の下端を返す
-  const site = (x, z, ry, w, d, pathGap = 0.62, maxStep = 0.5) => {
+  // 屋根や木の上端が、近くのマスの文字にかぶらないか（山道の低いマスの手前に建つ家など。どの向きのカメラでも確かめる）
+  const sight = (x, z, top, r) => L.tiles.every((t) => { const d = Math.hypot(t.anchor.x - x, t.anchor.z - z); return d > 3.2 || top - L.tileY.get(t.id) <= Math.max(0, d - 0.4 - r) * 0.95; });
+  const site = (x, z, ry, w, d, pathGap = 0.62, maxStep = 0.5, tall = 0) => {
     let lo = Infinity, hi = -Infinity;
     for (const u of [-0.5, 0, 0.5]) for (const v of [-0.5, 0, 0.5]) {
       const [px, pz] = at(x, z, ry, u * w, v * d), h = H(px, pz);
       lo = Math.min(lo, h); hi = Math.max(hi, h);
       if (L.nearestPath(px, pz).d < pathGap || pz > coastZ(px) - 1.75) return null;
     }
-    return hi - lo > maxStep || !free(x, z, Math.min(w, d) * 0.5) ? null : { y: hi + 0.01, lo };
+    return hi - lo > maxStep || !free(x, z, Math.min(w, d) * 0.5) || (tall && L.street && !sight(x, z, hi + tall, Math.min(w, d) * 0.5)) ? null : { y: hi + 0.01, lo };
   };
   const GLASS = '#6d95b0', FRAME = '#fbfaf5';
   const windows = (x, y, z, ry, w, d, h, n) => { // 正面・背面に n 枚、側面に1枚
@@ -425,7 +428,7 @@ export function buildProps(L) {
   let houseCount = 0;
   const house = (x, z, ry, zone) => {
     const st = TOWN[zone] || TOWN.west;
-    const w = 0.56 + R() * 0.2, d = 0.46 + R() * 0.12, tall = R() < st.tall && L.nearestPath(x, z).d > 1.45, p = site(x, z, ry, w + 0.12, d + 0.12);
+    const w = 0.56 + R() * 0.2, d = 0.46 + R() * 0.12, tall = R() < st.tall && L.nearestPath(x, z).d > 1.45, p = site(x, z, ry, w + 0.12, d + 0.12, 0.62, 0.5, tall ? 0.8 : 0.55);
     if (!p) return false;
     const y = p.y, h = tall ? 0.52 : 0.29, wall = pick(st.walls), roof = pick(st.roofs);
     B.add(T.box, '#b9b2a4', x, (y + 0.03 + p.lo - 0.05) / 2, z, w + 0.03, y - p.lo + 0.08, d + 0.03, ry);
@@ -478,7 +481,7 @@ export function buildProps(L) {
   // 中層の建物：階ごとの窓とバルコニー、1階の店、屋上の設備
   const building = (x, z, ry, floors, zone = 'ofuna') => {
     if (L.street) floors = Math.min(floors, Math.max(2, Math.floor((L.nearestPath(x, z).d - 0.4) / 0.5))); // マスの近くは低くして、文字を隠さない
-    const w = 0.72 + R() * 0.34, d = 0.6 + R() * 0.18, p = site(x, z, ry, w + 0.05, d + 0.05);
+    const w = 0.72 + R() * 0.34, d = 0.6 + R() * 0.18, p = site(x, z, ry, w + 0.05, d + 0.05, 0.62, 0.5, 0.16 + floors * 0.2);
     if (!p) return false;
     const y = p.y, h = 0.1 + floors * 0.2, wall = pick(TOWN[zone].walls), kind = R(), acc = pick(['#b7674a', '#5f7f98', '#7d8a72', '#c9a05c']);
     B.add(T.box, '#b5b1a8', x, (y + p.lo - 0.05) / 2, z, w + 0.05, y - p.lo + 0.06, d + 0.05, ry);
@@ -604,7 +607,7 @@ export function buildProps(L) {
     // 木立のまとまり（低い周波数の濃淡で、林と開けた草地を分ける）
     const grove = 0.5 + 0.5 * Math.sin(x * 0.9 + Math.sin(z * 0.7) * 1.6) * Math.cos(z * 0.8 - x * 0.25);
     const wild = zone === 'kitakamakura' ? 0.75 : y > 1.25 ? 0.9 : np > 5 ? 0.8 : zone === 'ofuna' ? 0.12 : 0.18 + grove * 0.34;
-    if (np > 0.95 && free(x, z, 0.17) && R() < wild) { tree(x, z, season, y > 1.25 || np > 5 ? 1.25 : 0.95, np < 3.4, np > 6 && season === 'spring' ? R() < 0.12 : null); occupy(x, z, 0.13); }
+    if (np > 0.95 && free(x, z, 0.17) && R() < wild && (!L.street || np > 2.4 || sight(x, z, y + 0.6, 0.16))) { tree(x, z, season, y > 1.25 || np > 5 ? 1.25 : 0.95, np < 3.4, np > 6 && season === 'spring' ? R() < 0.12 : null); occupy(x, z, 0.13); }
     else if (np < 3.2 && free(x, z, 0.09)) {
       const q = R();
       if (q < 0.3) bush(x, z, pick(GREEN[season]), 0.06 + R() * 0.05);
@@ -648,29 +651,37 @@ export function buildProps(L) {
   addOcclusionFade(townMat, true);
   for (const m of B.build(townMat)) group.add(m);
   group.traverse((o) => { if (o.isMesh && o.material && o.material !== townMat && !o.material.isMeshBasicMaterial) addOcclusionFade(o.material); });
-  let still = false;
+  // 乗り物：線路の点と点の間も距離で補間し、端では減速して折り返す（車体は回さない）
+  const tramRail = new Rail(tramPath.map((p) => ({ x: p.x, y: 0, z: p.z })));
+  tramPath.forEach((p) => { p.y = Math.max(H(p.x, p.z), 0.07) + 0.035; });
+  { // 地面の細かな凹凸をならした高さ
+    const ys = tramPath.map((_, i) => { let q = 0, n = 0; for (let k = -10; k <= 10; k++) { const p = tramPath[i + k]; if (p) { q += p.y; n++; } } return q / n; });
+    tramRail.p.forEach((p, i) => { p.y = ys[i]; });
+  }
+  const rides = [
+    { o: tram, dy: 0, run: new Shuttle(new Rail(tramRail.p), { v: 1.05, a: 0.3, dwell: 2.4 }) },
+    { o: monoCar, dy: -0.4, run: new Shuttle(new Rail(mpts), { v: 1.35, a: 0.3, dwell: 2.6, start: 9 }) }
+  ];
+  const moveRides = (t) => {
+    for (const r of rides) {
+      const p = r.run.rail.at(r.run.dist(t), _at);
+      r.o.position.set(p.x, p.y + r.dy, p.z);
+      r.o.rotation.set(-Math.atan2(p.dy, Math.hypot(p.dx, p.dz)), Math.atan2(p.dx, p.dz), 0, 'YXZ');
+    }
+  };
+  moveRides(0);
+  let still = false, lite = false;
   return {
-    group, labels: LM, plots, signs, houseCount,
-    setStill(v) { still = v; traffic.visible = !v; },
+    group, labels: LM, plots, signs, houseCount, rides,
+    // still：動きを減らす設定（すべて止める）／ lite：軽量表示（道路の車と枝葉だけ止め、モノレールと電車は動かす）
+    setStill(v, l) { still = v; lite = !!l; traffic.visible = !v && !l; },
     update(t) {
       if (still) return;
+      moveRides(t);
+      if (lite) return;
       OCCLUDE.uTime.value = t;
       moveTraffic(t);
-      // 路面電車：海沿いを往復（端でゆっくり）
-      const n = tramPath.length;
-      const ph = (t * 0.03) % 2;
-      const uu = ph < 1 ? ph : 2 - ph;
-      const se = uu * uu * (3 - 2 * uu);
-      const p = tramPath[Math.floor(se * (n - 1))];
-      tram.position.set(p.x, Math.max(H(p.x, p.z), 0.07) + 0.035, p.z);
-      tram.rotation.y = Math.atan2(p.dx, p.dz);
-      // モノレール：大船〜西鎌倉を往復
-      const ph2 = (t * 0.04 + 0.3) % 2;
-      const u2 = ph2 < 1 ? ph2 : 2 - ph2;
-      const s2 = u2 * u2 * (3 - 2 * u2);
-      const mp = mpts[Math.floor(s2 * (mpts.length - 1))];
-      monoCar.position.set(mp.x, mp.y - 0.4, mp.z);
-      monoCar.rotation.y = Math.atan2(mp.sx, mp.sz);
     }
   };
 }
+const _at = {};

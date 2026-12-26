@@ -9,8 +9,9 @@ import { buildProps, planPlots, OCCLUDE } from './props.js';
 import { makeCar, makeRing, makeArrow } from './tokens.js';
 import { makeHouse } from './house.js';
 import { CameraController } from './camera.js';
+import { Drive } from './motion.js';
 
-const _look = new THREE.Vector3();
+const _look = new THREE.Vector3(), ZERO = { x: 0, z: 0, s: 1 }, AXLE = 0.2, TURN = 0.5, YAW_V = 9, YAW_A = 80;
 const v3 = (p) => new THREE.Vector3(p.x, p.y, p.z);
 
 export class BoardView3D {
@@ -19,7 +20,6 @@ export class BoardView3D {
     this.houses = new Map();
     this.state = null;
     this.listeners = {};
-    this.labelEls = new Map();
     this.offs = []; // 後片付け
   }
   on(ev, fn) { (this.listeners[ev] = this.listeners[ev] || []).push(fn); }
@@ -63,7 +63,7 @@ export class BoardView3D {
     scene.add(fill);
 
     planPlots(L); // 地形を作る前に宅地を決め、水平にならしておく
-    const urban = [[-7.0, -17.0, 2.6], [0.4, 3.2, 1.6], [-11.6, 1.2, 1.1]];
+    const urban = [[-7.0, -17.0, 2.6], [L.scenery.kamakura[0] + 0.7, L.scenery.kamakura[1], 1.6], [-11.6, 1.2, 1.1]];
     scene.add(buildTerrain(L, { urban }));
     this.sea = buildSea();
     scene.add(this.sea);
@@ -83,14 +83,7 @@ export class BoardView3D {
     this.arrows = [makeArrow('#ffffff'), makeArrow('#ffffff')];
     this.arrows.forEach((a) => { a.visible = false; scene.add(a); });
 
-    // 3D上のラベル（HTML）
-    for (const lm of this.props.labels) {
-      const el = document.createElement('div');
-      el.className = 'k3d-lm';
-      el.textContent = lm.text;
-      overlay.appendChild(el);
-      this.labelEls.set('lm:' + lm.text, { el, pos: new THREE.Vector3(lm.x, lm.y, lm.z), kind: 'lm' });
-    }
+    // 3D上のラベル（HTML）。地名・駅名・学校名は浮かべない（名前のデータは props.labels に残す）
     this.forkLabels = [0, 1].map(() => {
       const el = document.createElement('div');
       el.className = 'k3d-fork';
@@ -127,9 +120,15 @@ export class BoardView3D {
     this.focusAt('T00', { instant: true });
     const loop = () => {
       this.raf = requestAnimationFrame(loop);
-      if (document.hidden) return; // 見えていない間は描かない（戻ったら最新の state から続ける）
-      this.update(this.clock.getDelta());
+      // 見えていない間は描かない（通信は続く。戻ったら、確定している位置から続ける）
+      if (document.hidden || !this.onScreen) { this.asleep = true; return; }
+      let dt = this.clock.getDelta();
+      if (this.asleep || dt > 0.6) { this.asleep = false; dt = 1 / 60; this.wake(); }
+      this.update(dt);
     };
+    this.onScreen = true;
+    // 確認ページなどで画面の外にある・隠されている枠では、描画だけを止める
+    if (window.IntersectionObserver) { this.io = new IntersectionObserver((l) => { this.onScreen = l[l.length - 1].isIntersecting; }); this.io.observe(mount); }
     loop();
     return this;
   }
@@ -140,7 +139,7 @@ export class BoardView3D {
     const low = this.quality === 'low';
     this.renderer.setPixelRatio(Math.min(low ? 1 : 1.5, window.devicePixelRatio || 1));
     this.sun.castShadow = !low;
-    this.props.setStill(low || this.still);
+    this.props.setStill(this.still, low);
     if (this.vw) this.resize();
   }
 
@@ -182,40 +181,13 @@ export class BoardView3D {
         tag.className = 'k3d-tag';
         this.overlay.appendChild(tag);
         if (c && c.tag) c.tag.remove();
-        c = { obj, color: p.color, tileId: p.tileId, queue: [], prog: 0, v: 0, pos: v3(L.tilePos(p.tileId)), yaw: 0, tag };
-        c.pos.y += PLATE_TOP;
+        { const at = L.tilePos(p.tileId), tg = L.tangent.get(p.tileId); c = { obj, color: p.color, tileId: p.tileId, rest: p.tileId, drive: null, edges: null, base: new THREE.Vector3(at.x, at.y + PLATE_TOP, at.z), pos: new THREE.Vector3(at.x, at.y + PLATE_TOP, at.z), off: { x: 0, z: 0 }, yaw: Math.atan2(tg.x, tg.z), grade: L.slope.get(p.tileId) || 0, tag }; }
         this.cars.set(p.id, c);
       }
       c.tag.textContent = p.name;
       c.tag.style.setProperty('--pc', p.color);
       c.offline = !p.connected;
-      // 移動の開始：サーバーが決めた予定経路（plannedPath）全体を最初に積み、
-      // 加速→巡航→減速の1本の走りにする（マスごとに止まらない）
-      const m = next.motion;
-      if (m && m.playerId === p.id && m.id !== c.motionId && !instant && prev) {
-        c.motionId = m.id;
-        const edges = [];
-        let from = m.from || c.tileId;
-        for (const to of m.plannedPath) { const e = L.edge(from, to); if (!e) { edges.length = 0; break; } edges.push(e); from = to; }
-        if (edges.length && (m.from === c.tileId || L.edge(c.tileId, m.plannedPath[0]))) {
-          c.queue = edges; c.prog = 0; c.planTiles = m.plannedPath.slice(); c.planLen = edges.length;
-        }
-      }
-      if (c.tileId !== p.tileId) {
-        const planned = c.planTiles && c.planTiles.includes(p.tileId);
-        if (!planned) {
-          // 予定外の移動：隣なら積む、離れていれば瞬間移動
-          c.restTile = null;
-          const e = L.edge(c.tileId, p.tileId);
-          c.planTiles = null; c.planLen = 0;
-          if (e && !instant && prev) c.queue.push(e);
-          else { c.queue = []; c.prog = 0; c.v = 0; const q = L.tilePos(p.tileId); c.pos.set(q.x, q.y + PLATE_TOP, q.z); }
-        }
-        c.tileId = p.tileId;
-      }
-      if (c.restTile === c.tileId && !c.queue.length) c.restTile = null;
-      const sd = m && m.playerId === p.id && c.planTiles ? m.cursor : null;
-      if (sd !== c.serverDone) { c.serverDone = sd; c.serverT = performance.now(); }
+      this.syncCar(c, p, next, instant || !prev);
     });
     for (const [id, c] of this.cars) if (!seen.has(id)) { this.scene.remove(c.obj); c.tag.remove(); this.cars.delete(id); }
     this.layoutSlots();
@@ -238,16 +210,68 @@ export class BoardView3D {
         const far = c ? c.pos.distanceTo(this.cam.target) > 7 : false;
         const f0 = this.forwardFrom(cur);
         this.lookF = { x: f0.x, z: f0.z };
-        this.cam.focus(c ? c.pos.clone() : v3(L.tilePos(cur.tileId)), f0, { far, instant: !prev });
+        this.cam.focus(c ? c.base.clone() : v3(L.tilePos(cur.tileId)), f0, { far, instant: !prev });
       }
     }
     if (next.phase === 'playing' && prev && prev.phase !== 'playing') this.resetView();
   }
 
+  // サーバーの状態を、車の走りに反映する。1回の移動（motion.id）は最初に1度だけ走りを作り、
+  // その後の知らせは「どこまで確定したか」を伝えるだけにする（速さや距離を作り直さない）
+  syncCar(c, p, next, instant) {
+    const L = this.L, m = next.motion && next.motion.playerId === p.id ? next.motion : null;
+    c.tileId = p.tileId;
+    if (instant) { c.motionId = m ? m.id : null; this.place(c, p.tileId); return; }
+    if (m && m.id !== c.motionId) {
+      const edges = [], done = Math.min(m.cursor || 0, m.plannedPath.length);
+      let from = m.from || c.rest;
+      for (const to of m.plannedPath) { const e = L.edge(from, to); if (!e) { edges.length = 0; break; } edges.push(e); from = to; }
+      c.motionId = m.id;
+      if (c.drive) this.place(c, m.from || c.rest, true); // 前の移動が終わりきっていなければ、着いたことにする
+      if (edges.length && (m.from || c.rest) === c.rest) {
+        const gates = [];
+        m.plannedPath.forEach((id, i) => { if (this.mayPause(id)) gates.push(i + 1); });
+        c.edges = edges;
+        c.drive = new Drive({ id: m.id, arcs: edges.map((e) => e.arc), stepMs: this.stepMs, gates, start: 0 });
+        if (done > 1) { c.drive.sync(done, true); c.drive.resync(); } // 途中から見始めたとき
+      } else this.place(c, p.tileId);
+    }
+    if (c.drive) {
+      if (m) c.drive.sync(m.cursor, next.stage === 'moving');
+      else if (c.edges[c.edges.length - 1].to === p.tileId) c.drive.sync(c.drive.n, true);
+      else this.place(c, p.tileId); // 予定になかった移動
+    } else if (c.rest !== p.tileId && !(m && m.id === c.motionId && m.plannedPath.includes(c.rest) && m.plannedPath.indexOf(c.rest) >= m.cursor)) {
+      const e = L.edge(c.rest, p.tileId);
+      if (e) { c.edges = [e]; c.drive = new Drive({ id: null, arcs: [e.arc], stepMs: this.stepMs }); c.drive.sync(1, true); } else this.place(c, p.tileId);
+    }
+  }
+  // 通るだけでも、選択や演出で止まることがあるマス
+  mayPause(id) {
+    const t = this.L.byId.get(id), ev = t.event, K = this.def.cards;
+    return !!(ev.timing === 'pass' || ev.type === 'pay' || ev.type === 'maintenance' || ev.stageUp || (K && (K.passGrantTiles || []).includes(id)));
+  }
+  // その場に置く（keepOff：並びのずれはそのまま、次の動きでなめらかに直す）
+  place(c, id, keepOff) {
+    const q = this.L.tilePos(id), tg = this.L.tangent.get(id);
+    c.drive = null; c.edges = null; c.rest = id; c.moving = false; c.grade = this.L.slope.get(id) || 0;
+    c.base.set(q.x, q.y + PLATE_TOP, q.z);
+    if (!keepOff) { c.off.x = c.slot ? c.slot.x : 0; c.off.z = c.slot ? c.slot.z : 0; c.yaw = Math.atan2(tg.x, tg.z); }
+  }
+  // しばらく描いていなかったあと：走りの途中なら確定した所まで進め、カメラも合わせる
+  wake() {
+    for (const c of this.cars.values()) if (c.drive) { c.drive.resync(); if (c.drive.done) this.place(c, c.edges[c.edges.length - 1].to); }
+    this.cam.initialized = false; this.wokeUp = true;
+  }
+
   // 同じマスにいる車を並べる（論理位置は state のまま）
   layoutSlots() {
     const groups = {};
-    for (const [id, c] of this.cars) (groups[c.tileId] = groups[c.tileId] || []).push(id);
+    const m = this.state && this.state.motion;
+    for (const [id, c] of this.cars) {
+      // 走っている車は、これから止まるマスの仲間として並べておく（通り過ぎるマスの車は動かさない）
+      const at = m && m.playerId === id && c.drive ? (this.state.stage !== 'moving' && m.cursor ? m.plannedPath[m.cursor - 1] : m.plannedPath[m.plannedPath.length - 1]) : c.tileId;
+      (groups[at] = groups[at] || []).push(id);
+    }
     const order = this.state ? this.state.players.map((p) => p.id) : [];
     for (const [tid, ids] of Object.entries(groups)) {
       ids.sort((a, b) => order.indexOf(a) - order.indexOf(b));
@@ -371,23 +395,26 @@ export class BoardView3D {
     return { x: x / l, z: z / l };
   }
 
-  // 車の走る経路上で、現在位置から d マス先の点（積まれた辺 → その先の予定経路）
+  // 車が通る線の上で、いまの位置から距離 d（ワールド単位）だけ先の点。負なら後ろ
   routePoint(c, d) {
     const L = this.L;
-    let k = c.prog + d, i = 0;
-    const edges = c.queue;
-    while (i < edges.length && k >= 1) { k -= 1; i++; }
-    if (i < edges.length) return edges[i].atF(k);
-    // 積まれた辺を越えた先：その先の道筋（選択済みの分岐に従う）
-    let from = edges.length ? edges[edges.length - 1].to : c.tileId;
-    const route = this.walkFrom(c, from, 4);
-    for (const to of route) {
+    let from = c.rest, k = d;
+    if (c.drive) {
+      const s = c.drive.s + d;
+      if (s <= c.drive.total) {
+        if (s < 0) { const e = c.edges[0], p = e.atF(0), t = e.dirF(0), g = L.slope.get(e.from) || 0; return { x: p.x + t.x * s, y: p.y + g * s, z: p.z + t.z * s }; }
+        const w = c.drive.where(s); return c.edges[w.i].atF(w.f);
+      }
+      k = s - c.drive.total; from = c.edges[c.edges.length - 1].to;
+    }
+    if (k > 0) for (const to of this.walkFrom(c, from, 4)) {
       const e = L.edge(from, to);
       if (!e) break;
-      if (k < 1) return e.atF(k);
-      k -= 1; from = to;
+      if (k < e.arc) return e.atF(k / e.arc);
+      k -= e.arc; from = to;
     }
-    return L.tilePos(from);
+    const p = L.tilePos(from), t = L.tangent.get(from), g = L.slope.get(from) || 0; // 道筋が決まっていない先は、まっすぐ延ばす
+    return { x: p.x + t.x * k, y: p.y + g * k, z: p.z + t.z * k };
   }
   walkFrom(c, id, n) {
     const st = this.state, L = this.L, out = [];
@@ -402,40 +429,20 @@ export class BoardView3D {
     }
     return out;
   }
-  futureTiles(c, n) {
-    const st = this.state, L = this.L;
-    const out = [];
-    const pl = st && st.players.find((p) => this.cars.get(p.id) === c);
-    const m = st && st.motion;
-    if (m && pl && m.playerId === pl.id) {
-      const rest = m.plannedPath.slice(m.cursor);
-      for (const id of rest) { out.push(id); if (out.length >= n) return out; }
-    }
-    let id = out.length ? out[out.length - 1] : c.tileId;
-    while (out.length < n) {
-      const t = L.byId.get(id);
-      if (!t || !t.next.length) break;
-      const ch = pl && pl.forkChoices && pl.forkChoices[id];
-      if (t.next.length > 1 && !ch) break;
-      id = t.next.length > 1 ? ch : t.next[0];
-      out.push(id);
-    }
-    return out;
-  }
   // カメラが向く方向：走行中は経路の少し先を連続的に見る。停車中は先のマス群の平均
   lookDir(cur, cc, dt) {
     let fx, fz;
     if (cc.moving) {
-      const p = cc.pos;
+      const p = cc.base;
       let x = 0, z = 0, w = 0;
-      for (const [d, ww] of [[0.6, 1], [1.4, 0.8], [2.4, 0.6]]) {
+      for (const [d, ww] of [[0.9, 1], [2.0, 0.8], [3.4, 0.6]]) {
         const q = this.routePoint(cc, d);
         const dx = q.x - p.x, dz = q.z - p.z, l = Math.hypot(dx, dz);
         if (l > 1e-3) { x += dx / l * ww; z += dz / l * ww; w += ww; }
       }
       if (w) { fx = x / w; fz = z / w; }
     }
-    if (fx == null) { const f = this.forwardFrom(Object.assign({}, cur, { tileId: cc.tileId })); fx = f.x; fz = f.z; }
+    if (fx == null) { const f = this.forwardFrom(Object.assign({}, cur, { tileId: cc.rest })); fx = f.x; fz = f.z; }
     const l = Math.hypot(fx, fz) || 1;
     fx /= l; fz /= l;
     // 方向そのものも少しならす（急な切替をなくす）
@@ -462,96 +469,79 @@ export class BoardView3D {
     this.props.update(t);
     const st = this.state;
 
-    // 車の位置：積まれた辺を、加速→巡航→減速で連続して走る（マスごとに止まらない）
+    // 車の位置：1回の移動を1本の走りとして進める。位置＝道の中心線の点＋並びのずれ（どちらも途切れない）
     for (const [id, c] of this.cars) {
       const body = c.obj.userData.body;
-      if (c.queue.length) {
-        // 速さはワールド距離で一定にする（マスの間隔が違っても見た目の速さが揺れない）
-        const avgArc = c.queue.reduce((t, e) => t + e.arc, 0) / c.queue.length;
-        const vmax = avgArc * 1000 / Math.max(120, this.stepMs || 380); // 1マス/stepMs 相当
-        let remW = (1 - c.prog) * c.queue[0].arc;
-        for (let i = 1; i < c.queue.length; i++) remW += c.queue[i].arc;
-        const A = vmax * 3.2;                                           // 約0.3秒で巡航速度
-        // サーバーの進み具合と比べて、遅れていれば少し速く・先行しすぎなら少し遅く（連続的に）
-        let k = 1.02;
-        const remTiles = c.queue.length - c.prog;
-        if (c.planLen && c.serverDone != null) {
-          // サーバーの進み（連続値に補間）より半マス後ろを保つ
-          const sp = Math.min(c.planLen, c.serverDone + Math.min(1, (now - c.serverT) / Math.max(120, this.stepMs || 380)));
-          const lead = (c.planLen - remTiles) - (sp - 0.5);
-          k = Math.max(0.8, Math.min(1.4, 1 - lead * 0.45));
-        } else if (remTiles > 2.5) k = 1.35;
-        const want = Math.min(vmax * k, Math.sqrt(2 * A * remW) + 0.04);
-        const acc = (want > c.v ? Math.min(want, c.v + A * dt) - c.v : want - c.v) / Math.max(dt, 1e-3);
-        c.v = want > c.v ? Math.min(want, c.v + A * dt) : want;
-        let adv = c.v * dt;
-        while (adv > 0 && c.queue.length) {
-          const left = (1 - c.prog) * c.queue[0].arc;
-          if (adv < left) { c.prog += adv / c.queue[0].arc; adv = 0; }
-          else { adv -= left; c.prog = 0; c.restTile = c.queue[0].to; c.queue.shift(); }
+      let want = null, acc = 0;
+      c.moving = !!c.drive;
+      if (c.drive) {
+        c.drive.advance(dt);
+        acc = c.drive.a;
+        // 前輪と後輪の接地点から、向き・傾き・高さを決める（角や坂でも浮いたり埋まったりしない）
+        const p = this.routePoint(c, 0), f = this.routePoint(c, AXLE), r = this.routePoint(c, -AXLE), run = Math.hypot(f.x - r.x, f.z - r.z) || 1;
+        // 角は、前後 TURN の道のりの平均を通って丸く抜ける（進む向きと車体の向きがそろい、横にすべらない）。走り出しと停止では 0 に縮め、マスの中央にぴったり合わせる
+        const a = Math.min(TURN, c.drive.s, c.drive.total - c.drive.s);
+        let mx = p.x, mz = p.z, F = f, B = r;
+        if (a > 0.01) {
+          const F1 = this.routePoint(c, a), B1 = this.routePoint(c, -a), M = 12;
+          mx = (F1.x + B1.x) / 2; mz = (F1.z + B1.z) / 2;
+          for (let k = 1; k < M; k++) { const q = this.routePoint(c, (k / M * 2 - 1) * a); mx += q.x; mz += q.z; }
+          mx /= M; mz /= M;
+          if (a > AXLE) { F = F1; B = B1; }
         }
-        if (!c.queue.length) { c.prog = 0; c.v = 0; c.planTiles = null; c.planLen = 0; }
-        const p = this.routePoint(c, 0), ahead = this.routePoint(c, 0.18);
-        // 坂では、前輪と後輪の接地点を結ぶ線に車体を合わせる（頂上や谷でも浮いたり埋まったりしない）
-        let ty = p.y;
-        c.grade = 0;
-        if (c.queue.length) {
-          const e = c.queue[0], w = 0.2 / e.arc, a = Math.max(0, c.prog - w), b = Math.min(1, c.prog + w), ya = e.atF(a).y, yb = e.atF(b).y;
-          c.grade = (yb - ya) / ((b - a) * e.arc); ty = Math.max(p.y - 0.012, ya + (yb - ya) * (c.prog - a) / (b - a));
-        } else c.grade = L.slope.get(c.restTile || c.tileId) || 0;
-        c.pos.set(p.x, ty + PLATE_TOP, p.z);
-        const gy = Math.atan2(ahead.x - p.x, ahead.z - p.z);
-        let dy = gy - c.yaw; while (dy > Math.PI) dy -= Math.PI * 2; while (dy < -Math.PI) dy += Math.PI * 2;
-        c.yaw += dy * (1 - Math.exp(-16 * dt));
-        // 加減速で車体が少しだけ前後に傾く
-        const pitch = Math.max(-0.08, Math.min(0.08, -acc * 0.006));
-        body.rotation.x += (pitch - body.rotation.x) * (1 - Math.exp(-10 * dt));
-        c.obj.scale.setScalar(c.obj.scale.x + (1 - c.obj.scale.x) * (1 - Math.exp(-10 * dt)));
-        c.moving = true;
-      } else {
-        // 走り終えたマス（サーバーの最後の通知より先に着いても、そこで待つ）
-        const restId = c.restTile && L.byId.has(c.restTile) ? c.restTile : c.tileId;
-        const tp = L.tilePos(restId);
-        const sl = restId === c.tileId ? (c.slot || { x: 0, z: 0, s: 1 }) : { x: 0, z: 0, s: 1 };
-        const tg = L.tangent.get(restId);
-        c.grade = L.slope.get(restId) || 0;
-        const goal = new THREE.Vector3(tp.x + sl.x, tp.y + PLATE_TOP + (sl.x * tg.x + sl.z * tg.z) * c.grade, tp.z + sl.z);
-        c.pos.lerp(goal, 1 - Math.exp(-7 * dt));
-        const gy = Math.atan2(tg.x, tg.z);
-        let dy = gy - c.yaw; while (dy > Math.PI) dy -= Math.PI * 2; while (dy < -Math.PI) dy += Math.PI * 2;
-        c.yaw += dy * (1 - Math.exp(-6 * dt));
-        const sc = c.obj.scale.x + ((sl.s || 1) - c.obj.scale.x) * (1 - Math.exp(-8 * dt));
-        c.obj.scale.setScalar(sc);
-        body.rotation.x += (0 - body.rotation.x) * (1 - Math.exp(-8 * dt));
-        c.moving = false;
+        want = Math.atan2(F.x - B.x, F.z - B.z);
+        c.grade = (f.y - r.y) / run;
+        c.base.set(mx, Math.max(p.y - 0.012, (f.y + r.y) / 2) + PLATE_TOP, mz);
+        if (c.drive.done) { const to = c.edges[c.edges.length - 1].to; c.drive = null; c.edges = null; c.rest = to; }
+        else if (c.drive.resting && c.drive.cursor && !c.drive.moving) c.moving = false; // 途中のマスで選択を待っている
       }
+      if (!c.drive) {
+        const q = L.tilePos(c.rest), tg = L.tangent.get(c.rest);
+        want = Math.atan2(tg.x, tg.z); c.grade = L.slope.get(c.rest) || 0;
+        c.base.set(q.x, q.y + PLATE_TOP, q.z);
+      }
+      const sl = c.moving ? ZERO : c.slot || ZERO, k = 1 - Math.exp(-(c.moving ? 5 : 7) * dt);
+      c.off.x += (sl.x - c.off.x) * k; c.off.z += (sl.z - c.off.z) * k;
+      const sx = Math.sin(c.yaw), sz = Math.cos(c.yaw);
+      c.pos.set(c.base.x + c.off.x, c.base.y + (c.off.x * sx + c.off.z * sz) * c.grade, c.base.z + c.off.z);
+      let dy = want - c.yaw; while (dy > Math.PI) dy -= Math.PI * 2; while (dy < -Math.PI) dy += Math.PI * 2;
+      // 向きは、回り始めも最大の速さも抑える（1コマで大きく向きが変わらない）
+      const yd = Math.min(dt, 0.05), goal = Math.max(-YAW_V, Math.min(YAW_V, dy * (c.moving ? 24 : 7))), was = c.yr || 0;
+      c.yr = Math.abs(goal) > Math.abs(was) || goal * was < 0 ? was + Math.max(-YAW_A * yd, Math.min(YAW_A * yd, goal - was)) : goal;
+      c.yaw += Math.abs(c.yr * yd) > Math.abs(dy) && c.yr * dy > 0 ? dy : c.yr * yd;
+      // 加減速で車体が少しだけ前後に傾く
+      const pitch = c.moving ? Math.max(-0.05, Math.min(0.05, -acc * 0.005)) : 0;
+      body.rotation.x += (pitch - body.rotation.x) * (1 - Math.exp(-8 * dt));
+      c.obj.scale.setScalar(c.obj.scale.x + (sl.s - c.obj.scale.x) * k);
       c.obj.position.copy(c.pos);
       const lean = -Math.atan(c.grade || 0);
-      c.lean = c.lean == null ? lean : c.lean + (lean - c.lean) * (1 - Math.exp(-(c.moving ? 30 : 8) * dt));
+      c.lean = c.lean == null ? lean : c.lean + (lean - c.lean) * (1 - Math.exp(-30 * dt));
       c.obj.rotation.set(c.lean, c.yaw, 0, 'YXZ');
       const active = st && st.phase === 'playing' && st.currentId === id;
-      body.position.y = active && !c.moving ? Math.abs(Math.sin(t * 3.2)) * 0.02 : body.position.y * 0.85;
+      const bob = active && !c.moving && !this.still ? Math.abs(Math.sin(t * 3.2)) * 0.02 : 0;
+      body.position.y += (bob - body.position.y) * (1 - Math.exp(-12 * dt));
     }
 
     // 現在の手番：リング・矢印・カメラ追従
     const cur = st && st.phase === 'playing' ? st.players.find((p) => p.id === st.currentId) : null;
     const cc = cur && this.cars.get(cur.id);
     if (cur && cc) {
-      const tp = L.tilePos(cc.tileId);
       this.ring.visible = true;
-      if (cc.moving) this.ring.position.set(cc.pos.x, cc.pos.y + 0.012, cc.pos.z);
-      else this.ring.position.lerp(new THREE.Vector3(tp.x, tp.y + PLATE_TOP + 0.012, tp.z), 1 - Math.exp(-10 * dt));
+      this.ring.position.set(cc.base.x, cc.base.y + 0.012, cc.base.z);
       this.ring.rotation.set(cc.lean, cc.yaw, 0, 'YXZ');
       const pulse = 1 + 0.06 * Math.sin(t * 5);
-      this.ring.scale.setScalar(pulse * (L.byId.get(cc.tileId).event.stop ? 1.25 : 1));
+      const rs = !cc.moving && L.byId.get(cc.rest).event.stop ? 1.25 : 1;
+      this.ringS = this.ringS == null ? rs : this.ringS + (rs - this.ringS) * (1 - Math.exp(-8 * dt));
+      this.ring.scale.setScalar(pulse * this.ringS);
       this.ring.userData.ring.material.color.set(cur.color);
       this.ring.userData.glow.material.color.set(cur.color);
       this.updateArrows(cur, st, t);
       // 坂では少し先の高さも見て、上下の動きはゆっくり追う
-      const ahead = this.routePoint(cc, 1.3).y + PLATE_TOP, ly = cc.pos.y + (ahead - cc.pos.y) * 0.5;
+      const ahead = this.routePoint(cc, 1.9).y + PLATE_TOP, ly = cc.base.y + (ahead - cc.base.y) * 0.5;
       if (this.lookId !== cur.id || this.lookY == null) { this.lookY = ly; this.lookId = cur.id; }
       this.lookY += (ly - this.lookY) * (1 - Math.exp(-4 * dt));
-      this.cam.setTarget(_look.set(cc.pos.x, this.lookY, cc.pos.z), this.lookDir(cur, cc, dt));
+      this.cam.setTarget(_look.set(cc.base.x, this.lookY, cc.base.z), this.lookDir(cur, cc, dt));
+      if (this.wokeUp) { this.wokeUp = false; this.cam.snap(); }
     } else {
       this.ring.visible = false;
       this.arrows.forEach((a) => { a.visible = false; });
@@ -647,16 +637,6 @@ export class BoardView3D {
         c.tag.style.zIndex = active ? 5 : 2;
       }
     }
-    for (const [, l] of this.labelEls) {
-      const s = this.project(l.pos);
-      const d = camPos.distanceTo(l.pos);
-      const vis = s.inFront && d < 20 && s.x > 0 && s.x < this.vw && s.y > 40 && s.y < this.vh;
-      l.el.style.display = vis ? '' : 'none';
-      if (vis) {
-        l.el.style.transform = `translate(${s.x.toFixed(1)}px, ${s.y.toFixed(1)}px) translate(-50%, -100%)`;
-        l.el.style.opacity = String(Math.max(0, Math.min(1, (20 - d) / 6)));
-      }
-    }
     // 表札：近ければ「○○の家」、遠ければ小さな印だけ
     for (const [id, h] of this.houses) {
       const pos = new THREE.Vector3(h.plot.x, h.top + 0.12, h.plot.z), s = this.project(pos), d = camPos.distanceTo(pos), mine = this.visit && this.visit.id === id;
@@ -740,6 +720,7 @@ export class BoardView3D {
   dispose() {
     cancelAnimationFrame(this.raf);
     this.ro.disconnect();
+    if (this.io) this.io.disconnect();
     this.scene.traverse((o) => { if (o.geometry) o.geometry.dispose(); const m = o.material; if (m) { if (m.map) m.map.dispose(); m.dispose(); } if (o.isInstancedMesh) o.dispose(); });
     this.sun.shadow.map && this.sun.shadow.map.dispose();
     this.renderer.dispose();

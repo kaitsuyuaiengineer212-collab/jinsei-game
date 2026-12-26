@@ -1,6 +1,7 @@
 'use strict';
 /*
- * ルール第2版（盤面 kamakura-72-v2 / ruleset: 'life'）のゲーム進行。
+ * 仕事・カード・家のルール（ruleset: 'life'）のゲーム進行。盤面 kamakura-72-v2 はこのクラスをそのまま使い、
+ * ドル盤面 kamakura-82-v3 は、これを継承した assetGame.js（お宝・保険・株・約束手形）を使う。
  *   職業17種（固定給・変動給・固有能力）／キャリア4段階と見直し／イベントカード12種／地域別の住宅
  * 第1版の GraphGame を継承し、公開メソッド（doSpin / ack / choose …）の形は同じにしている。
  *
@@ -13,6 +14,7 @@
  */
 const crypto = require('crypto');
 const { CONFIG } = require('../../public/shared/board.js');
+const Money = require('../../public/shared/money.js');
 const { GraphGame, chanceText, chanceWin } = require('./graphGame.js');
 
 const FAST = !!process.env.FAST;
@@ -31,6 +33,7 @@ class LifeGame extends GraphGame {
   constructor(code, board, onChange) {
     super(code, board, onChange);
     this.rng = (n) => crypto.randomInt(1, n + 1); // 1〜n。テストでは差し替える
+    this.cur = Money.make(this.def.currency);     // 金額の書き方（盤面の通貨に合わせる）
   }
 
   initState() {
@@ -59,6 +62,7 @@ class LifeGame extends GraphGame {
     if (name === 'autoNext') return this.stage === 'event' && this.advance();
     if (name === 'promptTimeout' && this.stage === 'choice' && this.prompt && this.prompt.def) return this.pick(this.prompt.def, null, true);
   }
+  short(n) { return this.cur.usd ? this.cur.signed(n) : signed(n); } // 内訳の1行（旧盤面は単位を省く）
   roll10() { return this.rng(10); }
   job(id) { return this.def.jobs.find((j) => j.id === id) || null; }
   jobOf(p) { return p.job ? this.job(p.job) : null; }
@@ -84,7 +88,7 @@ class LifeGame extends GraphGame {
     const b = j.payBands.map((x) => x + a);
     return { type: 'variable', bands: b, avg: Math.round(avgBands(b) * 10) / 10 };
   }
-  salaryText(v) { return !v ? '給料なし' : v.type === 'fixed' ? `固定給 ${v.amount}万円` : `変動給 ${v.bands.join('／')}万円`; }
+  salaryText(v) { return !v ? '給料なし' : v.type === 'fixed' ? `固定給 ${this.cur.fmt(v.amount)}` : `変動給 ${this.cur.list(v.bands)}`; }
   jobCard(id) {
     const j = this.job(id);
     return {
@@ -231,7 +235,7 @@ class LifeGame extends GraphGame {
     if (typeof key !== 'string') return false;
     if (eventId != null && eventId !== this.event.id) return false;
     if (!isHost && pid !== this.prompt.actorId) return false;
-    const mine = isHost ? null : this.prompt.priv.find((o) => o.key === key);
+    const mine = isHost ? null : this.prompt.priv.find((o) => o.key === key && !o.disabled);
     const opt = mine || (this.event.options || []).find((o) => o.key === key && !o.disabled)
       || (this.prompt.name === 'house' && this.colorKey(key) ? { key } : null);
     if (!opt) return false;
@@ -245,6 +249,8 @@ class LifeGame extends GraphGame {
     const h = 'on_' + q.name;
     this.clearTimer();
     const r = this[h](p, key, q.data, card, timedOut);
+    // 受け付けられなかったときは、同じ選択のまま残り時間を数え直す
+    if (r === false && this.prompt === q && !this.armed && this.event && this.event.deadline) this.arm('promptTimeout', Math.max(0, this.event.deadline - Date.now()));
     return r !== false;
   }
 
@@ -262,14 +268,27 @@ class LifeGame extends GraphGame {
   }
   // もう使う場面が残っていないカードと、すでに持っている種類は抽選から外す
   drawType(p) {
-    const at = this.tileNo(p.tileId);
-    const dead = { C04: at >= 69, C05: p.house ? at >= 62 : at >= 47, C06: at >= 45, C07: at >= 45, C10: at >= 60, C11: at >= 47 || !!p.house, C12: at >= 66 };
+    const dead = this.deadCards(p);
     const list = this.def.cards.types.filter((c) => !dead[c.id] && !p.hand.some((h) => h.type === c.id));
     const sum = list.reduce((a, c) => a + c.weight, 0);
     let r = this.rng(sum);
     for (const c of list) { r -= c.weight; if (r <= 0) return c.id; }
     return list[list.length - 1].id;
   }
+  deadCards(p) {
+    const at = this.tileNo(p.tileId);
+    return { C04: at >= 69, C05: p.house ? at >= 62 : at >= 47, C06: at >= 45, C07: at >= 45, C10: at >= 60, C11: at >= 47 || !!p.house, C12: at >= 66 };
+  }
+  // ---------- 盤面ごとの追加ルールを差し込む場所（第2版では何もしない） ----------
+  addTasks() {}
+  afterPay() {}
+  landOther(p) { this.show(p, {}, MS.event); }
+  stateKeys() { return ['phase', 'stage', 'currentId', 'pending', 'spin', 'event', 'toast', 'motion', 'finishCount', 'ranking', 'seq', 'turnId', 'logs', 'armed', 'prompt', 'flow', 'after', 'review', 'mods', 'askId', 'doneTurns', 'fx', 'order']; }
+  doneKeys() { return ['pay:', 'maint:', 'grant:']; }
+  restoreShared() {}
+  get moneyMin() { return -99999; }
+  get moneyMax() { return 99999; }
+  get lostNote() { return '手札は戻せませんでした'; }
   addCard(p, type) {
     const c = { iid: 'c' + this.nid(), type };
     if (this.onCard) this.onCard(p, type, 'get');
@@ -306,11 +325,11 @@ class LifeGame extends GraphGame {
     if (!c || !this.cardState(p, c).usable) return false;
     const ct = this.cardType(c.type);
     if (ct.id === 'C01') { this.mods.moveAdd = ct.steps; this.consume(p, c, `この番の出目に +${ct.steps}`); }
-    else if (ct.id === 'C08') { this.tx(p, ct.amount); this.consume(p, c, `+${ct.amount}万円`); }
-    else if (ct.id === 'C10') { this.mods.chanceGuard = ct.amount; this.consume(p, c, `失敗の損を最大${ct.amount}万円へらす`); }
+    else if (ct.id === 'C08') { this.tx(p, ct.amount); this.consume(p, c, `+${this.cur.fmt(ct.amount)}`); }
+    else if (ct.id === 'C10') { this.mods.chanceGuard = ct.amount; this.consume(p, c, `失敗の損を最大${this.cur.fmt(ct.amount)}へらす`); }
     else if (ct.id === 'C09') {
       const others = this.order.filter((id) => id !== p.id && !this.players.get(id).goaled);
-      if (!others.length) { this.tx(p, ct.amount); this.consume(p, c, `ひとりで企画 +${ct.amount}万円`); }
+      if (!others.length) { this.tx(p, ct.amount); this.consume(p, c, `ひとりで企画 +${this.cur.fmt(ct.amount)}`); }
       else {
         const q = this.players.get(targetId);
         if (!q || q === p || q.goaled || !q.connected) return false;
@@ -318,8 +337,8 @@ class LifeGame extends GraphGame {
         this.ask(p, 'invite', {
           event: {
             actorId: q.id, kind: 'invite', icon: 'handshake', title: '共同企画のおさそい', tone: 'party',
-            text: `${p.name}さんから${q.name}さんへ。いっしょにやると2人とも +${ct.amount}万円`,
-            options: [{ key: 'yes', label: `いっしょにやる（+${ct.amount}万円）` }, { key: 'no', label: '今回はやめておく' }]
+            text: `${p.name}さんから${q.name}さんへ。いっしょにやると2人とも +${this.cur.fmt(ct.amount)}`,
+            options: [{ key: 'yes', label: `いっしょにやる（+${this.cur.fmt(ct.amount)}）` }, { key: 'no', label: '今回はやめておく' }]
           }, def: 'no', ms: MS.invite
         }, { iid: c.iid, target: q.id });
       }
@@ -331,7 +350,7 @@ class LifeGame extends GraphGame {
     const q = this.players.get(d.target), c = p.hand.find((x) => x.iid === d.iid), ct = this.cardType('C09');
     if (key === 'yes' && q && c) {
       this.tx(p, ct.amount); this.tx(q, ct.amount);
-      this.consume(p, c, `${q.name}さんと共同企画。2人とも +${ct.amount}万円`);
+      this.consume(p, c, `${q.name}さんと共同企画。2人とも +${this.cur.fmt(ct.amount)}`);
     } else {
       this.setToast(timedOut ? '返事がなかったので、カードは手元に残りました' : `${q ? q.name + 'さん' : '相手'}は見送り。カードは手元に残りました`);
     }
@@ -376,18 +395,18 @@ class LifeGame extends GraphGame {
     // チャンス
     const t = this.tile(p.tileId), ev = t.event;
     const win = chanceWin(ev, value);
-    let d = win ? ev.win : ev.lose, note = `出目 ${value}（${chanceText(ev)}）`;
+    let d = win ? ev.win : ev.lose, note = `出目 ${value}（${chanceText(ev, this.cur)}）`;
     if (!win && this.mods.chanceGuard) {
       const cut = Math.min(this.mods.chanceGuard, -d);
       d += cut;
-      note += ` ／ 応援券で ${cut}万円へらした`;
+      note += ` ／ 応援券で ${this.cur.fmt(cut)}へらした`;
     }
     this.tx(p, d, 'land:' + t.id);
     this.show(p, {
       title: win ? `${ev.title}：成功！` : `${ev.title}：残念…`, text: win ? 'やったね！' : 'ドンマイ！次があるさ。',
       tone: win ? 'good' : 'bad', delta: d, note
     }, MS.event, ev.careerOption ? 'option' : null);
-    this.log(`${p.name}さんの${ev.title}：${win ? '成功' : '失敗'}（${signed(d)}万円）`);
+    this.log(`${p.name}さんの${ev.title}：${win ? '成功' : '失敗'}（${this.cur.signed(d)}）`);
     this.emit();
   }
   askPostSpin(p, value) {
@@ -429,7 +448,7 @@ class LifeGame extends GraphGame {
         this.fireAbility(p, a, '次の給料が2倍');
       } else if (hit && (a.id === 'moveMoney' || a.id === 'turnMoney')) {
         this.useAbility(p); this.tx(p, a.amount);
-        this.fireAbility(p, a, `+${a.amount}万円`, a.amount);
+        this.fireAbility(p, a, `+${this.cur.fmt(a.amount)}`, a.amount);
       } else if (hit && a.id === 'moveStep' && !this.mods.moveAdd && !cut) {
         // 移動を増減するカードと同じ番には重ねない（能力の回数は減らさない）
         this.useAbility(p); steps += a.steps;
@@ -469,6 +488,7 @@ class LifeGame extends GraphGame {
     if (t.event.stageUp) tasks.push('stage');
     if (this.def.cards.passGrantTiles.includes(t.id)) tasks.push('grant');
     if (t.event.type === 'maintenance') tasks.push('maint');
+    this.addTasks(tasks, t, m.remaining === 0);
     this.flow = { tasks, landing: m.remaining === 0, sum: 0, pay: null };
     this.runFlow();
   }
@@ -494,7 +514,7 @@ class LifeGame extends GraphGame {
       const add = this.addOf(p);
       this.ask(p, 'retryPay', {
         event: {
-          kind: 'pay', icon: 'pay', title: `給与ルーレットは ${r}`, text: `このままだと給料は ${j.payBands[bandOf(r)] + add}万円`,
+          kind: 'pay', icon: 'pay', title: `給与ルーレットは ${r}`, text: `このままだと給料は ${this.cur.fmt(j.payBands[bandOf(r)] + add)}`,
           note: '回し直したら、新しい結果で決まりです',
           options: [{ key: 'retry', label: `能力「${a.name}」で回し直す` }, { key: 'keep', label: 'このまま受け取る' }]
         }, def: 'keep', ms: MS.decide
@@ -550,16 +570,17 @@ class LifeGame extends GraphGame {
     f.sum += total;
     f.pay = p.lastPay;
     this.effect('pay', p, { title: t.event.title, amount: total, roll: r, lines });
-    const detail = lines.length > 1 ? `（${lines.map((l) => l.label + signed(l.amount)).join('・')}）` : '';
-    if (!f.landing) this.setToast(`${p.name}さん 給料日！ ${signed(total)}万円`);
-    this.log(`${p.name}さん：${t.event.title} ${signed(total)}万円${detail}`);
+    this.afterPay(p, t, f);
+    const detail = lines.length > 1 ? `（${lines.map((l) => l.label + this.short(l.amount)).join('・')}）` : '';
+    if (!f.landing) this.setToast(`${p.name}さん 給料日！ ${this.cur.signed(total)}`);
+    this.log(`${p.name}さん：${t.event.title} ${this.cur.signed(total)}${detail}`);
   }
   task_stage(p, t) {
     if (p.stage >= t.event.stageUp) return;
     p.stage = t.event.stageUp;
     const s = this.def.career.stages[p.stage];
-    this.effect('stage', p, { title: `${s.name}になった`, text: `次の給料から 段階加算 +${s.add}万円` });
-    this.log(`${p.name}さんが「${s.name}」に（次の給料から段階加算 +${s.add}万円）`);
+    this.effect('stage', p, { title: `${s.name}になった`, text: `次の給料から 段階加算 +${this.cur.fmt(s.add)}` });
+    this.log(`${p.name}さんが「${s.name}」に（次の給料から段階加算 +${this.cur.fmt(s.add)}）`);
   }
   task_grant(p, t) {
     if (p.done['grant:' + t.id]) return;
@@ -573,7 +594,7 @@ class LifeGame extends GraphGame {
     if (!h || h.sold || p.done['maint:' + t.id]) return;
     const c = this.findCard(p, 'C05');
     if (c) {
-      this.askCard(p, 'maintCard', c, `住宅の点検費 ${h.maintenance}万円`, `${Math.max(0, h.maintenance - this.cardType('C05').amount)}万円にへらす`, `${h.maintenance}万円を払う`);
+      this.askCard(p, 'maintCard', c, `住宅の点検費 ${this.cur.fmt(h.maintenance)}`, `${this.cur.fmt(Math.max(0, h.maintenance - this.cardType('C05').amount))}にへらす`, `${this.cur.fmt(h.maintenance)}を払う`);
       return 'wait';
     }
     this.payMaint(p, t, f, 0);
@@ -581,7 +602,7 @@ class LifeGame extends GraphGame {
   on_maintCard(p, key, d, card) {
     const t = this.tile(p.tileId);
     let cut = 0;
-    if (card) { cut = Math.min(this.cardType('C05').amount, p.house.maintenance); this.consume(p, card, `点検費を${cut}万円へらした`); }
+    if (card) { cut = Math.min(this.cardType('C05').amount, p.house.maintenance); this.consume(p, card, `点検費を${this.cur.fmt(cut)}へらした`); }
     this.payMaint(p, t, this.flow, cut);
     this.runFlow();
   }
@@ -590,9 +611,9 @@ class LifeGame extends GraphGame {
     if (!this.tx(p, -m, 'maint:' + t.id)) return;
     f.sum -= m;
     f.maint = true;
-    if (!f.landing) this.setToast(`${p.name}さん 住宅の点検費 −${m}万円`);
+    if (!f.landing) this.setToast(`${p.name}さん 住宅の点検費 −${this.cur.fmt(m)}`);
     this.effect('money', p, { title: '住宅の点検', amount: -m });
-    this.log(`${p.name}さん：住宅の点検費（−${m}万円）`);
+    this.log(`${p.name}さん：住宅の点検費（−${this.cur.fmt(m)}）`);
   }
   // 「カードを使う？」の短い確認。カード名は本人だけに見せる
   askCard(p, name, c, title, useLabel, skipLabel, data) {
@@ -616,8 +637,8 @@ class LifeGame extends GraphGame {
         const c = typeId && this.findCard(p, typeId);
         if (c) {
           const n = this.cardType(typeId).amount;
-          if (ev.delta < 0) this.askCard(p, 'moneyCard', c, `${ev.title}：${ev.delta}万円`, `支払いを ${Math.max(0, -ev.delta - n)}万円にへらす`, 'そのまま払う');
-          else this.askCard(p, 'moneyCard', c, `${ev.title}：+${ev.delta}万円`, `報酬を ${ev.delta + n}万円にふやす`, 'そのまま受け取る');
+          if (ev.delta < 0) this.askCard(p, 'moneyCard', c, `${ev.title}：${this.cur.fmt(ev.delta)}`, `支払いを ${this.cur.fmt(Math.max(0, -ev.delta - n))}にへらす`, 'そのまま払う');
+          else this.askCard(p, 'moneyCard', c, `${ev.title}：+${this.cur.fmt(ev.delta)}`, `報酬を ${this.cur.fmt(ev.delta + n)}にふやす`, 'そのまま受け取る');
           break;
         }
         this.landMoney(p, t, 0);
@@ -631,7 +652,7 @@ class LifeGame extends GraphGame {
         this.show(p, {
           title: ev.title + '！', tone: 'good', delta: f.sum,
           text: f.pay && f.pay.roll != null ? `給与ルーレットは ${f.pay.roll}` : '給料を受け取った',
-          note: f.pay ? f.pay.lines.map((l) => `${l.label} ${signed(l.amount)}`).join(' ／ ') : ''
+          note: f.pay ? f.pay.lines.map((l) => `${l.label} ${this.short(l.amount)}`).join(' ／ ') : ''
         }, MS.pay, ev.review ? 'review' : null);
         break;
       case 'maintenance':
@@ -650,7 +671,7 @@ class LifeGame extends GraphGame {
         this.stage = 'await_spin';
         this.askId = this.nid();
         this.pending = { purpose: 'gamble', rule: { chance: t.id } };
-        this.event = this.makeEvent(p, t, { text: chanceText(ev), prompt: 'ルーレットを回して結果を決めよう！' });
+        this.event = this.makeEvent(p, t, { text: chanceText(ev, this.cur), prompt: 'ルーレットを回して結果を決めよう！' });
         break;
       }
       case 'fork': this.askFork(p, t); break;
@@ -660,7 +681,7 @@ class LifeGame extends GraphGame {
         else this.houseRegion(p);
         break;
       case 'goal': this.landGoal(p, t); break;
-      default: this.show(p, {}, MS.event);
+      default: this.landOther(p, t, f);
     }
     this.emit();
   }
@@ -670,7 +691,7 @@ class LifeGame extends GraphGame {
     if (card) {
       const n = this.cardType(card.type).amount;
       adj = t.event.delta < 0 ? Math.min(n, -t.event.delta) : n;
-      this.consume(p, card, t.event.delta < 0 ? `支払いを${adj}万円へらした` : `報酬を${adj}万円ふやした`);
+      this.consume(p, card, t.event.delta < 0 ? `支払いを${this.cur.fmt(adj)}へらした` : `報酬を${this.cur.fmt(adj)}ふやした`);
     }
     this.landMoney(p, t, adj);
     this.emit();
@@ -678,8 +699,8 @@ class LifeGame extends GraphGame {
   landMoney(p, t, adj) {
     const ev = t.event, d = ev.delta + adj;
     this.tx(p, d, 'land:' + t.id);
-    this.show(p, { tone: ev.delta >= 0 ? 'good' : 'bad', icon: ev.delta >= 0 ? 'coin' : 'receipt', delta: d, note: adj ? `カードの効果 +${adj}万円ぶん` : '' }, MS.event, ev.careerOption ? 'option' : null);
-    this.log(`${p.name}さん：${ev.title}（${signed(d)}万円）`);
+    this.show(p, { tone: ev.delta >= 0 ? 'good' : 'bad', icon: ev.delta >= 0 ? 'coin' : 'receipt', delta: d, note: adj ? `カードの効果 +${this.cur.fmt(adj)}ぶん` : '' }, MS.event, ev.careerOption ? 'option' : null);
+    this.log(`${p.name}さん：${ev.title}（${this.cur.signed(d)}）`);
   }
   landGoal(p, t) {
     this.finishCount += 1;
@@ -694,9 +715,9 @@ class LifeGame extends GraphGame {
     this.effect('goal', p, { title: `${this.finishCount}着でゴール`, amount: bonus + sale });
     this.show(p, {
       title: `${this.finishCount}着で鎌倉駅に到着！`, tone: 'good', delta: bonus + sale,
-      text: '旅の終わりに、資産を精算しました', note: `着順ボーナス +${bonus}万円` + (sale ? ` ／ 住宅売却 +${sale}万円` : '')
+      text: '旅の終わりに、資産を精算しました', note: `着順ボーナス +${this.cur.fmt(bonus)}` + (sale ? ` ／ 住宅売却 +${this.cur.fmt(sale)}` : '')
     }, MS.goal);
-    this.log(`${p.name}さんが${this.finishCount}着でゴール！（最終 ${p.money}万円）`);
+    this.log(`${p.name}さんが${this.finishCount}着でゴール！（最終 ${this.cur.fmt(p.money)}）`);
   }
 
   // ---------- 分岐 ----------
@@ -747,7 +768,7 @@ class LifeGame extends GraphGame {
     const K = this.def.career, n = this.paysLeft(p), room = this.roomOf(p), j = this.jobOf(p), now = this.salaryView(p);
     const opt = (key, label, o) => {
       const cost = o.cost || 0;
-      const reason = o.reason || (!this.canPay(p, cost) ? `お金が足りません（${cost}万円必要）` : '');
+      const reason = o.reason || (!this.canPay(p, cost) ? `お金が足りません（${this.cur.fmt(cost)}必要）` : '');
       return { key, label, cost, balance: p.money - cost, text: o.text, after: o.after || now, net: Math.round(o.net || 0), disabled: !!reason, reason };
     };
     const up = (r) => this.salaryView(p, null, this.addOf(p) + Math.min(r, room));
@@ -757,13 +778,13 @@ class LifeGame extends GraphGame {
     const cc = p.jobChanges ? K.jobChange.laterCost : K.jobChange.firstCost;
     return [
       opt('keep', '今のまま続ける', { text: '何も変えずに進む' }),
-      opt('promotion', '昇進', { cost: K.promotion.cost || 0, text: `役職が上がり、給料 +${Math.min(K.promotion.raise, Math.max(room, 0)) || K.promotion.raise}万円（転職すると外れる）`, after: up(K.promotion.raise), net: Math.min(K.promotion.raise, room) * n - (K.promotion.cost || 0), reason: p.stage < K.promotion.minStage ? '若手になると選べます' : cap }),
-      opt('license', '資格取得', { cost: K.license.cost, text: `給料 +${K.license.raise}万円（転職しても残る）`, after: up(K.license.raise), net: Math.min(K.license.raise, room) * n - K.license.cost, reason: p.license ? '資格は取得済みです' : cap }),
-      opt('training', '研修', { cost: K.training.cost, text: `給料 +${K.training.raise}万円（転職しても残る）`, after: up(K.training.raise), net: Math.min(K.training.raise, room) * n - K.training.cost, reason: cap }),
+      opt('promotion', '昇進', { cost: K.promotion.cost || 0, text: `役職が上がり、給料 +${this.cur.fmt(Math.min(K.promotion.raise, Math.max(room, 0)) || K.promotion.raise)}（転職すると外れる）`, after: up(K.promotion.raise), net: Math.min(K.promotion.raise, room) * n - (K.promotion.cost || 0), reason: p.stage < K.promotion.minStage ? '若手になると選べます' : cap }),
+      opt('license', '資格取得', { cost: K.license.cost, text: `給料 +${this.cur.fmt(K.license.raise)}（転職しても残る）`, after: up(K.license.raise), net: Math.min(K.license.raise, room) * n - K.license.cost, reason: p.license ? '資格は取得済みです' : cap }),
+      opt('training', '研修', { cost: K.training.cost, text: `給料 +${this.cur.fmt(K.training.raise)}（転職しても残る）`, after: up(K.training.raise), net: Math.min(K.training.raise, room) * n - K.training.cost, reason: cap }),
       opt('change', '転職', { cost: cc, text: '別の3つの候補から選ぶ（今の仕事も選べる）' }),
-      opt('startup', '起業', { cost: K.startup.cost, text: `仕事はそのまま。次の${K.startup.pays}回の給料日に事業の損益 ${K.startup.bands.map(signed).join('／')}万円`, net: avg(K.startup.bands) * Math.min(n, K.startup.pays) - K.startup.cost, reason: trackNo }),
-      opt('sideJob', '副業', { cost: K.sideJob.cost, text: `仕事はそのまま。次の${K.sideJob.pays}回の給料日に +${K.sideJob.amount}万円`, net: K.sideJob.amount * Math.min(n, K.sideJob.pays) - K.sideJob.cost, reason: trackNo }),
-      opt('independent', '独立', { cost: K.independent.cost, text: `これからの給料が毎回 ${K.independent.bands.map(signed).join('／')}万円 変動する`, net: avg(K.independent.bands) * n - K.independent.cost, reason: trackNo || (j.payType !== 'fixed' ? '固定給の仕事で選べます' : '') })
+      opt('startup', '起業', { cost: K.startup.cost, text: `仕事はそのまま。次の${K.startup.pays}回の給料日に事業の損益 ${this.cur.signedList(K.startup.bands)}`, net: avg(K.startup.bands) * Math.min(n, K.startup.pays) - K.startup.cost, reason: trackNo }),
+      opt('sideJob', '副業', { cost: K.sideJob.cost, text: `仕事はそのまま。次の${K.sideJob.pays}回の給料日に +${this.cur.fmt(K.sideJob.amount)}`, net: K.sideJob.amount * Math.min(n, K.sideJob.pays) - K.sideJob.cost, reason: trackNo }),
+      opt('independent', '独立', { cost: K.independent.cost, text: `これからの給料が毎回 ${this.cur.signedList(K.independent.bands)} 変動する`, net: avg(K.independent.bands) * n - K.independent.cost, reason: trackNo || (j.payType !== 'fixed' ? '固定給の仕事で選べます' : '') })
     ];
   }
   askReview(p) {
@@ -773,7 +794,7 @@ class LifeGame extends GraphGame {
       if (!c) continue;
       const cost = Math.max(0, o.cost - this.cardType(cid).amount);
       if (o.disabled && !(o.reason.startsWith('お金') && this.canPay(p, cost))) continue;
-      priv.push(Object.assign({}, o, { key: `${key}:${c.iid}`, base: key, cardIid: c.iid, cost, balance: p.money - cost, net: o.net + o.cost - cost, disabled: false, reason: '', label: `${o.label}（「${this.cardType(cid).name}」で ${cost}万円）` }));
+      priv.push(Object.assign({}, o, { key: `${key}:${c.iid}`, base: key, cardIid: c.iid, cost, balance: p.money - cost, net: o.net + o.cost - cost, disabled: false, reason: '', label: `${o.label}（「${this.cardType(cid).name}」で ${this.cur.fmt(cost)}）` }));
     }
     this.ask(p, 'review', {
       event: {
@@ -795,7 +816,7 @@ class LifeGame extends GraphGame {
     const cut = card ? this.cardType(card.type).amount : 0;
     const cost = Math.max(0, o.cost - cut);
     if (!this.canPay(p, cost) || (o.disabled && !(card && o.reason.startsWith('お金')))) return false;
-    if (card) this.consume(p, card, `費用を${o.cost - cost}万円へらした`);
+    if (card) this.consume(p, card, `費用を${this.cur.fmt(o.cost - cost)}へらした`);
     this.tx(p, -cost);
     const room = this.roomOf(p);
     let title = '今の仕事を続ける', text = this.salaryText(this.salaryView(p));
@@ -814,7 +835,7 @@ class LifeGame extends GraphGame {
     this.review = null;
     this.effect('career', p, { title: o.title, text: o.text });
     if (this.onReview) this.onReview(p, choice);
-    this.log(`${p.name}さんのキャリア：${o.title}${o.delta ? `（${signed(o.delta)}万円）` : ''}`);
+    this.log(`${p.name}さんのキャリア：${o.title}${o.delta ? `（${this.cur.signed(o.delta)}）` : ''}`);
     this.show(p, Object.assign({ kind: 'career', icon: 'career' }, o), choice === 'keep' ? MS.event : MS.job);
     this.emit();
   }
@@ -822,17 +843,17 @@ class LifeGame extends GraphGame {
     const cost = p.jobChanges ? this.def.career.jobChange.laterCost : this.def.career.jobChange.firstCost;
     const add = this.def.career.stages[p.stage].add + Math.min(this.def.career.raiseCap, p.raise.common);
     const lost = [];
-    if (p.raise.promo) lost.push(`昇進の +${p.raise.promo}万円`);
+    if (p.raise.promo) lost.push(`昇進の +${this.cur.fmt(p.raise.promo)}`);
     if (p.bonusReady) lost.push('まだ受け取っていないボーナス');
     if (p.track && p.track.type === 'independent') lost.push('独立の変動');
     this.ask(p, 'change', {
       event: {
-        kind: 'jobPick', icon: 'job', title: '転職する？', text: `候補から選ぶと、次の給料から新しい仕事に${cost ? `（費用 ${cost}万円）` : '（費用なし）'}`,
+        kind: 'jobPick', icon: 'job', title: '転職する？', text: `候補から選ぶと、次の給料から新しい仕事に${cost ? `（費用 ${this.cur.fmt(cost)}）` : '（費用なし）'}`,
         options: this.review.candidates.map((id) => ({ key: 'j:' + id, label: this.job(id).name, after: this.salaryView(p, id, add) })).concat({ key: 'back', label: `${this.jobOf(p).name}のまま（ほかの道を見る）` }),
         detail: {
           jobs: this.review.candidates.map((id) => Object.assign(this.jobCard(id), { after: this.salaryView(p, id, add), abilityUsed: p.uses[id] || 0 })),
           current: Object.assign(this.jobCard(p.job), { after: this.salaryView(p), abilityUsed: p.uses[p.job] || 0 }),
-          cost, keeps: ['キャリア段階'].concat(p.raise.common ? [`資格・研修の +${p.raise.common}万円`] : [], p.track && p.track.type !== 'independent' ? [TRACK_NAME[p.track.type]] : []), loses: lost
+          cost, keeps: ['キャリア段階'].concat(p.raise.common ? [`資格・研修の +${this.cur.fmt(p.raise.common)}`] : [], p.track && p.track.type !== 'independent' ? [TRACK_NAME[p.track.type]] : []), loses: lost
         }
       }
     }, {});
@@ -853,10 +874,10 @@ class LifeGame extends GraphGame {
   askTraining(p) {
     const o = this.careerOptions(p).find((x) => x.key === 'training'), c = this.findCard(p, 'C06'), priv = [];
     const cost = Math.max(0, o.cost - this.cardType('C06').amount);
-    if (c && this.roomOf(p) > 0 && this.canPay(p, cost)) priv.push(Object.assign({}, o, { key: 'yes:' + c.iid, cardIid: c.iid, cost, balance: p.money - cost, net: o.net + o.cost - cost, disabled: false, reason: '', label: `研修を受ける（「研修応援券」で ${cost}万円）` }));
+    if (c && this.roomOf(p) > 0 && this.canPay(p, cost)) priv.push(Object.assign({}, o, { key: 'yes:' + c.iid, cardIid: c.iid, cost, balance: p.money - cost, net: o.net + o.cost - cost, disabled: false, reason: '', label: `研修を受ける（「研修応援券」で ${this.cur.fmt(cost)}）` }));
     if (o.disabled && !priv.length) { this.show(p, { note: o.reason }, MS.event); return; }
     this.ask(p, 'training', {
-      event: { text: o.text, note: `所持金 ${p.money}万円 ／ 残りの給料日 ${this.paysLeft(p)}回`, options: [Object.assign({}, o, { key: 'yes', label: `研修を受ける（−${o.cost}万円）` }), { key: 'no', label: '受けない' }], detail: { now: this.salaryView(p), paysLeft: this.paysLeft(p), money: p.money } }, priv
+      event: { text: o.text, note: `所持金 ${this.cur.fmt(p.money)} ／ 残りの給料日 ${this.paysLeft(p)}回`, options: [Object.assign({}, o, { key: 'yes', label: `研修を受ける（−${this.cur.fmt(o.cost)}）` }), { key: 'no', label: '受けない' }], detail: { now: this.salaryView(p), paysLeft: this.paysLeft(p), money: p.money } }, priv
     });
   }
   on_training(p, key, d, card) {
@@ -864,11 +885,11 @@ class LifeGame extends GraphGame {
     if (key === 'no') { this.log(`${p.name}さんは研修を見送り`); this.nextTurn(); return; }
     const cost = Math.max(0, K.cost - (card ? this.cardType('C06').amount : 0)), room = this.roomOf(p);
     if (!this.canPay(p, cost) || room <= 0) return false;
-    if (card) this.consume(p, card, `研修費を${K.cost - cost}万円へらした`);
+    if (card) this.consume(p, card, `研修費を${this.cur.fmt(K.cost - cost)}へらした`);
     this.tx(p, -cost);
     p.raise.common += Math.min(K.raise, room);
     this.show(p, { title: '研修を受けた！', text: `これからは ${this.salaryText(this.salaryView(p))}`, tone: 'good', delta: -cost }, MS.event);
-    this.log(`${p.name}さんが研修（−${cost}万円・給料+${Math.min(K.raise, room)}万円）`);
+    this.log(`${p.name}さんが研修（−${this.cur.fmt(cost)}・給料+${this.cur.fmt(Math.min(K.raise, room))}）`);
     this.emit();
   }
 
@@ -890,20 +911,20 @@ class LifeGame extends GraphGame {
     const H = this.def.housing, c = this.findCard(p, 'C11'), cut = c ? this.cardType('C11').amount : 0, priv = [];
     const options = H.regions.map((r) => {
       const min = Math.min(...H.grades.map((g) => H.prices[r.id][g.id].purchase)), free = this.freePlot(r.id);
-      const reason = !free ? '空いている宅地がありません' : p.money < min ? `お金が足りません（${min}万円から）` : '';
-      const o = { key: 'r:' + r.id, label: r.name, text: `${r.note}・${min}万円から`, disabled: !!reason, reason };
+      const reason = !free ? '空いている宅地がありません' : p.money < min ? `お金が足りません（${this.cur.fmt(min)}から）` : '';
+      const o = { key: 'r:' + r.id, label: r.name, text: `${r.note}・${this.cur.fmt(min)}から`, disabled: !!reason, reason };
       if (free && reason && p.money + cut >= min) priv.push(Object.assign({}, o, { disabled: false, reason: '', text: o.text + '（新生活応援券で買える）' }));
       return o;
     }).concat({ key: 'skip', label: '今回は見送る' });
     this.ask(p, 'house', {
-      event: { kind: 'house', icon: 'house', title: '暮らす街を選ぶ', text: '家を買う？ 見送ってもOK', note: `所持金 ${p.money}万円`, options, detail: { step: 'region', money: p.money, prices: H.prices } }, priv
+      event: { kind: 'house', icon: 'house', title: '暮らす街を選ぶ', text: '家を買う？ 見送ってもOK', note: `所持金 ${this.cur.fmt(p.money)}`, options, detail: { step: 'region', money: p.money, prices: H.prices } }, priv
     }, { step: 'region' });
   }
   houseGrade(p, regionId) {
     const H = this.def.housing, r = H.regions.find((x) => x.id === regionId), c = this.findCard(p, 'C11'), cut = c ? this.cardType('C11').amount : 0, priv = [];
     const options = H.grades.map((g) => {
-      const q = this.quote(p, regionId, g.id), reason = q.balance < 0 ? `お金が足りません（あと${-q.balance}万円）` : '';
-      const o = { key: 'g:' + g.id, label: `${g.name} ${q.price}万円`, quote: q, disabled: !!reason, reason };
+      const q = this.quote(p, regionId, g.id), reason = q.balance < 0 ? `お金が足りません（あと${this.cur.fmt(-q.balance)}）` : '';
+      const o = { key: 'g:' + g.id, label: `${g.name} ${this.cur.fmt(q.price)}`, quote: q, disabled: !!reason, reason };
       if (reason && q.balance + cut >= 0) priv.push(Object.assign({}, o, { disabled: false, reason: '', label: o.label + '（応援券で買える）' }));
       return o;
     }).concat({ key: 'back', label: '地域を選び直す' });
@@ -914,12 +935,12 @@ class LifeGame extends GraphGame {
   houseDesign(p, d) {
     const H = this.def.housing, r = H.regions.find((x) => x.id === d.regionId), g = H.grades.find((x) => x.id === d.gradeId), q = this.quote(p, r.id, g.id);
     const c = this.findCard(p, 'C11'), cut = c ? Math.min(q.price, this.cardType('C11').amount) : 0;
-    const priv = c && p.money >= q.price - cut ? [{ key: 'buy:' + c.iid, cardIid: c.iid, label: `「新生活応援券」で ${q.price - cut}万円で買う`, cost: q.price - cut, balance: p.money - q.price + cut }] : [];
+    const priv = c && p.money >= q.price - cut ? [{ key: 'buy:' + c.iid, cardIid: c.iid, label: `「新生活応援券」で ${this.cur.fmt(q.price - cut)}で買う`, cost: q.price - cut, balance: p.money - q.price + cut }] : [];
     this.ask(p, 'house', {
       event: {
         kind: 'house', icon: 'house', title: `${r.name}・${g.name}`, text: '色を選んで、購入を確認しよう',
-        note: `購入 ${q.price}万円 ／ 点検 ${q.maintenance}万円×2回 ／ ゴールで売却 ${q.resale}万円`,
-        options: [{ key: 'buy', label: `${q.price}万円で買う`, cost: q.price, balance: q.balance, disabled: q.balance < 0, reason: q.balance < 0 ? 'お金が足りません' : '' }, { key: 'back', label: '選び直す' }],
+        note: `購入 ${this.cur.fmt(q.price)} ／ 点検 ${this.cur.fmt(q.maintenance)}×2回 ／ ゴールで売却 ${this.cur.fmt(q.resale)}`,
+        options: [{ key: 'buy', label: `${this.cur.fmt(q.price)}で買う`, cost: q.price, balance: q.balance, disabled: q.balance < 0, reason: q.balance < 0 ? 'お金が足りません' : '' }, { key: 'back', label: '選び直す' }],
         detail: { step: 'design', regionId: r.id, gradeId: g.id, wall: d.wall, roof: d.roof, quote: q, money: p.money }
       }, priv
     }, Object.assign({}, d, { step: 'design' }));
@@ -948,13 +969,13 @@ class LifeGame extends GraphGame {
     const q = this.quote(p, d.regionId, d.gradeId), cut = card ? Math.min(q.price, this.cardType('C11').amount) : 0, plot = this.freePlot(d.regionId);
     if (p.house || !plot || p.money < q.price - cut) return false;
     const r = H.regions.find((x) => x.id === d.regionId), g = H.grades.find((x) => x.id === d.gradeId);
-    if (card) this.consume(p, card, `購入額を${cut}万円わりびき`);
+    if (card) this.consume(p, card, `購入額を${this.cur.fmt(cut)}わりびき`);
     if (!this.tx(p, -(q.price - cut), 'house')) return false;
     p.house = { owning: true, sold: false, regionId: r.id, gradeId: g.id, plotId: plot, wall: d.wall, roof: d.roof, price: q.price, pricePaid: q.price - cut, maintenance: q.maintenance, resale: q.resale, defVersion: H.definitionVersion, purchasedAtTileId: p.tileId };
     if (this.onHouse) this.onHouse(p, p.house);
     this.effect('house', p, { title: `${p.name}さんの家`, regionId: r.id, gradeId: g.id, plotId: plot });
-    this.show(p, { kind: 'houseDone', title: 'マイホーム購入！', text: `${r.name}に${g.name}が建った`, tone: 'good', delta: -(q.price - cut), note: `ゴールで${q.resale}万円で売却`, detail: { plotId: plot } }, MS.house);
-    this.log(`${p.name}さんが${r.name}に${g.name}を購入（−${q.price - cut}万円）`);
+    this.show(p, { kind: 'houseDone', title: 'マイホーム購入！', text: `${r.name}に${g.name}が建った`, tone: 'good', delta: -(q.price - cut), note: `ゴールで${this.cur.fmt(q.resale)}で売却`, detail: { plotId: plot } }, MS.house);
+    this.log(`${p.name}さんが${r.name}に${g.name}を購入（−${this.cur.fmt(q.price - cut)}）`);
     this.emit();
   }
 
@@ -1010,9 +1031,8 @@ class LifeGame extends GraphGame {
   // ---------- 保存と復元 ----------
   // 手札や抽選済みの候補を含む全状態。サーバーの外へ出すときは必ず暗号化する（stateVault.js）
   exportState() {
-    const keep = ['phase', 'stage', 'currentId', 'pending', 'spin', 'event', 'toast', 'motion', 'finishCount', 'ranking', 'seq', 'turnId', 'logs', 'armed', 'prompt', 'flow', 'after', 'review', 'mods', 'askId', 'doneTurns', 'fx', 'order'];
     const o = { v: 1, code: this.code, boardId: this.board.id };
-    for (const k of keep) o[k] = this[k];
+    for (const k of this.stateKeys()) o[k] = this[k];
     o.players = [...this.players.values()];
     return clone(o);
   }
@@ -1043,6 +1063,7 @@ class LifeGame extends GraphGame {
     this.players.clear();
     this.order = [];
     this.initState();
+    this.restoreShared(s);
     const H = this.def.housing;
     const src = (Array.isArray(s.players) ? s.players : []).slice(0, CONFIG.maxPlayers);
     for (const q of src) {
@@ -1053,16 +1074,16 @@ class LifeGame extends GraphGame {
       for (const t of this.def.tiles) if (t.event.type === 'fork' && q.forkChoices && t.next.includes(q.forkChoices[t.id])) p.forkChoices[t.id] = q.forkChoices[t.id];
       if (this.board.has(q.tileId) && this.board.isReachableWith(q.tileId, p.forkChoices)) p.tileId = q.tileId;
       p.progress = this.board.progressOf(p.tileId, p.forkChoices) || 0;
-      p.money = within(q.money, -99999, 99999, this.def.startMoney);
+      p.money = within(q.money, q.goaled === true ? -this.moneyMax : this.moneyMin, this.moneyMax, this.def.startMoney);
       if (q.job && this.job(q.job.id)) { p.job = q.job.id; p.uses[p.job] = within(q.job.used, 0, 99, 0); p.jobTurns = within(q.job.turns, 0, 99, 0); p.bonusReady = q.job.ready === true; }
       p.stage = within(C.stage, 0, 3, 0);
-      p.raise = { promo: within(C.promo, 0, 4, 0), common: within(C.common, 0, 4, 0) };
+      p.raise = { promo: within(C.promo, 0, this.def.career.raiseCap, 0), common: within(C.common, 0, this.def.career.raiseCap, 0) };
       p.license = C.license === true;
       if (C.track && TRACK_NAME[C.track.type]) p.track = { type: C.track.type, left: C.track.left == null ? null : within(C.track.left, 0, 3, 0), ended: C.track.ended === true };
       for (const t of this.def.tiles) {
         const pr = this.board.progressOf(t.id, p.forkChoices);
         if (pr == null || pr > p.progress) continue;
-        for (const k of ['pay:', 'maint:', 'grant:']) p.done[k + t.id] = true;
+        for (const k of this.doneKeys()) p.done[k + t.id] = true;
         if (t.id !== p.tileId) p.done['land:' + t.id] = true;
       }
       p.done['grant:start'] = true;
@@ -1080,7 +1101,7 @@ class LifeGame extends GraphGame {
     this.turnId = Math.max(0, num(s.turnId, 0));
     this.seq = Math.max(this.seq, num(s.askId, 0), ...[s.spin, s.event, s.toast, s.motion].map((o) => (o ? num(o.id, 0) : 0))) + 1000;
     this.logs = [];
-    this.log('サーバーが再起動したため、ゲームを復元しました（手札は戻せませんでした）');
+    this.log('サーバーが再起動したため、ゲームを復元しました（' + this.lostNote + '）');
     if (!this.order.length || (s.phase !== 'playing' && s.phase !== 'over')) return true;
     this.phase = 'playing';
     if (s.phase === 'over' || this.order.every((id) => this.players.get(id).goaled)) { this.finish(); return true; }

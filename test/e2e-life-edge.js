@@ -36,15 +36,15 @@ const ok = (c, m) => { if (c) pass++; else fail++; console.log((c ? '  ✔ ' : '
   };
   // 言われた所まで進めて止まる参加者
   const bot = async (code, name) => {
-    const s = io(BASE, { transports: ['websocket'], forceNew: true }), b = { s, name, on: false, st: null };
+    const s = io(BASE, { transports: ['websocket'], forceNew: true }), b = { s, name, on: false, st: null, me: null }; s.on('me', (m) => { b.me = m; act(); });
     await new Promise((r) => s.on('connect', r));
     const act = () => {
       const t = b.st, ev = t && t.event; if (!b.on || !t || t.phase !== 'playing') return;
       if (b.stop && b.stop(t)) { b.on = false; return; }
-      const k = [t.turnId, t.stage, t.askId, ev && ev.id, ev && ev.detail && ev.detail.step].join(); if (k === b.k) return; b.k = k;
+      const k = [t.turnId, t.stage, t.askId, ev && ev.id, ev && ev.detail && ev.detail.step].join(); if (k === b.k) return; if (t.stage === 'choice' && !ev.options.some((o) => !o.disabled && o.key !== 'back') && !(b.me && b.me.eventId === ev.id && b.me.options.length)) return; b.k = k;
       if (t.stage === 'await_spin' && t.currentId === b.id) s.emit('player:spin', { askId: t.askId });
       else if (t.stage === 'event' && ev.actorId === b.id) s.emit('player:ack', { eventId: ev.id });
-      else if (t.stage === 'choice' && ev.actorId === b.id) s.emit('player:choose', { key: (ev.options.find((o) => o.key === 'buy' && !o.disabled) || ev.options.find((o) => !o.disabled && o.key !== 'back')).key, eventId: ev.id });
+      else if (t.stage === 'choice' && ev.actorId === b.id) s.emit('player:choose', { key: (ev.options.find((o) => o.key === 'buy' && !o.disabled) || ev.options.find((o) => !o.disabled && o.key !== 'back') || b.me.options.find((o) => !o.disabled)).key, eventId: ev.id });
     };
     s.on('state', (t) => { b.st = t; act(); });
     b.go = (stop) => { b.on = true; b.k = null; b.stop = stop; act(); };
@@ -111,32 +111,32 @@ const ok = (c, m) => { if (c) pass++; else fail++; console.log((c ? '  ✔ ' : '
       await host.click('#btnStart');
       await ph.waitForFunction(() => window.__jg.state.phase === 'playing' && window.__jg.state.currentId === window.__jg.myId);
       await wait(200);
-      ok(await vib() === 1, '番が来ると1回だけ振動する');
+      ok(await vib() === 0, '番が来ても振動しない');
       await ph.reload(); await ph.waitForFunction(() => window.__jg && window.__jg.linked && window.__jg.state); await wait(300);
-      ok(await vib() === 1 && await ph.evaluate(() => window.__jg.state.currentId === window.__jg.myId), '読み直しても同じ人として戻り、振動を繰り返さない');
+      ok(await ph.evaluate(() => window.__jg.state.currentId === window.__jg.myId), '読み直しても同じ人として戻る');
       const ask0 = await ph.evaluate(() => window.__jg.state.askId);
       await ctx.setOffline(true);
       await ph.waitForFunction(() => /オフライン|再接続/.test(document.querySelector('#conn').textContent), null, { timeout: 8000 });
       ok(await ph.evaluate(() => document.querySelector('#spinBtn').disabled), '切断中は操作ボタンが押せない：' + (await ph.textContent('#conn')));
       await ph.screenshot({ path: path.join(OUT, 'phone-offline.png') });
-      await ph.click('.views [data-view=status]'); ok(await ph.isVisible('#vwBody'), '切断中でもステータスは見られる'); await ph.click('#vwClose');
+      await ph.click('#nav [data-view=status]'); ok(await ph.isVisible('#vwBody'), '切断中でもステータスは見られる'); await ph.click('#vwClose');
       await ph.evaluate(() => document.querySelector('#spinBtn').dispatchEvent(new MouseEvent('click', { bubbles: true })));
       await wait(200); await ctx.setOffline(false);
       ok(await ph.waitForFunction(() => window.__jg.linked && /接続中/.test(document.querySelector('#conn').textContent), null, { timeout: 12000 }).then(() => true, () => false), '電波が戻ると自動でつながる');
       await wait(400);
-      ok(await ph.evaluate(() => window.__jg.state.askId) === ask0 && await vib() === 1, '切断中に押した操作が、あとから送られない');
+      ok(await ph.evaluate(() => window.__jg.state.askId) === ask0, '切断中に押した操作が、あとから送られない');
       ok(await ph.evaluate(() => !document.querySelector('#spinBtn').disabled), '復帰後は操作できる');
       // 番が来ても、見ている画面を勝手に閉じない
       await ph.click('#spinBtn', { force: true });
       await until(() => ph.evaluate(() => window.__jg.state.stage === 'choice'));
-      while (await ph.evaluate(() => window.__jg.state.currentId === window.__jg.myId)) { await ph.evaluate(() => { const x = document.querySelector('#sheet:not([hidden]) .sh-btns button:not([disabled])'); if (x) x.click(); }); await wait(80); }
-      await ph.click('.views [data-view=log]');
+      while (await ph.evaluate(() => window.__jg.state.currentId === window.__jg.myId)) { await ph.evaluate(() => { const x = document.querySelector('#sheet:not([hidden]) .vs:not([disabled]), #sheet:not([hidden]) .sh-btns button:not([disabled])'); if (x) x.click(); }); await wait(80); }
+      await ph.click('#nav [data-view=map]');
       b.go((t) => t.currentId !== b.id && t.stage === 'await_spin');
       await ph.waitForFunction(() => window.__jg.state.currentId === window.__jg.myId && window.__jg.state.stage === 'await_spin', null, { timeout: 10000 });
       await wait(250);
-      ok(await ph.isVisible('#vwBody') && await ph.isVisible('#vwTurn'), '閲覧中に番が来ても閉じず、「ゲームに戻る」が出る');
+      ok(await ph.isVisible('#viewer') && await ph.isVisible('.mp-cv') && await ph.isVisible('#vwTurn'), '閲覧中に番が来ても閉じず、「ゲームに戻る」が出る');
       await ph.screenshot({ path: path.join(OUT, 'phone-view-turn.png') });
-      ok(await vib() === 2, '次の番で、もう1回だけ振動する');
+      ok(await vib() === 0, '次の番でも振動しない');
       const low = await host.evaluate(() => { const v = window.__jg.view; return { q: v.quality, r: v.renderer.getPixelRatio(), shadow: v.renderer.shadowMap.enabled && v.sun.castShadow }; });
       ok(low.q === 'low', '軽量表示：' + JSON.stringify(low));
       await host.screenshot({ path: path.join(OUT, 'host-low.png') });

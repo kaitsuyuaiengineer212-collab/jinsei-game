@@ -39,7 +39,7 @@ const freePort = () => new Promise((r) => { const s = net.createServer().listen(
     const turn0 = await F('jgpv-host').evaluate(() => __jg.state.turnId);
     const moved = await until(async () => {
       for (const nm of ['jgpv-1', 'jgpv-2']) {
-        await F(nm).evaluate(() => { const s = __jg.state, b = document.querySelector('#spinBtn'); if (s && s.stage === 'await_spin' && !b.disabled) return b.click(); const o = document.querySelector('#sheet:not([hidden]) .pink:not(:disabled)') || document.querySelector('#sheet:not([hidden]) button:not(:disabled)'); if (o) o.click(); }).catch(() => {});
+        await F(nm).evaluate(() => { const s = __jg.state, b = document.querySelector('#spinBtn'); if (s && s.stage === 'await_spin' && !b.disabled) return b.click(); const o = document.querySelector('#sheet:not([hidden]) .main:not(:disabled)') || document.querySelector('#sheet:not([hidden]) button:not(:disabled)'); if (o) o.click(); }).catch(() => {});
       }
       return (await F('jgpv-host').evaluate(() => __jg.state.turnId)) >= turn0 + 4;
     }, 40000);

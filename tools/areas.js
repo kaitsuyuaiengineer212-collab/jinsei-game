@@ -7,7 +7,7 @@
 const { spawn } = require('child_process');
 const path = require('path'), fs = require('fs'), net = require('net');
 const { chromium } = require('playwright');
-const OUT = path.resolve(process.argv[2] || 'screenshots/areas'), BOARD = process.argv[3] || 'kamakura-72-v2', Q = process.argv[4] || '';
+const OUT = path.resolve(process.argv[2] || 'screenshots/areas'), BOARD = process.argv[3] || 'kamakura-82-v3', Q = process.argv[4] || '';
 const AREAS = [['west', 'T03'], ['tebiro', 'T17'], ['ofuna', 'T25'], ['kitakamakura', 'T30'], ['yama', 'T39'], ['coastwest', 'T52'], ['shichiri', 'T58'], ['central', 'T66'], ['yamahouse', 'T47'], ['goal', 'T71']];
 const freePort = () => new Promise((r) => { const s = net.createServer(); s.listen(0, () => { const p = s.address().port; s.close(() => r(p)); }); });
 (async () => {

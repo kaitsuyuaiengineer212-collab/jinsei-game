@@ -23,7 +23,8 @@ function testSpinSource() {
 const cleanName = (n) => Array.from(typeof n === 'string' ? n.replace(/[\u0000-\u001f\u007f]/g, '').trim() : '').slice(0, CONFIG.nameMax).join('');
 const validPid = (p) => typeof p === 'string' && /^[A-Za-z0-9_-]{6,64}$/.test(p);
 
-function chanceText(ev) {
+function chanceText(ev, cur) {
+  if (cur && cur.usd) return `${ev.parity ? (ev.parity === 'odd' ? '奇数' : '偶数') + 'なら' : ev.threshold + '以上で'}成功 ${cur.signed(ev.win)} ／ 失敗 ${cur.signed(ev.lose)}`;
   if (ev.parity) return `${ev.parity === 'odd' ? '奇数' : '偶数'}なら成功（+${ev.win}万円）／失敗 ${ev.lose}万円`;
   return `${ev.threshold}以上で成功（+${ev.win}万円）／失敗 ${ev.lose}万円`;
 }

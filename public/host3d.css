@@ -1,4 +1,4 @@
-/* 鎌倉72マス 3D 大画面：3Dを全面に描き、アイボリー×深緑の小さなHUDを重ねる（1920×1080基準、vhで可変） */
+/* 鎌倉の3D盤面 大画面：3Dを全面に描き、アイボリー×深緑の小さなHUDを重ねる（1920×1080基準、vhで可変） */
 body.k3d {
   --ivory: #fffdf7;
   --ink-soft: var(--ink-2);
@@ -22,11 +22,6 @@ body.k3d {
 .k3d-tag.active { font-size: 2.1vh; padding: 0.3vh 1.1vh; opacity: 1; border-width: 0.3vh; }
 .k3d-tag.active::after { content: ''; position: absolute; left: 50%; bottom: -0.9vh; margin-left: -0.6vh; border: 0.6vh solid transparent; border-top-color: #fff; }
 .k3d-tag.offline { filter: grayscale(0.9); opacity: 0.6; }
-.k3d-lm {
-  position: absolute; left: 0; top: 0; white-space: nowrap; pointer-events: none;
-  font-size: 1.45vh; font-weight: 800; color: #fff; background: rgba(31, 78, 50, 0.92);
-  padding: 0.25vh 0.9vh; border-radius: 0.5vh;
-}
 .k3d-fork {
   position: absolute; left: 0; top: 0; white-space: nowrap; pointer-events: none;
   font-size: 2.3vh; font-weight: 800; color: #fff; background: var(--deep);
@@ -98,7 +93,6 @@ body.k3d {
 .k3d-event .ev-note { font-size: 1.9vh; color: var(--ink-soft); }
 .k3d-event .ev-prompt { font-size: 2.3vh; color: var(--deep); }
 .k3d-event .ev-status { font-size: 1.9vh; }
-.k3d-event .ev-tile { font-size: 1.7vh; font-weight: 800; color: var(--ink-soft); margin-top: 0.4vh; }
 .k3d-event .ev-opts { display: flex; flex-direction: column; gap: 0.6vh; margin-top: 1.2vh; }
 .k3d-event .ev-opts div { font-size: 2vh; font-weight: 800; background: #fff; border: 1.5px solid var(--line-2); border-radius: 1vh; padding: 0.6vh 1vh; }
 .k3d-event .ev-btns button.ghost { font-size: 1.8vh; }
@@ -156,9 +150,6 @@ body.k3d .roulette-title { color: #fff; }
 .ev-colors i { width: 2.6vh; height: 2.6vh; border-radius: 0.6vh; border: 1px solid rgba(0, 0, 0, 0.35); }
 .k3d-event .facts { text-align: left; } .k3d-event .facts > div { padding: 0.25vh 0; }
 .k3d-event .facts dt { font-size: 1.7vh; } .k3d-event .facts dd { font-size: 1.9vh; } .k3d-event .facts .strong dd { font-size: 2.4vh; }
-.ev-time { height: 0.8vh; border-radius: 9px; background: #e2dac8; overflow: hidden; margin: 1.2vh 0 0; }
-.ev-time i { display: block; height: 100%; background: var(--accent); transform-origin: left; animation: ev-shrink linear forwards; }
-@keyframes ev-shrink { to { transform: scaleX(0); } }
 
 .fx-layer { position: fixed; inset: 0; z-index: 18; pointer-events: none; overflow: hidden; }
 .fx-pop { position: fixed; left: 50%; top: 17vh; transform: translateX(-50%); z-index: 19; display: flex; align-items: center; gap: 1.4vh; max-width: 56vw; background: var(--panel); color: var(--ink); border-radius: 1.4vh; border: 1px solid var(--line); padding: 1.1vh 2.2vh; box-shadow: var(--shadow-up); animation: fx-in 0.25s; }
@@ -200,7 +191,7 @@ body.k3d .roulette-title { color: #fff; }
 .ev-list button.el:hover:not(:disabled), .ev-list button.el:focus-visible { border-color: var(--deep); }
 .ev-list button.el:disabled { opacity: 1; cursor: default; }
 .ev-hint { width: 100%; font-size: 1.5vh; font-weight: 700; color: var(--ink-soft); }
-.ev-tall .ev-tile, .ev-tall .k3d-event .ev-text { display: none; }
+.ev-tall .k3d-event .ev-text { display: none; }
 .ev-tall .k3d-event .event-card { padding-top: 1.4vh; padding-bottom: 1.4vh; }
 .ev-tall .ev-status { margin-top: 1vh; } .ev-tall .ev-btns { margin-top: 1vh; }
 .ev-list button.el:disabled { filter: none; }
@@ -210,3 +201,13 @@ body.k3d .roulette-title { color: #fff; }
 .ev-tall .ev-list { gap: 0.4vh; margin-top: 0.6vh; } .ev-tall .ev-list .el { padding: 0.35vh 1.1vh; }
 .ev-tall .ev-house { height: 21vh; margin-top: 0.4vh; }
 .ev-tall .k3d-event .ev-title { margin: 0.2vh 0; font-size: 3vh; }
+
+/* 現金・資産 */
+.me-money small, .prow .pmoney small { font-size: max(0.6em, 11px); font-weight: 700; color: var(--ink-soft); margin-right: 0.35em; }
+.ev-stock { display: flex; align-items: center; justify-content: space-between; gap: 1.6vh; background: #fff; border: 1.5px solid var(--line-2); border-radius: 1vh; padding: 1vh 1.4vh; margin-top: 1vh; text-align: left; color: #2c4a8c; }
+.ev-stock small { display: block; font-size: 1.6vh; font-weight: 700; color: var(--ink-soft); } .ev-stock b { display: block; font-size: 3.6vh; color: var(--ink); line-height: 1.1; }
+.ev-stock .spark { width: 14vh; height: 5.6vh; flex: none; }
+.mv { font-size: 1.9vh; font-weight: 800; white-space: nowrap; } .mv svg { width: 0.75em; height: 0.75em; margin-right: 0.3em; } .mv.up { color: var(--up); } .mv.down { color: var(--down); } .mv.flat { color: var(--ink-soft); }
+.rank-row .bd { display: flex; flex-wrap: wrap; gap: 0.2vh 1.6vh; font-size: 1.8vh; font-weight: 700; color: var(--ink-2); line-height: 1.35; }
+.rank-row .bd b { margin-left: 0.35em; color: var(--ink); font-weight: 800; } .rank-row .bd .down b { color: var(--down); }
+.rank-list { width: 68vw; } .rank-list.many .bd { font-size: 1.5vh; }
