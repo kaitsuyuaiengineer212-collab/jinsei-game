@@ -27,6 +27,7 @@ const SIZES = [[320, 460], [320, 568], [375, 553], [390, 664], [390, 844], [430,
     const nav = await box('#nav'), sp = await box('#spinBtn'), wh = await box('#wheelBox');
     ok(Math.abs(nav.b - hh) < 1, T + 'ナビが画面の下にある ' + nav.b); ok(sp.b <= nav.t - 4 && sp.t >= 0 && sp.h >= 44, T + `「回す」がナビの上に全部見える（下端${Math.round(sp.b)}・ナビ${Math.round(nav.t)}）`); ok(wh.w >= 107 && wh.b <= nav.t, T + 'ルーレットの大きさ ' + Math.round(wh.w));
     ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), T + '横にはみ出さない'); await shot('番');
+    ok(await until((n) => document.querySelectorAll('#others .orow').length === n, 9), T + 'ほかの9人が一覧にそろう'); // そろう前に測ると、下端がずれる
     await p.evaluate(() => scrollTo(0, 99999)); await wait(120); const n2 = await box('#nav'), last = await box('#others .orow:last-child');
     ok(Math.abs(n2.b - hh) < 1 && last.b <= n2.t, T + `一番下までスクロールしても、ナビは固定で、最後の人も隠れない（${Math.round(last.b)}/${Math.round(n2.t)}）`); await shot('一覧の下'); await p.evaluate(() => scrollTo(0, 0));
     for (const v of ['status', 'hand', 'map']) { await p.click(`#nav [data-view=${v}]`); ok(await p.evaluate(() => !document.querySelector('#viewer').hidden), T + v + 'が開く'); await p.click('#vwClose'); }

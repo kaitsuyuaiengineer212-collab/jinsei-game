@@ -25,6 +25,8 @@ async function run(name) {
   const ready = (p) => until(() => p.evaluate(() => !!(window.__jg && __jg.state) && /^[A-Z]{4}$/.test(document.querySelector('#roomCode').textContent)));
   const st = (p) => p.evaluate(() => ({ code: __jg.state.code, turn: __jg.state.turnId, phase: __jg.state.phase, players: __jg.state.players.map((x) => x.name + x.money + x.tileId).join() }));
   const gate = (p) => until(() => p.isVisible('#gate')), title = (p) => p.textContent('#gateTitle');
+  // 見て確かめるための画像。合否は上下の ok で決めるので、撮れないマシンでは、その旨を書いて続ける
+  const shot = (pg, what) => pg.screenshot({ path: path.join(OUT, name + '-' + what + '.png') }).catch((e) => say.push('  （画像なし：' + what + '。' + e.message.split('\n')[0] + '）'));
   const phones = [];
   const join = async (code, nm, i) => { const s = io(B, { transports: ['websocket'], forceNew: true }); await new Promise((r) => s.on('connect', r)); await new Promise((r) => s.emit('player:join', { code, pid: 'gate_player_' + name + '_' + i, name: nm }, r)); phones.push(s); return s; };
   try {
@@ -44,7 +46,7 @@ async function run(name) {
     const other = await open(c2, '/host3d?mode=2d&room=' + room);
     ok(await gate(other) && (await title(other)).includes(room), '別のブラウザで開くと、開けない理由が出る：' + await title(other));
     await wait(500); ok(await count() === rooms, '理由が出ている間は、部屋が増えない');
-    await other.screenshot({ path: path.join(OUT, name + '-開けない.png') });
+    await shot(other, '開けない');
     const ghost = await open(c2, '/host3d?mode=2d&room=ZZZZ');
     ok(await gate(ghost) && await count() === rooms, '存在しないコードでも、理由が出て部屋は増えない');
     await ghost.keyboard.press('Enter');
@@ -54,7 +56,7 @@ async function run(name) {
     await p.reload(); ok(await ready(p) && !await p.isVisible('#gate') && (await st(p)).code === room, '読み込み直しでは、聞かずに同じ部屋に戻る');
     await p.close(); p = await open(c1, '/host3d?mode=2d');
     ok(await gate(p) && (await p.textContent('#gateBack')).includes(room), '閉じて開き直すと「続きに戻る」が出る：' + await p.textContent('#gateBack'));
-    await p.screenshot({ path: path.join(OUT, name + '-続きに戻る.png') });
+    await shot(p, '続きに戻る');
     await p.click('#gateBack'); await ready(p);
     const after = await st(p);
     ok(after.code === room && after.players === before.players && after.phase === 'playing', '1回押すと、同じ部屋・同じお金・同じ位置に戻る');

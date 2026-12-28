@@ -41,6 +41,7 @@ const ok = (c, m) => { if (c) pass++; else fail++; console.log((c ? '  ✔ ' : '
     const act = () => {
       const t = b.st, ev = t && t.event; if (!b.on || !t || t.phase !== 'playing') return;
       if (b.stop && b.stop(t)) { b.on = false; return; }
+      if (t.hostAway) { b.k = null; return; } // 大画面の返事が途切れている間は、スマホと同じく押さずに待つ（重いマシンの早送りで起きる）
       const k = [t.turnId, t.stage, t.askId, ev && ev.id, ev && ev.detail && ev.detail.step].join(); if (k === b.k) return; if (t.stage === 'choice' && !ev.options.some((o) => !o.disabled && o.key !== 'back') && !(b.me && b.me.eventId === ev.id && b.me.options.length)) return; b.k = k;
       if (t.stage === 'await_spin' && t.currentId === b.id) s.emit('player:spin', { askId: t.askId });
       else if (t.stage === 'event' && ev.actorId === b.id) s.emit('player:ack', { eventId: ev.id });
@@ -81,25 +82,29 @@ const ok = (c, m) => { if (c) pass++; else fail++; console.log((c ? '  ✔ ' : '
       ok(/いえもちさんの家：.+・.+/.test(info), '表札を押すと持ち主・地域・等級が出る：' + info);
       a.go();
       ok(await until(() => a.st.phase === 'over'), '続きから最後まで進む');
-      await wait(400);
+      // 描画が重いマシンでは、早送りの対戦に大画面が遅れてついてくる。大画面に結果が出てから調べる
+      const shown = () => host.waitForFunction(() => window.__jg.state.phase === 'over' && !document.querySelector('#result').hidden, null, { timeout: 30000 }); await shown(); await wait(400);
       const sold = await host.evaluate(() => { const e = document.querySelector('.k3d-house'); return e ? e.className + ' ' + e.textContent : ''; });
       ok(/sold/.test(sold), 'ゴール後も家が残り、売却済みと分かる：' + sold);
       // 資源：リセットと新しい家を繰り返しても増え続けない
-      const mem = () => host.evaluate(() => { // 部品は初めて映ったときに数えられるので、全部を一度描いてから数える（カメラの向きで結果が変わらない）
-        const v = window.__jg.view, l = []; v.scene.traverse((o) => { if (o.isMesh && o.frustumCulled) { o.frustumCulled = false; l.push(o); } });
-        v.renderer.render(v.scene, v.camera); l.forEach((o) => { o.frustumCulled = true; });
-        const i = v.renderer.info.memory; return [i.geometries, i.textures];
-      });
+      // 人形は組み合わせごとに1つだけ作って使い回すので、遊ぶほど種類がそろう。場面にある物と人形を除いた「行き場のない部品」だけを数える
+      const dolls = new Set(), mem = async () => { const r = await host.evaluate(() => { // 部品は初めて映ったときに数えられるので、隠れている物も含めて一度描いてから数える（カメラの向きや場面で結果が変わらない）
+        const v = window.__jg.view, l = [], hid = []; v.scene.traverse((o) => { if (!o.visible) { o.visible = true; hid.push(o); } if (o.isMesh && o.frustumCulled) { o.frustumCulled = false; l.push(o); } });
+        v.renderer.render(v.scene, v.camera); l.forEach((o) => { o.frustumCulled = true; }); hid.forEach((o) => { o.visible = false; });
+        const i = v.renderer.info.memory, seen = new Set(), dolls = []; v.scene.traverse((o) => { if (o.geometry) seen.add(o.geometry.uuid); }); v.cars.forEach((c) => c.obj.userData.riders.forEach((r) => dolls.push(r.o.geometry.uuid)));
+        return { all: i.geometries, tex: i.textures, seen: [...seen], dolls };
+      }); r.dolls.forEach((d) => dolls.add(d)); return [r.all - new Set([...r.seen, ...dolls]).size, r.tex]; };
       const sizes = [];
       for (let i = 0; i < 4; i++) {
         await host.evaluate(() => { const b = document.querySelector('#resetGo'); if (b) b.click(); });
         a.on = false; const h2 = host; h2.on('dialog', (x) => x.accept().catch(() => {}));
+        await host.waitForFunction(() => document.querySelector('#conn').hidden, null, { timeout: 30000 }); // 部品を数える重い描画のあいだに通信が切れることがある。「再接続中」に押した操作は届かない
         await host.evaluate(() => [...document.querySelectorAll('#result button')].find((b) => /もう一回/.test(b.textContent)).click());
-        await until(() => a.st.phase === 'lobby'); await wait(400); sizes.push((await mem()).join('/'));
-        await host.click('#btnStart'); a.go(); await until(() => a.st.phase === 'over'); await wait(300);
+        if (!await until(() => a.st.phase === 'lobby')) throw Error('「もう一回」を押しても、待合室に戻らない'); await host.waitForFunction(() => window.__jg.state.phase === 'lobby', null, { timeout: 30000 }); await wait(400); sizes.push((await mem()).join('/'));
+        await host.click('#btnStart'); a.go(); await until(() => a.st.phase === 'over'); await shown(); await wait(300); await mem();
       }
       const grow = (k) => sizes[3].split('/')[k] - sizes[1].split('/')[k];
-      ok(grow(0) <= 2 && grow(1) <= 2, '4回あそび直しても3Dの部品が増え続けない（形/画像 ' + sizes.join(' → ') + '）');
+      ok(grow(0) <= 0 && grow(1) <= 0, '4回あそび直しても、行き場のない3Dの部品が増えない（形/画像 ' + sizes.join(' → ') + '）');
       a.s.close(); await host.context().close();
     })();
 

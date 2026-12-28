@@ -31,14 +31,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        run: ['test:gate', 'test:ui', 'test:life', 'e2e']
+        run: [host-gate, phone-ui, phone-layout, host-ui, host-screen, host-proxy, e2e-life-edge, e2e-life, e2e-preview, e2e-resume, e2e]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version-file: package.json, cache: npm }
       - run: npm ci
       - run: npx playwright install --with-deps chromium webkit firefox
-      - run: npm run ${{ matrix.run }}
+      - run: node test/${{ matrix.run }}.js
       - uses: actions/upload-artifact@v4
         if: failure()
-        with: { name: 'screens-${{ strategy.job-index }}', path: screenshots, retention-days: 7 }
+        with: { name: 'screens-${{ matrix.run }}', path: screenshots, retention-days: 7 }

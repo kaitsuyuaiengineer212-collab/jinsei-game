@@ -66,6 +66,7 @@ const ok = (m) => { passed++; console.log('  ✔ ' + m); };
     bot.sock.on('state', (s) => {
       if (s.phase !== 'playing' || s.currentId !== botPid) return;
       const k = s.stage + ':' + (s.event ? s.event.id : '') + ':' + (s.spin ? s.spin.id : '');
+      if (s.hostAway) { seen.delete(k); return; } // 待機中は、スマホと同じく押さずに待つ
       if (seen.has(k)) return;
       seen.add(k);
       setTimeout(() => {
