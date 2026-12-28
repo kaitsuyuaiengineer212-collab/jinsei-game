@@ -1,7 +1,7 @@
 'use strict';
 /*
  * 人生ルール（第2版の72マス・ドル資産の82マス・住まいと家族の86マス）の通信テスト（実際の Socket.IO 接続。FAST で早送り）
- *   1/2/4/8人の同時進行、手札と本人証明の秘匿、連打、他人の操作、ホスト代理、切断と復帰、
+ *   1/2/4/8/10人の同時進行、手札と本人証明の秘匿、連打、他人の操作、ホスト代理、切断と復帰、
  *   サーバー再起動からの復元、外す、リセットを確かめる。
  *   node test/life-net.test.js
  */
@@ -97,7 +97,7 @@ async function full(url, n, board) {
   const r = new Room(url, board); const tag = board ? `（${board.slice(9, 11)}マス）` : '';
   await r.host();
   for (let i = 0; i < n; i++) await r.join('人' + (i + 1));
-  if (n === 8) { const x = await r.join('9人目'); ok(!x.res.ok, '8人の部屋に9人目は入れない'); r.players.pop(); x.s.close(); }
+  if (n === 10) { const x = await r.join('11人目'); ok(!x.res.ok, '10人の部屋に11人目は入れない'); r.players.pop(); x.s.close(); }
   r.h.emit('host:start');
   await until(() => r.state && r.state.phase === 'playing');
   r.run();
@@ -228,7 +228,7 @@ async function restart(board) {
     for (const s of servers) s.kill();
     console.log(`${passed} 件合格・${failed} 件失敗`); process.exit(failed ? 1 : 0);
   }
-  const rs = (await Promise.all([full(url, 1), full(url, 2), full(url, 4), full(url, 8), full(url, 4), full(url, 2, 'kamakura-72-v2'), full(url, 4, 'kamakura-72-v2'), full(url, 2, 'kamakura-82-v3'), full(url, 4, 'kamakura-82-v3'), rapid(url), proxy(url), restart('kamakura-86-v4'), restart('kamakura-82-v3'), restart('kamakura-72-v2')])).filter(Boolean);
+  const rs = (await Promise.all([full(url, 1), full(url, 2), full(url, 4), full(url, 8), full(url, 10), full(url, 4), full(url, 2, 'kamakura-72-v2'), full(url, 4, 'kamakura-72-v2'), full(url, 2, 'kamakura-82-v3'), full(url, 4, 'kamakura-82-v3'), rapid(url), proxy(url), restart('kamakura-86-v4'), restart('kamakura-82-v3'), restart('kamakura-72-v2')])).filter(Boolean);
   const tiles = new Set(rs.flatMap((r) => [...r.tiles])), all = Object.keys(require('../public/shared/boards/kamakura-86-v4.json').tiles.reduce((o, t) => (o[t.id] = 1, o), {}));
   console.log('  通ったマス ' + tiles.size + '/' + all.length + '、カード使用 ' + rs.reduce((n, r) => n + r.cardsUsed, 0) + ' 枚、場面 ' + [...new Set(rs.flatMap((r) => [...r.kinds]))].join('・'));
   ok(all.every((id) => tiles.has(id)), '分岐の両方を含む全マスを通った ' + all.filter((id) => !tiles.has(id)).join());

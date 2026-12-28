@@ -14,7 +14,7 @@
     return urlRoom && /^[a-f0-9]{16,64}$/.test(id) && id !== pid && J.store.get('jg_joined') !== urlRoom ? { pid: id, name: Array.from(q.get('n') || '').slice(0, 12).join('') } : null;
   })();
 
-  var socket = io({ reconnectionDelayMax: 4000 });
+  var socket = J.wire(io({ reconnectionDelayMax: 4000, auth: { delta: 1 } }));
   var joined = null, myId = null, linked = false; // linked … 再接続後、参加し直しまで終わっている
   var state = null, me = null, def = null, first = true;
   var wheel = new J.Wheel($('#wheelBox'));
@@ -209,7 +209,7 @@
     return true;
   }
   function mine() { return state && J.findPlayer(state, myId); }
-  function canSpin() { return !!state && linked && state.phase === 'playing' && state.currentId === myId && state.stage === 'await_spin'; }
+  function canSpin() { return !!state && linked && state.phase === 'playing' && state.currentId === myId && state.stage === 'await_spin' && !state.hostAway; }
   function spin() {
     if (!canSpin()) return;
     J.Sfx.unlock();
@@ -297,6 +297,7 @@
   function turnSub(myTurn, cur) {
     if (state.phase === 'lobby') return '大画面で始まるのを待っています';
     if (state.phase !== 'playing' || !cur) return '';
+    if (state.hostAway && state.stage === 'await_spin') return '大画面の接続を待っています';
     if (myTurn) return state.stage === 'spinning' || state.stage === 'await_spin' ? '' : state.stage === 'moving' ? '移動しています' : state.event && state.event.actorId !== myId ? J.statusText(state, myId) : '';
     var who = cur.name + 'さん';
     if (!cur.connected) return who + 'はオフラインです';

@@ -8,6 +8,7 @@
  * 大画面の開発者ツールを使えば理屈のうえでは復号できる。本番では STATE_SECRET を設定すること。
  */
 const crypto = require('crypto');
+const zlib = require('zlib');
 
 const SECRET = process.env.STATE_SECRET || '';
 const keyFor = (hostKey) => crypto.createHash('sha256').update(`jinsei-vault|${SECRET}|${hostKey}`).digest();
@@ -15,7 +16,8 @@ const keyFor = (hostKey) => crypto.createHash('sha256').update(`jinsei-vault|${S
 function seal(state, hostKey) {
   const iv = crypto.randomBytes(12);
   const c = crypto.createCipheriv('aes-256-gcm', keyFor(hostKey), iv);
-  const body = Buffer.concat([c.update(JSON.stringify(state), 'utf8'), c.final()]);
+  // 先頭の1バイトが 1 なら圧縮あり（圧縮を始める前の控えは「{」から始まるので見分けられる）
+  const body = Buffer.concat([c.update(Buffer.concat([Buffer.from([1]), zlib.deflateRawSync(Buffer.from(JSON.stringify(state), 'utf8'))])), c.final()]);
   return Buffer.concat([iv, c.getAuthTag(), body]).toString('base64');
 }
 function open(text, hostKey) {
@@ -24,7 +26,8 @@ function open(text, hostKey) {
     const b = Buffer.from(text, 'base64');
     const d = crypto.createDecipheriv('aes-256-gcm', keyFor(hostKey), b.subarray(0, 12));
     d.setAuthTag(b.subarray(12, 28));
-    return JSON.parse(Buffer.concat([d.update(b.subarray(28)), d.final()]).toString('utf8'));
+    const raw = Buffer.concat([d.update(b.subarray(28)), d.final()]);
+    return JSON.parse((raw[0] === 1 ? zlib.inflateRawSync(raw.subarray(1), { maxOutputLength: 4e6 }) : raw).toString('utf8'));
   } catch (e) {
     return null;
   }

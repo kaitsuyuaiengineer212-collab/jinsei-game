@@ -17,6 +17,7 @@ const { AssetGame } = require('./src/game/assetGame.js');
 const { EstateGame } = require('./src/game/estateGame.js');
 const { loadBoards } = require('./src/game/graphBoard.js');
 const vault = require('./src/game/stateVault.js');
+const { RoomWire } = require('./src/game/roomWire.js');
 
 // 盤面レジストリ（起動時に検証。失敗した盤面は使わず、旧45マスのみで動く）
 const BOARDS = loadBoards();
@@ -31,12 +32,14 @@ if (process.env.FAST) {
 }
 
 const PORT = Number(process.env.PORT) || 3000;
+const VAULT_MS = process.env.FAST ? 30 : 1000;                                  // 大画面に預ける控えを送る間隔
+const HOLD = { beat: process.env.FAST ? 200 : 3000, late: process.env.FAST ? 600 : 7000, max: Number(process.env.HOLD_MS) || (process.env.FAST ? 1500 : 60000) }; // 大画面の確認の間隔・途切れたとみなす時間・待つ上限
 const ROOM_TTL_MS = 12 * 60 * 60 * 1000;
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ'; // I と O を除く
 
 const app = express();
 const server = http.createServer(app);
-const io = new Server(server, { pingInterval: 10000, pingTimeout: 8000 });
+const io = new Server(server, { pingInterval: 10000, pingTimeout: 15000 });
 
 app.disable('x-powered-by');
 const PUB = path.join(__dirname, 'public');
@@ -93,11 +96,12 @@ function newCode() {
 
 function createRoom(code, hostKey, boardId) {
   code = code || newCode();
-  const room = { code, hostKey: hostKey || crypto.randomBytes(16).toString('hex'), conns: new Map(), lastActive: Date.now() };
+  const room = { code, hostKey: hostKey || crypto.randomBytes(16).toString('hex'), conns: new Map(), lastActive: Date.now(), wire: new RoomWire(VAULT_MS), hold: false, holdAt: 0 };
   const board = BOARDS.get(boardId);
   room.life = !!board && board.def.ruleset === 'life';
   const send = (snap) => {
-    io.to(code).emit('state', snap);
+    if (room.hold) snap.hostAway = true;
+    room.wire.state.push(snap, socketsIn(code));
     if (room.life) sendPrivate(room);
   };
   room.game = !board ? new Game(code, send) : room.life ? new (board.def.estate ? EstateGame : board.def.assets ? AssetGame : LifeGame)(code, board, send) : new GraphGame(code, board, send);
@@ -111,10 +115,37 @@ const hostRoomName = (code) => code + ':host';
 function sendPrivate(room) {
   for (const [id, set] of room.conns) {
     const me = room.game.me(id);
-    if (me) for (const sid of set) io.to(sid).emit('me', me);
+    if (me) room.wire.me(id).push(me, [...set].map((sid) => io.sockets.sockets.get(sid)).filter(Boolean));
   }
-  if (io.sockets.adapter.rooms.has(hostRoomName(room.code))) io.to(hostRoomName(room.code)).emit('host:vault', vault.seal(room.game.exportState(), room.hostKey));
+  if (io.sockets.adapter.rooms.has(hostRoomName(room.code))) room.wire.vault(() => sendVault(room), false);
 }
+const sendVault = (room) => io.to(hostRoomName(room.code)).emit('host:vault', vault.seal(room.game.exportState(), room.hostKey));
+const socketsIn = (name) => [...(io.sockets.adapter.rooms.get(name) || [])].map((sid) => io.sockets.sockets.get(sid)).filter(Boolean);
+// 1台だけに、今の状態の全体を送る
+function sendAll(room, socket) {
+  const snap = room.game.snapshot();
+  if (room.hold) snap.hostAway = true;
+  room.wire.state.full(socket, snap);
+  if (!room.life) return;
+  const id = socket.data.role === 'player' ? socket.data.pid : null, me = id && room.game.me(id);
+  if (me) room.wire.me(id).full(socket, me);
+  if (socket.data.role === 'host') sendVault(room);
+}
+
+/*
+ * 大画面が途切れている間は、次のルーレットを待つ（みんなが見ていないうちに進まないように）。
+ * 通信路が開いたまま届かなくなることがあるので、短い確認を送って返事を見る。戻らないときは上限の時間で待つのをやめる。
+ */
+function checkHost(room) {
+  const now = Date.now(), hosts = socketsIn(hostRoomName(room.code));
+  if (room.game.phase !== 'playing') for (const s of hosts) s.beatAt = now; // 確認を送るのは対戦中だけ。始まった直後に「途切れた」とみなさないように
+  const seen = hosts.some((s) => !s.wire || now - s.beatAt < HOLD.late), playing = room.game.phase === 'playing';
+  if (seen || !playing) room.holdAt = 0; else if (!room.holdAt) room.holdAt = now;
+  const hold = !!room.holdAt && now - room.holdAt < HOLD.max;
+  if (hold !== room.hold) { room.hold = hold; room.game.emit(); }
+  if (playing) for (const s of hosts) if (s.wire) s.timeout(HOLD.late).emit('beat', (err) => { if (err) return; s.beatAt = Date.now(); if (room.hold) checkHost(room); });
+}
+setInterval(() => { for (const room of rooms.values()) checkHost(room); }, HOLD.beat).unref();
 // 参加者の端末が持つ pid は「本人の証明」なので、第2版では公開しない。全員に見せるIDは別に作る
 const playerIdOf = (room, pid) => (room.life ? 'p' + crypto.createHmac('sha256', room.hostKey).update(pid).digest('hex').slice(0, 20) : pid);
 
@@ -124,7 +155,7 @@ setInterval(() => {
   const now = Date.now();
   for (const [code, room] of rooms) {
     if (now - room.lastActive > ROOM_TTL_MS) {
-      room.game.clearTimer();
+      room.game.clearTimer(); room.wire.close();
       io.in(code).disconnectSockets(true);
       rooms.delete(code);
     }
@@ -153,6 +184,8 @@ function detachPlayer(socket) {
 }
 
 io.on('connection', (socket) => {
+  if (socket.handshake.auth && socket.handshake.auth.delta) socket.wire = new Map(); // 差だけを受け取れる画面。内容ごとに、最後に送った番号を持つ
+  socket.beatAt = Date.now();
   socket.data = { role: null, code: null, pid: null };
 
   const hostRoom = () => {
@@ -177,8 +210,7 @@ io.on('connection', (socket) => {
     socket.data = { role: 'host', code: room.code, pid: null };
     socket.join([room.code, hostRoomName(room.code)]);
     reply(ack, { ok: true, code: room.code, hostKey: room.hostKey, boardId: room.boardId });
-    socket.emit('state', room.game.snapshot());
-    if (room.life) sendPrivate(room);
+    sendAll(room, socket);
   });
 
   socket.on('host:attach', (d, ack) => {
@@ -186,6 +218,7 @@ io.on('connection', (socket) => {
     const code = normCode(d.code);
     let room = rooms.get(code);
     let restored = false;
+    if (!room && d.light) return reply(ack, { ok: false, need: true }); // 控えは、必要なときだけ送ってもらう
     if (!room) {
       // サーバーが再起動してルームが消えた場合：同じコード・同じ hostKey でルームを作り直し、
       // 大画面が持っていた最後の状態からゲームを復元する
@@ -208,8 +241,9 @@ io.on('connection', (socket) => {
     socket.data = { role: 'host', code: room.code, pid: null };
     socket.join([room.code, hostRoomName(room.code)]);
     reply(ack, { ok: true, code: room.code, restored, boardId: room.boardId });
-    socket.emit('state', room.game.snapshot());
-    if (room.life) sendPrivate(room);
+    socket.beatAt = Date.now();
+    sendAll(room, socket);
+    checkHost(room);
   });
 
   socket.on('host:start', () => { const r = hostRoom(); if (r) r.game.start(); });
@@ -235,6 +269,7 @@ io.on('connection', (socket) => {
       r.conns.delete(d.pid);
     }
     r.game.removePlayer(d.pid);
+    r.wire.forget(d.pid);
   });
 
   // ----- プレイヤー -----
@@ -258,17 +293,26 @@ io.on('connection', (socket) => {
     room.game.emit();
   });
 
-  socket.on('player:spin', (d) => { const r = playerRoom(); if (r) r.game.doSpin(socket.data.pid, false, askOf(d)); });
+  socket.on('player:spin', (d) => { const r = playerRoom(); if (r && r.hold) sendAll(r, socket); else if (r) r.game.doSpin(socket.data.pid, false, askOf(d)); });
   socket.on('player:card', (d) => { const r = playerRoom(); if (r && r.life && d && typeof d.iid === 'string') r.game.useCard(socket.data.pid, d.iid, typeof d.target === 'string' ? d.target : null); });
   socket.on('player:ack', (d) => { const r = playerRoom(); if (r) r.game.ack(socket.data.pid, false, evId(d)); });
   socket.on('player:choose', (d) => { const r = playerRoom(); if (r && d) r.game.choose(socket.data.pid, false, d.key, evId(d)); });
 
-  socket.on('disconnect', () => detachPlayer(socket));
+  // 番号がつながらなかったときの取り直し
+  socket.on('sync', () => { const r = socket.data.role && rooms.get(socket.data.code); if (r && (socket.data.role === 'host' || r.game.players.has(socket.data.pid))) sendAll(r, socket); });
+  socket.on('disconnect', () => {
+    const r = socket.data.role === 'host' && rooms.get(socket.data.code);
+    detachPlayer(socket);
+    if (r) checkHost(r);
+  });
 });
 
 if (!vault.hasSecret && process.env.NODE_ENV === 'production') console.warn('STATE_SECRET が未設定です。手札を含む控えの暗号鍵が弱くなるため、環境変数に長いランダム文字列を設定してください');
 server.listen(PORT, () => {
   console.log(`🎲 人生ゲーム サーバー起動: http://localhost:${PORT}${process.env.FAST ? '  (FAST)' : ''}`);
 });
+
+// 更新などで止められるときは、まだ送っていない控えを大画面に渡してから終わる
+process.on('SIGTERM', () => { for (const room of rooms.values()) room.wire.flush(); setTimeout(() => process.exit(0), 200); });
 
 module.exports = { app, server, rooms };

@@ -161,6 +161,22 @@
     probe(function () { ok = true; });
     setTimeout(function () { if (!ok && document.visibilityState === 'visible') relink(socket); }, 2000);
   }
+  // 変わったところだけ届く通信を、これまでどおりの「状態」に組み立てて渡す。番号が飛んだら全体を取り直す
+  function wire(socket) {
+    var have = {}, asked = false;
+    ['state', 'me'].forEach(function (ch) {
+      socket.on(ch + '+', function (m) {
+        if ('f' in m) { have[ch] = { s: m.s, v: m.f }; asked = false; }
+        else if (!have[ch] || have[ch].s !== m.b) { if (!asked) { asked = true; socket.emit('sync'); } return; }
+        else have[ch] = { s: m.s, v: JGDelta.apply(have[ch].v, m.p) };
+        var v = JSON.parse(JSON.stringify(have[ch].v)); // 画面側で書き換えても、次の組み立てに影響しないように
+        socket.listeners(ch).forEach(function (fn) { fn(v); });
+      });
+    });
+    socket.on('disconnect', function () { have = {}; asked = false; });
+    socket.on('beat', function (ok) { if (typeof ok === 'function') ok(); }); // 大画面がつながっているかの確認への返事
+    return socket;
+  }
   function remember(room, name) { store.set('jg_joined', room); store.set('jg_name', name); store.set('jg_joined_at', String(Date.now())); }
 
   // ---------- ルーレット ----------
@@ -435,7 +451,7 @@
   window.JG = {
     B: B, h: h, s: s, clear: clear, $: $,
     money: money, delta: delta, setCurrency: setCurrency, usd: function () { return !!cur; }, initial: initial, findPlayer: findPlayer, jobText: jobText, badges: badges,
-    statusText: statusText, randomId: randomId, store: store, onReturn: onReturn, relink: relink, revive: revive, remember: remember,
+    statusText: statusText, randomId: randomId, store: store, onReturn: onReturn, relink: relink, wire: wire, revive: revive, remember: remember,
     Wheel: Wheel, wheelTarget: wheelTarget, hashOffset: hashOffset, mod: mod,
     Sfx: Sfx, confetti: confetti, car: car, carKey: carKey, shade: shade
   };

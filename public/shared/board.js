@@ -21,13 +21,13 @@
     resultHoldMs: 1000,    // 止まってから次の場面に進むまで（ms）。サーバーは spinMs + resultHoldMs 待つ
     stepMs: 380,           // 1マス進む時間（ms）
     autoEventMs: 2200,     // 進む／戻るマスのイベントが自動で進むまで（ms）
-    maxPlayers: 8,
+    maxPlayers: 10,
     nameMax: 12,
     goalBonus: [50, 30, 20], // 1着・2着・3着
     goalBonusRest: 10,       // 4着以降
     houseCost: 60,
     houseSell: 120,
-    playerColors: ['#ff5c8a', '#3ec7ff', '#ffd23f', '#5ce07a', '#b98bff', '#ff9a3c', '#2ee6c9', '#f472b6'],
+    playerColors: ['#ff5c8a', '#3ec7ff', '#ffd23f', '#5ce07a', '#b98bff', '#ff9a3c', '#2ee6c9', '#f472b6', '#5b74e8', '#b5835a'],
     wheelColors: ['#d9503a', '#ec8b33', '#f2b830', '#93b83c', '#3f9a5f', '#2c8f8c', '#3a7fb5', '#4c62ab', '#8a589f', '#c94f7c']
   };
 

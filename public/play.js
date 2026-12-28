@@ -11,7 +11,7 @@
   if (!pid || !/^[a-f0-9]{16,}$/.test(pid)) { pid = J.randomId(12); J.store.set('jg_pid', pid); }
 
   // 通信方式は Socket.IO の既定（HTTPで接続 → 使えればWebSocketへ）。モバイル回線でもつながりやすい
-  var socket = io({ reconnectionDelayMax: 4000 });
+  var socket = J.wire(io({ reconnectionDelayMax: 4000, auth: { delta: 1 } }));
   var joined = null;    // 参加中のルームコード
   var state = null, first = true;
   var wheel = new J.Wheel($('#wheelBox'));
@@ -127,7 +127,7 @@
 
   // ---------- 操作 ----------
   function canSpin() {
-    return !!state && state.phase === 'playing' && state.currentId === pid && state.stage === 'await_spin';
+    return !!state && state.phase === 'playing' && state.currentId === pid && state.stage === 'await_spin' && !state.hostAway;
   }
   function spin() {
     if (!canSpin()) return;
@@ -173,7 +173,7 @@
     mm.className = 'me-money' + (me.money < 0 ? ' minus' : '');
 
     var st = $('#status');
-    st.textContent = J.statusText(state, pid);
+    st.textContent = state.hostAway && state.stage === 'await_spin' ? '大画面の接続を待っています' : J.statusText(state, pid);
     st.classList.toggle('turn', canSpin());
 
     // ルーレット

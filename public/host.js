@@ -6,7 +6,7 @@
 
   // 通信方式は Socket.IO の既定（まずHTTPでつなぎ、使えればWebSocketに切り替える）。
   // モバイル回線やテザリングでWebSocketが通りにくい環境でもつながる。
-  var socket = io({ reconnectionDelayMax: 4000 });
+  var socket = J.wire(io({ reconnectionDelayMax: 4000, auth: { delta: 1 } }));
   var code = new URLSearchParams(location.search).get('room');
   code = code ? code.toUpperCase() : null;
   var state = null, prev = null, first = true;
@@ -34,10 +34,12 @@
       // サーバーが再起動していたら、この画面が持っている最後の状態から復元してもらう
       var snap = state;
       if (!snap) { try { snap = JSON.parse(J.store.get('jg_snap_' + code) || 'null'); } catch (e) { snap = null; } }
-      socket.emit('host:attach', { code: code, hostKey: key, snapshot: snap }, function (res) {
+      var ask = { code: code, hostKey: key }, attached = function (res) {
         if (res && res.ok && res.boardId && res.boardId !== 'classic-45') { location.replace('/host3d?room=' + code); return; }
         if (res && res.ok) setupJoin(); else create();
-      });
+      };
+      // ふだんは名乗るだけ。サーバーが再起動していたときだけ、続きから始めるための状態を送る
+      socket.emit('host:attach', Object.assign({ light: 1 }, ask), function (res) { if (res && res.need) socket.emit('host:attach', Object.assign({ snapshot: snap }, ask), attached); else attached(res); });
     } else create();
   });
   socket.on('disconnect', function () { $('#banner').textContent = '再接続中…'; });

@@ -294,6 +294,7 @@ export class BoardView3D {
         if (n === 1) { /* 1台だけならマスの中央 */ }
         else if (n === 2) { a = k ? 0.21 : -0.21; }
         else if (n <= 4) { a = (k % 2 ? 0.21 : -0.21); b = (k < 2 ? 0.3 : -0.3); s = 0.92; }
+        else if (n > 8) { a = (k % 2 ? 0.2 : -0.2); b = 0.7 - Math.floor(k / 2) * 0.35; s = 0.6; }
         else if (n > 4) { a = (k % 2 ? 0.2 : -0.2); b = 0.66 - Math.floor(k / 2) * 0.44; s = 0.72; }
         c.slot = { x: rx * a + fx * b, z: rz * a + fz * b, s };
       });

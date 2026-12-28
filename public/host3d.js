@@ -5,7 +5,7 @@
   var BOARDS = ['kamakura-86-v4', 'kamakura-82-v3', 'kamakura-72-v2', 'kamakura-72-v1']; // 先頭が標準
   var params = new URLSearchParams(location.search);
   var wantBoard = BOARDS.indexOf(params.get('board')) >= 0 ? params.get('board') : BOARDS[0]; // 新しく作る部屋の盤面（旧盤面は ?board=kamakura-72-v2 など）
-  var socket = io({ reconnectionDelayMax: 4000 });
+  var socket = J.wire(io({ reconnectionDelayMax: 4000, auth: { delta: 1 } }));
   var code = params.get('room');
   code = code ? code.toUpperCase() : null;
   var state = null, prev = null, first = true;
@@ -117,14 +117,18 @@
     if (code && key) {
       var snap = state;
       if (!snap) { try { snap = JSON.parse(J.store.get('jg_snap_' + code) || 'null'); } catch (e) { snap = null; } }
-      socket.emit('host:attach', { code: code, hostKey: key, snapshot: snap, vault: J.store.get('jg_vault_' + code), board: (snap && snap.boardId) || wantBoard }, function (res) {
-        if (res && res.ok) {
-          if (BOARDS.indexOf(res.boardId) < 0) { location.replace('/host?room=' + code); return; }
-          load(res.boardId);
-          setupJoin();
-        } else create();
+      var ask = { code: code, hostKey: key, board: (snap && snap.boardId) || wantBoard }, sent = code;
+      // ふだんは名乗るだけ。サーバーが再起動していたときだけ、続きから始めるための控えを送る
+      socket.emit('host:attach', Object.assign({ light: 1 }, ask), function (res) {
+        if (res && res.need) socket.emit('host:attach', Object.assign({ snapshot: snap, vault: J.store.get('jg_vault_' + sent) }, ask), attached); else attached(res);
       });
     } else create();
+    function attached(res) {
+      if (!res || !res.ok) { create(); return; }
+      if (BOARDS.indexOf(res.boardId) < 0) { location.replace('/host?room=' + code); return; }
+      load(res.boardId);
+      setupJoin();
+    }
   });
   // 手札などを含む控え（中身はサーバーだけが読める暗号文）。サーバーが再起動したときに返す
   socket.on('host:vault', function (v) { if (code && typeof v === 'string') J.store.set('jg_vault_' + code, v); });
@@ -450,7 +454,7 @@
     box.hidden = false;
     var n = state.ranking.length, step = 0.9;
     box.appendChild(h('h1', null, '鎌倉駅に到着！ 結果発表'));
-    var list = h('div', { class: 'rank-list' + (state.ranking.length > 5 ? ' many' : '') });
+    var list = h('div', { class: 'rank-list' + (n > 5 ? ' many' : '') + (n > 8 ? ' full' : '') });
     state.ranking.forEach(function (r) {
       var delay = (n - r.rank) * step + 0.6;
       list.appendChild(h('div', { class: 'rank-row r' + r.rank, style: { animationDelay: delay + 's' } },

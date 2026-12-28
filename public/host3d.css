@@ -217,3 +217,11 @@ body.k3d .roulette-title { color: #fff; }
 /* 住まい・査定（86マス版） */
 .k3d-event .apr { font-size: 2vh; } .k3d-event .apr-v { font-size: 2.1vh; margin-top: 1vh; } .k3d-event .pay-t table { font-size: 1.95vh; }
 .ev-tall .k3d-event { top: 11vh; }
+
+/* 9〜10人：結果が1画面に収まるように間を詰める */
+.result:has(.rank-list.full) h1 { font-size: 4.8vh; margin-bottom: 1.4vh; }
+.result:has(.rank-list.full) .again { margin-top: 1.5vh; font-size: 2.7vh; padding: 0.9vh 3.4vw; }
+.rank-list.full { gap: 0.45vh; }
+.rank-list.full .rank-row { padding: 0.15vh 2vw; }
+.rank-list.full .pcar { width: 8vh; height: 4.8vh; }
+.rank-list.full .nm { font-size: 2.5vh; line-height: 1.15; } .rank-list.full .nm small { font-size: 1.6vh; }
