@@ -37,14 +37,14 @@ const act = (c) => { // 自分の番なら動く
   ok(true, '差を作って当てると元どおりになり、前の状態は書き換えない（2万通り）');
   const port = await freePort(), url = 'http://127.0.0.1:' + port; let srv = await serve(port);
   try {
-    // 15人で最後まで：差で受け取る人と、全体で受け取る人を混ぜる
+    // 20人で最後まで：差で受け取る人と、全体で受け取る人を混ぜる
     const h = await open(url, true), R = await h.ask('host:create', { board: 'kamakura-86-v4' }), P = [];
-    for (let i = 0; i < 15; i++) { const c = await open(url, i !== 14); c.pid = crypto.randomBytes(12).toString('hex'); const r = await c.ask('player:join', { code: R.code, pid: c.pid, name: '人' + (i + 1) }); assert(r.ok); c.id = r.playerId; P.push(c); }
-    const x = await open(url, true); ok(!(await x.ask('player:join', { code: R.code, pid: crypto.randomBytes(12).toString('hex'), name: '16人目' })).ok, '15人まで参加でき、16人目は入れない'); x.s.close();
-    ok(new Set(P[0].state.players.map((p) => p.color)).size === 15, '15人の車の色がすべて違う');
-    const old = P[14], base = [h, ...P].map((c) => c.all.length); for (const c of P) c.on = () => act(c);
-    await wait(900); h.s.emit('host:start'); ok(await until(() => h.state.phase === 'over', 60000), '15人で最後まで遊べる'); ok(!h.all.some((v) => v.hostAway), 'ロビーで待ったあとに始めても、つながっている間は待機にならない');
-    await wait(150); const A = old.all.slice(base[15]).map((v) => JSON.stringify(sort(v))), B = P[0].all.slice(base[1]).map((v) => JSON.stringify(sort(v))), H = h.all.slice(base[0]).map((v) => JSON.stringify(sort(v)));
+    for (let i = 0; i < 20; i++) { const c = await open(url, i !== 19); c.pid = crypto.randomBytes(12).toString('hex'); const r = await c.ask('player:join', { code: R.code, pid: c.pid, name: '人' + (i + 1) }); assert(r.ok); c.id = r.playerId; P.push(c); }
+    const x = await open(url, true); ok(!(await x.ask('player:join', { code: R.code, pid: crypto.randomBytes(12).toString('hex'), name: '21人目' })).ok, '20人まで参加でき、21人目は入れない'); x.s.close();
+    ok(new Set(P[0].state.players.map((p) => p.color)).size === 20, '20人の車の色がすべて違う');
+    const old = P[19], base = [h, ...P].map((c) => c.all.length); for (const c of P) c.on = () => act(c);
+    await wait(900); h.s.emit('host:start'); ok(await until(() => h.state.phase === 'over', 120000), '20人で最後まで遊べる'); ok(!h.all.some((v) => v.hostAway), 'ロビーで待ったあとに始めても、つながっている間は待機にならない');
+    await wait(150); const A = old.all.slice(base[20]).map((v) => JSON.stringify(sort(v))), B = P[0].all.slice(base[1]).map((v) => JSON.stringify(sort(v))), H = h.all.slice(base[0]).map((v) => JSON.stringify(sort(v)));
     ok(A.length > 500 && A.join() === B.join() && A.join() === H.join(), `差で組み立てた状態が、全体で送った状態と ${A.length} 回すべて一致する`);
     ok(P.every((c) => !c.syncs) && h.syncs === 0, '取り直しは一度も起きない');
     ok(P[0].bytes < old.bytes / 12, `スマホ1台の受信量 ${(old.bytes / 1e6).toFixed(1)}MB → ${(P[0].bytes / 1e6).toFixed(2)}MB`); console.log(`    大画面 ${(h.bytes / 1e6).toFixed(2)}MB（控え ${h.vaults} 通）`);

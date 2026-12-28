@@ -178,3 +178,8 @@ body.host { height: 100vh; overflow: hidden; }
 .rank-list.many .rank-row { padding: 0.35vh 2vw; border-radius: 1.4vh; }
 .rank-list.many .pcar { width: 9vh; height: 5.4vh; }
 .rank-list.many .rk { font-size: 3.4vh; } .rank-list.many .nm { font-size: 2.7vh; line-height: 1.25; } .rank-list.many .nm small { font-size: 1.7vh; } .rank-list.many .mn { font-size: 3.2vh; }
+
+/* 11人以上のロビーと、9人以上の結果（45マス版） */
+body:not(.k3d) .lobby.crowd .chips { gap: 0.8vh; margin-bottom: 2vh; } body:not(.k3d) .lobby.crowd .chip { padding: 0.3vh 0.8vh; font-size: 2vh; }
+body:not(.k3d) .lobby.crowd .chip .pcar { width: 6vh; height: 3.6vh; } body:not(.k3d) .lobby.crowd .lobby-right h1 { font-size: 4.6vh; }
+body:not(.k3d) .rank-list.two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 92vw; gap: 0.6vh 1.2vw; } body:not(.k3d) .rank-list.two .rank-row { min-width: 0; margin: 0; padding: 0.4vh 1vw; }

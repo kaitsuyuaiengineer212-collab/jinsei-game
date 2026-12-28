@@ -107,8 +107,8 @@
   // 同じマスに何台いるかで、車の大きさと並べ方を変える
   var CAR_W = 7.4, CAR_H = 4.44; // cqw
   function carLayout(k, n) {
-    var sc = n <= 1 ? 1 : n === 2 ? 0.64 : n <= 4 ? 0.6 : 0.47;
-    var cols = n <= 1 ? 1 : 2, rows = Math.ceil(n / cols);
+    var sc = n <= 1 ? 1 : n === 2 ? 0.64 : n <= 4 ? 0.6 : n <= 8 ? 0.47 : n <= 12 ? 0.33 : 0.25;
+    var cols = n <= 1 ? 1 : n <= 8 ? 2 : n <= 12 ? 3 : 4, rows = Math.ceil(n / cols);
     var col = k % cols, row = Math.floor(k / cols);
     return {
       s: sc,
@@ -174,6 +174,7 @@
     $('#lobby').hidden = !show;
     if (!show) return;
     var chips = J.clear($('#chips'));
+    $('#lobby').classList.toggle('crowd', state.players.length > 10);
     if (!state.players.length) chips.appendChild(h('div', { class: 'empty' }, '参加を待っています…'));
     state.players.forEach(function (p) {
       chips.appendChild(h('div', { class: 'chip' + (p.connected ? '' : ' offline') },
@@ -283,7 +284,7 @@
     box.hidden = false;
     var n = state.ranking.length, step = 0.9;
     box.appendChild(h('h1', null, '🏆 結果発表 🏆'));
-    var list = h('div', { class: 'rank-list' + (state.ranking.length > 5 ? ' many' : '') });
+    var list = h('div', { class: 'rank-list' + (state.ranking.length > 5 ? ' many' : '') + (state.ranking.length > 8 ? ' two' : '') });
     state.ranking.forEach(function (r) {
       var delay = (n - r.rank) * step + 0.6;
       list.appendChild(h('div', { class: 'rank-row r' + r.rank, style: { animationDelay: delay + 's' } },

@@ -270,17 +270,18 @@ test('旧82マスの部屋は旧ルールのまま：固定の売値で精算し
   const n4 = wire(new EstateGame('TEST', board, () => {}), 3); assert.strictEqual(n4.importState(g.exportState()), false, '旧盤面の控えは混ざらない');
 });
 
-test('15人：色は全員ちがい、16人目は断る。11人以上だけ演出が短くなり、減れば元に戻る', () => {
+test('20人：色は全員ちがい、21人目は断る。演出は11人以上・16人以上の2段階で短くなり、減れば元に戻る', () => {
   const g = make('ABCDEFGHIJ'.split('')), slow = JSON.stringify(g.timing); assert.strictEqual(slow, JSON.stringify({ spinMs: CONFIG.spinMs, stepMs: CONFIG.stepMs, resultHoldMs: CONFIG.resultHoldMs }));
-  const h = make('ABCDEFGHIJKLMNO'.split('')); assert.strictEqual(new Set([...h.players.values()].map((p) => p.color)).size, 15); assert(!h.addPlayer('player_16_xx', 'P').ok);
+  const h = make('ABCDEFGHIJKLMNOPQRST'.split('')); assert.strictEqual(new Set([...h.players.values()].map((p) => p.color)).size, 20); assert(!h.addPlayer('player_21_xx', 'U').ok); const t20 = h.timing;
   assert(h.timing.spinMs < CONFIG.spinMs && h.timing.stepMs < CONFIG.stepMs && h.timing.resultHoldMs < CONFIG.resultHoldMs); assert.deepStrictEqual(h.snapshot().timing, h.timing);
+  for (const id of h.order.slice(15)) h.removePlayer(id); assert(h.timing.spinMs > t20.spinMs && h.timing.stepMs > t20.stepMs && h.timing.spinMs === 2800); // 15人は今までと同じ
   for (const id of h.order.slice(10)) h.removePlayer(id); assert.strictEqual(JSON.stringify(h.timing), slow);
 });
-console.log('— 通しプレイ（1〜15人 × 60ゲーム） —');
+console.log('— 通しプレイ（1〜20人 × 60ゲーム） —');
 test('最後まで進み、金額は整数・在庫は重複なし・精算は内訳と一致。本人以外に内訳を出さない', () => {
   let kinds = new Set(), done = 0;
   for (let s = 1; s <= 60; s++) {
-    const N = 1 + (s % 15), g = make('ABCDEFGHIJKLMNO'.slice(0, N).split(''), s), r = seeded(s * 77); let k = 0;
+    const N = 1 + (s % 20), g = make('ABCDEFGHIJKLMNOPQRST'.slice(0, N).split(''), s), r = seeded(s * 77); let k = 0;
     if (s % 3 === 0) for (const p of g.P) p.money = 40000;
     while (g.phase === 'playing') {
       if (++k > 1200 * Math.max(8, N)) throw new Error('終わらない ' + g.stage);

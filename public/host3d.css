@@ -294,3 +294,9 @@ body.k3d .lobby.crowd .chips { margin-bottom: 1.8vh; }
   body.k3d .lobby.crowd .qr-big { width: min(17vh, 60vw); height: min(17vh, 60vw); }
   body.k3d .lobby.crowd .chips.many .chip { font-size: 1.45vh; gap: 0.5vh; padding: 0.3vh 0.5vh; } body.k3d .lobby.crowd .chips.many .pcar { width: 3.8vh; height: 2.4vh; } body.k3d .lobby.crowd .chips.many .chip button { width: 44px; height: 44px; }
 }
+
+/* 16〜20人 */
+.rank-list.x20 { gap: 0.4vh 1.2vw; } .rank-list.x20 .rank-row { min-height: 0; padding: 0.2vh 1vw; } .rank-list.x20 .pcar { width: 5vh; height: 3.1vh; }
+.rank-list.x20 .nm { line-height: 1.1; } .rank-list.x20 .bd { line-height: 1.2; }
+body.k3d .lobby.full .chips.many { gap: 0.6vh; } body.k3d .lobby.full .chips.many .chip { padding: 0.15vh 0.6vh; font-size: 1.75vh; }
+.k3d-overlay.crowd .k3d-tag.pack:not(.active) { max-width: 3.7vh; padding: 0.1vh 0.35vh; text-overflow: clip; border-width: 0.15vh; }

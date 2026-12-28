@@ -21,15 +21,20 @@
     resultHoldMs: 1000,    // 止まってから次の場面に進むまで（ms）。サーバーは spinMs + resultHoldMs 待つ
     stepMs: 380,           // 1マス進む時間（ms）
     autoEventMs: 2200,     // 進む／戻るマスのイベントが自動で進むまで（ms）
-    maxPlayers: 15,
-    crowd: { over: 10, spinMs: 2800, resultHoldMs: 700, stepMs: 270 }, // 11人以上：待ち時間が延びすぎないように、ルーレットと移動だけ短くする（10人までは上の値のまま）
+    maxPlayers: 20,
+    // 待ち時間が延びすぎないように、人数が多いときはルーレットと移動だけ短くする（10人までは上の値のまま）
+    crowd: [
+      { over: 15, spinMs: 2200, resultHoldMs: 600, stepMs: 220 }, // 16人以上
+      { over: 10, spinMs: 2800, resultHoldMs: 700, stepMs: 270 }  // 11〜15人
+    ],
     nameMax: 12,
     goalBonus: [50, 30, 20], // 1着・2着・3着
     goalBonusRest: 10,       // 4着以降
     houseCost: 60,
     houseSell: 120,
     playerColors: ['#ff5c8a', '#3ec7ff', '#ffd23f', '#5ce07a', '#b98bff', '#ff9a3c', '#2ee6c9', '#f472b6', '#5b74e8', '#b5835a',
-      '#e2412e', '#3c9a4e', '#f1ecf4', '#c04bd8', '#1f9a9a'],
+      '#e2412e', '#3c9a4e', '#f1ecf4', '#c04bd8', '#1f9a9a',
+      '#c3f52a', '#d2b4c3', '#a173a1', '#a89d1e', '#8296ac'],
     wheelColors: ['#d9503a', '#ec8b33', '#f2b830', '#93b83c', '#3f9a5f', '#2c8f8c', '#3a7fb5', '#4c62ab', '#8a589f', '#c94f7c']
   };
 

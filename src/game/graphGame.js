@@ -78,8 +78,8 @@ class GraphGame {
   }
   // 演出の長さ。人数が多いときだけ短くする。画面にも同じ値を渡す（snapshot の timing）
   get timing() {
-    const { spinMs, stepMs, resultHoldMs, crowd: C } = CONFIG;
-    if (this.players.size <= C.over) return { spinMs, stepMs, resultHoldMs };
+    const { spinMs, stepMs, resultHoldMs, crowd } = CONFIG, C = crowd.find((c) => this.players.size > c.over);
+    if (!C) return { spinMs, stepMs, resultHoldMs };
     return { spinMs: Math.min(spinMs, C.spinMs), stepMs: Math.min(stepMs, C.stepMs), resultHoldMs: Math.min(resultHoldMs, C.resultHoldMs) };
   }
   get current() { return this.players.get(this.currentId) || null; }

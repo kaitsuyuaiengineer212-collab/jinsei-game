@@ -300,10 +300,12 @@ export class BoardView3D {
         if (n === 1) { /* 1台だけならマスの中央 */ }
         else if (n === 2) { a = k ? 0.21 : -0.21; }
         else if (n <= 4) { a = (k % 2 ? 0.21 : -0.21); b = (k < 2 ? 0.3 : -0.3); s = 0.92; }
+        else if (n > 15) { const row = Math.floor(k / 4), last = Math.min(4, n - row * 4); a = (k % 4 - (last - 1) / 2) * 0.24; b = 0.7 - row * 0.35; s = 0.43; } // 16〜20台：4列×5段
         else if (n > 10) { const row = Math.floor(k / 3), last = n - row * 3; a = last >= 3 ? (k % 3 - 1) * 0.3 : last === 2 ? (k % 3 ? 0.17 : -0.17) : 0; b = 0.7 - row * 0.35; s = 0.52; } // 11〜15台：3列×5段
         else if (n > 8) { a = (k % 2 ? 0.2 : -0.2); b = 0.7 - Math.floor(k / 2) * 0.35; s = 0.6; }
         else if (n > 4) { a = (k % 2 ? 0.2 : -0.2); b = 0.66 - Math.floor(k / 2) * 0.44; s = 0.72; }
         c.slot = { x: rx * a + fx * b, z: rz * a + fz * b, s };
+        c.tag.classList.toggle('pack', n > 15); // 16台以上が同じマスにいる間は、番の人以外の名札を先頭2文字ほどにする
       });
     }
   }

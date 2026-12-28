@@ -273,7 +273,7 @@
     $('#hudPlayers').classList.toggle('collapsed', !playersOpen);
     $('#log').hidden = !playersOpen;
     $('#btnPlayers').textContent = playersOpen ? '👥 全員・ログ ▴' : '👥 全員 ▾';
-    box.classList.toggle('two', state.players.length > 10);
+    box.classList.toggle('two', state.players.length > 10); box.classList.toggle('x20', state.players.length > 15);
     state.players.forEach(function (p) {
       var name = h('div', { class: 'pname' }, p.name,
         p.goaled ? h('span', { class: 'tag goal' }, '🏁' + p.finishOrder + '着') : null,
@@ -295,7 +295,7 @@
     $('#lobby').hidden = !show;
     if (!show) return;
     var chips = J.clear($('#chips'));
-    chips.classList.toggle('many', state.players.length > 4); $('#lobby').classList.toggle('crowd', state.players.length > 10);
+    chips.classList.toggle('many', state.players.length > 4); $('#lobby').classList.toggle('crowd', state.players.length > 10); $('#lobby').classList.toggle('full', state.players.length > 15);
     if (!state.players.length) chips.appendChild(h('div', { class: 'empty' }, '参加を待っています…'));
     state.players.forEach(function (p) {
       chips.appendChild(h('div', { class: 'chip' + (p.connected ? '' : ' offline') },
@@ -530,9 +530,9 @@
     resultKey = key;
     J.clear(box);
     box.hidden = false;
-    var n = state.ranking.length, step = n > 10 ? 0.6 : 0.9;
+    var n = state.ranking.length, step = n > 15 ? 0.45 : n > 10 ? 0.6 : 0.9;
     box.appendChild(h('h1', null, '鎌倉駅に到着！ 結果発表'));
-    var list = h('div', { class: 'rank-list' + (n > 5 ? ' many' : '') + (n > 8 ? ' full' : '') + (n > 10 ? ' two' : '') });
+    var list = h('div', { class: 'rank-list' + (n > 5 ? ' many' : '') + (n > 8 ? ' full' : '') + (n > 10 ? ' two' : '') + (n > 15 ? ' x20' : '') });
     if (n > 10) list.style.setProperty('--rows', Math.ceil(n / 2)); // 11人以上は、左右2列（左が上位）
     state.ranking.forEach(function (r) {
       var delay = (n - r.rank) * step + 0.6;

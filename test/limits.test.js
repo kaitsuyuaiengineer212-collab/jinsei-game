@@ -20,12 +20,12 @@ const pid = () => crypto.randomBytes(12).toString('hex'), codeOf = (i) => 'Q' + 
 (async () => {
   try {
     const sv = await serve({}), h = await open(sv, '10.0.0.1'), room = await h.ask('host:create', { board: 'kamakura-86-v4' });
-    const ten = await Promise.all([...Array(10)].map(() => open(sv, '10.0.0.2')));
-    // サーバー再起動の直後のまね：10人が、まだ無い部屋へ3秒ごとに入り直す（2分ぶんの40回）
+    const ten = await Promise.all([...Array(20)].map(() => open(sv, '10.0.0.2')));
+    // サーバー再起動の直後のまね：20人が、まだ無い部屋へ3秒ごとに入り直す（2分ぶんの40回）
     const lost = room.code === 'ZZZZ' ? 'YYYY' : 'ZZZZ';
     for (let k = 0; k < 40; k++) await Promise.all(ten.map((s) => s.ask('player:join', { code: lost, pid: pid(), name: 'x' })));
     const joined = await Promise.all(ten.map((s, i) => s.ask('player:join', { code: room.code, pid: pid(), name: 'ひと' + i })));
-    ok(joined.every((r) => r.ok), '同じWi-Fiの10人が同じコードで400回入り直しても止められず、全員参加できる');
+    ok(joined.every((r) => r.ok), '同じWi-Fiの20人が同じコードで800回入り直しても止められず、全員参加できる');
 
     const g = await open(sv, '10.0.0.3'), out = []; for (let i = 0; i < 40; i++) { const c = codeOf(i); if (c !== room.code) out.push(await g.ask('player:join', { code: c, pid: pid(), name: 'x' })); }
     ok(out.slice(0, 30).every((r) => r.reason === 'no_room') && out.slice(30).every((r) => r.reason === 'wait'), 'コードの総当たりは、1分に30種類で止まる');

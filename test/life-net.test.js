@@ -1,7 +1,7 @@
 'use strict';
 /*
  * 人生ルール（第2版の72マス・ドル資産の82マス・住まいと家族の86マス）の通信テスト（実際の Socket.IO 接続。FAST で早送り）
- *   1/2/4/8/15人の同時進行、手札と本人証明の秘匿、連打、他人の操作、ホスト代理、切断と復帰、
+ *   1/2/4/8/20人の同時進行、手札と本人証明の秘匿、連打、他人の操作、ホスト代理、切断と復帰、
  *   サーバー再起動からの復元、外す、リセットを確かめる。
  *   node test/life-net.test.js
  */
@@ -23,7 +23,12 @@ async function serve(port) {
   await new Promise((r) => p.stdout.on('data', (d) => { if (String(d).includes('起動')) r(); }));
   return p;
 }
-const connect = (url) => new Promise((r, j) => { const s = io(url, { transports: ['websocket'], forceNew: true, reconnection: false }); s.once('connect', () => r(s)); s.once('connect_error', j); });
+process.on('exit', () => { for (const s of servers) s.kill(); }); // 途中で失敗しても、サーバーを残さない
+// light：本物のスマホと同じく、変わった分だけを受け取って組み立てる（部品の正しさは wire.test.js で確かめる）
+const { apply } = require('../public/shared/delta.js');
+const connect = (url, light) => new Promise((r, j) => { const s = io(url, { transports: ['websocket'], forceNew: true, reconnection: false, auth: light ? { delta: 1 } : {} });
+  if (light) for (const ch of ['state', 'me']) { let have = null; s.on(ch + '+', (m) => { if (!('f' in m) && (!have || have.s !== m.b)) { s.emit('sync'); return; } have = { s: m.s, v: 'f' in m ? m.f : apply(have.v, m.p) }; for (const f of s.listeners(ch)) f(have.v); }); }
+  s.once('connect', () => r(s)); s.once('connect_error', j); });
 const ask = (s, ev, d) => new Promise((r) => s.emit(ev, d, r));
 
 class Room {
@@ -45,7 +50,7 @@ class Room {
     return p;
   }
   async link(p) {
-    p.s = await connect(this.url);
+    p.s = await connect(this.url, this.light && this.players.length > 1); // 最初の2人は、全体を受け取る古い画面のまま
     p.s.on('state', (s) => { p.state = s; this.look(s, p.s, p.name); if (this.auto) this.play(p, s); });
     p.s.on('me', (m) => { if (p.id && m.playerId !== p.id) this.leaks.add(p.name + ' に他人の手札が届いた'); p.me = m; if (this.auto && p.state) this.play(p, p.state); });
     p.s.on('kicked', () => { p.kicked = true; });
@@ -56,7 +61,9 @@ class Room {
   // 公開される状態に、本人証明(pid)や手札の中身が混ざっていないか
   look(s, _sock, who) {
     this.states++;
-    const t = JSON.stringify(s);
+    const t = JSON.stringify(s), hands = this.players.map((p) => ((p.me && p.me.hand) || []).map((c) => c.iid).join()).join('|');
+    if (t === this.sameT && hands === this.sameHands) return; // 直前の人に届いたものと、1文字も違わず、手札も同じなら調べ終えている
+    this.sameT = t; this.sameHands = hands;
     for (const p of this.players) {
       if (t.includes(p.pid)) this.leaks.add(who + ' に本人証明が見えた');
       for (const c of (p.me && p.me.hand) || []) if (t.includes('"' + c.iid + '"')) this.leaks.add(who + ' に手札の番号が見えた');
@@ -94,14 +101,16 @@ class Room {
 
 const sum = (r) => r.cash + r.sale + (r.treasure || 0) + (r.stock || 0) + r.bonus - (r.debt || 0);
 async function full(url, n, board) {
-  const r = new Room(url, board); const tag = board ? `（${board.slice(9, 11)}マス）` : '';
+  const r = new Room(url, board); r.light = n > 8; const tag = board ? `（${board.slice(9, 11)}マス）` : '';
   await r.host();
   for (let i = 0; i < n; i++) await r.join('人' + (i + 1));
-  if (n === 15) { const x = await r.join('16人目'); ok(!x.res.ok, '15人の部屋に16人目は入れない'); r.players.pop(); x.s.close(); }
+  if (n === 20) { const x = await r.join('21人目'); ok(!x.res.ok, '20人の部屋に21人目は入れない'); r.players.pop(); x.s.close(); }
   r.h.emit('host:start');
   await until(() => r.state && r.state.phase === 'playing');
   r.run();
-  const end = await until(() => r.state.phase === 'over', 50000);
+  // 長さは人数に比例する（20人は約340手番）ので、全体の秒数ではなく「10秒間、何も進まない」で止まったと判断する
+  let mark = '', at = Date.now(); const stuck = () => { const s = r.state, k = [s.turnId, s.stage, s.askId, s.event && s.event.id, s.motion && s.motion.cursor].join(); if (k !== mark) { mark = k; at = Date.now(); } return Date.now() - at > 10000; };
+  await until(() => r.state.phase === 'over' || stuck(), 120000); const end = r.state.phase === 'over';
   const s = r.state;
   ok(end && s.ranking.length === n && s.players.every((p) => p.goaled), `${n}人${tag}：最後まで進み、全員がゴールして順位が出る`);
   if (!end) console.log('    止まった場面', JSON.stringify({ stage: s.stage, ev: s.event, cur: s.currentId }).slice(0, 500));
@@ -222,7 +231,7 @@ async function restart(board) {
 }
 
 (async () => {
-  const kill = setTimeout(() => { console.log('時間切れ'); for (const s of servers) s.kill(); process.exit(1); }, 90000);
+  const kill = setTimeout(() => { console.log('時間切れ'); for (const s of servers) s.kill(); process.exit(1); }, 150000);
   const port = await freePort(), url = `http://localhost:${port}`;
   await serve(port);
   if (process.env.RAPID) { // 連打の検査だけを何部屋も回す（たまにしか起きない問題を探す用）
@@ -230,7 +239,7 @@ async function restart(board) {
     for (const s of servers) s.kill();
     console.log(`${passed} 件合格・${failed} 件失敗`); process.exit(failed ? 1 : 0);
   }
-  const rs = (await Promise.all([full(url, 1), full(url, 2), full(url, 4), full(url, 8), full(url, 15), full(url, 4), full(url, 2, 'kamakura-72-v2'), full(url, 4, 'kamakura-72-v2'), full(url, 2, 'kamakura-82-v3'), full(url, 4, 'kamakura-82-v3'), rapid(url), proxy(url), restart('kamakura-86-v4'), restart('kamakura-82-v3'), restart('kamakura-72-v2')])).filter(Boolean);
+  const rs = (await Promise.all([full(url, 1), full(url, 2), full(url, 4), full(url, 8), full(url, 20), full(url, 4), full(url, 2, 'kamakura-72-v2'), full(url, 4, 'kamakura-72-v2'), full(url, 2, 'kamakura-82-v3'), full(url, 4, 'kamakura-82-v3'), rapid(url), proxy(url), restart('kamakura-86-v4'), restart('kamakura-82-v3'), restart('kamakura-72-v2')])).filter(Boolean);
   const tiles = new Set(rs.flatMap((r) => [...r.tiles])), all = Object.keys(require('../public/shared/boards/kamakura-86-v4.json').tiles.reduce((o, t) => (o[t.id] = 1, o), {}));
   console.log('  通ったマス ' + tiles.size + '/' + all.length + '、カード使用 ' + rs.reduce((n, r) => n + r.cardsUsed, 0) + ' 枚、場面 ' + [...new Set(rs.flatMap((r) => [...r.kinds]))].join('・'));
   ok(all.every((id) => tiles.has(id)), '分岐の両方を含む全マスを通った ' + all.filter((id) => !tiles.has(id)).join());
