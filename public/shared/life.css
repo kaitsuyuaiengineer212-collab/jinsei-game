@@ -83,3 +83,5 @@
 .std p { margin: 0.35em 0 0; font-size: 0.78em; font-weight: 700; color: #55625a; text-align: center; }
 @keyframes std-move { from { transform: translateY(calc(var(--dy) * 1.95em)); } to { transform: none; } }
 @media (prefers-reduced-motion: reduce) { .std-r { animation: none; } }
+
+.std.part .std-l { overflow: hidden; } /* 11人以上：範囲の外から入ってくる行を、枠の外に見せない */

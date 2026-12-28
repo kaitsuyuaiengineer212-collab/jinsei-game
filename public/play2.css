@@ -307,3 +307,6 @@ body.nolink .op { opacity: 0.45; }
   .play2 .sh-peek { margin-top: 0; }
   .play2 .viewer { padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right); }
 }
+
+/* 長い名前の相手選びも、カードの中で折り返す */
+.play2 .hbtns button { max-width: 100%; min-width: 0; white-space: normal; overflow-wrap: anywhere; line-height: 1.25; }

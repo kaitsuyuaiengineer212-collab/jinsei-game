@@ -119,8 +119,9 @@ export class MiniMap {
         if (!t) continue;
         list.forEach((p, k) => {
           const [px0, pz0] = this.P(t.anchor.x, t.anchor.z);
-          const a = (k / list.length) * Math.PI * 2;
-          const off = list.length > 1 ? Math.max(4, s * 0.35) : 0;
+          const many = list.length > 8, inner = many ? Math.floor(list.length / 3) : 0, out = !many || k >= inner; // 9人以上は、内側と外側の二重の輪
+          const a = (out ? (k - inner) / (list.length - inner) : k / inner) * Math.PI * 2;
+          const off = list.length > 1 ? Math.max(4, s * 0.35) * (many ? (out ? 2 : 0.85) : 1) : 0;
           const px = px0 + Math.cos(a) * off, pz = pz0 + Math.sin(a) * off;
           const cur = state.currentId === p.id;
           const r = (cur ? 1.5 : 1) * Math.max(4, s * (this.big ? 0.42 : 0.3));

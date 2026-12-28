@@ -270,3 +270,24 @@ body.k3d .chips.many .pcar { width: 6.4vh; height: 3.9vh; flex: none; } body.k3d
 
 .guess-best { font-size: 2.2vh; font-weight: 700; margin-top: 1vh; animation: fx-fade 0.6s both; } .guess-best b { font-weight: 800; }
 @keyframes fx-fade { from { opacity: 0; } }
+
+/* 11〜15人 */
+.rank-list.two { width: 95vw; display: grid; grid-template-rows: repeat(var(--rows), auto); grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 0.6vh 1.2vw; }
+.rank-list.two .rank-row { padding: 0.35vh 1vw; gap: 0.8vw; min-width: 0; min-height: 8vh; }
+.rank-list.two .rk { width: 3.8vw; font-size: 2.6vh; white-space: nowrap; } .rank-list.two .pcar { width: 6vh; height: 3.7vh; flex: none; } .rank-list.two .mn { font-size: 2.6vh; }
+.rank-list.two .nm { min-width: 0; font-size: 2.2vh; } .rank-list.two .nm small { display: inline; margin-left: 0.8em; font-size: 1.5vh; }
+.rank-list.two .bd { font-size: max(10.5px, 1.45vh); gap: 0 1vh; line-height: 1.3; }
+.result:has(.rank-list.two) h1 { font-size: 4vh; margin-bottom: 1vh; }
+.hud-players:has(.plist.two):not(.collapsed) { width: 58vh; } .plist.two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-content: start; } .plist.two .prow { min-width: 0; }
+body.k3d .lobby.crowd .chips.many { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.8vh; }
+body.k3d .lobby.crowd .chips.many .chip { padding: 0.35vh 0.7vh; font-size: 1.9vh; }
+body.k3d .lobby.crowd .chips.many .pcar { width: 5vh; height: 3.1vh; }
+body.k3d .lobby.crowd .chips.many .cn { white-space: normal; overflow-wrap: anywhere; line-height: 1.15; text-align: left; }
+body.k3d .lobby.crowd .chips { margin-bottom: 1.8vh; }
+.k3d-overlay.crowd .k3d-tag:not(.active) { max-width: 9vh; overflow: hidden; text-overflow: ellipsis; }
+@media (max-aspect-ratio: 1/1) {
+  .rank-list.two { grid-template-rows: none; grid-auto-flow: row; gap: 0.35vh; } .rank-list.two .rank-row { min-height: 0; } .rank-list.two .rk { width: 9vw; }
+  body.k3d .lobby.crowd .lobby-right > .muted { display: none; }
+  body.k3d .lobby.crowd .qr-big { width: min(17vh, 60vw); height: min(17vh, 60vw); }
+  body.k3d .lobby.crowd .chips.many .chip { font-size: 1.45vh; gap: 0.5vh; padding: 0.3vh 0.5vh; } body.k3d .lobby.crowd .chips.many .pcar { width: 3.8vh; height: 2.4vh; } body.k3d .lobby.crowd .chips.many .chip button { width: 44px; height: 44px; }
+}

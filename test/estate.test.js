@@ -9,6 +9,7 @@ const { EstateGame } = require('../src/game/estateGame.js');
 const { AssetGame } = require('../src/game/assetGame.js');
 const { bandOf } = require('../src/game/lifeGame.js');
 const { build, NEW } = require('../tools/make-v4.js');
+const { CONFIG } = require('../public/shared/board.js');
 const vault = require('../src/game/stateVault.js');
 
 const boards = loadBoards(), board = boards.get('kamakura-86-v4'), old = boards.get('kamakura-82-v3'), D = board.def, clone = (o) => JSON.parse(JSON.stringify(o));
@@ -269,14 +270,20 @@ test('旧82マスの部屋は旧ルールのまま：固定の売値で精算し
   const n4 = wire(new EstateGame('TEST', board, () => {}), 3); assert.strictEqual(n4.importState(g.exportState()), false, '旧盤面の控えは混ざらない');
 });
 
-console.log('— 通しプレイ（1〜8人 × 60ゲーム） —');
+test('15人：色は全員ちがい、16人目は断る。11人以上だけ演出が短くなり、減れば元に戻る', () => {
+  const g = make('ABCDEFGHIJ'.split('')), slow = JSON.stringify(g.timing); assert.strictEqual(slow, JSON.stringify({ spinMs: CONFIG.spinMs, stepMs: CONFIG.stepMs, resultHoldMs: CONFIG.resultHoldMs }));
+  const h = make('ABCDEFGHIJKLMNO'.split('')); assert.strictEqual(new Set([...h.players.values()].map((p) => p.color)).size, 15); assert(!h.addPlayer('player_16_xx', 'P').ok);
+  assert(h.timing.spinMs < CONFIG.spinMs && h.timing.stepMs < CONFIG.stepMs && h.timing.resultHoldMs < CONFIG.resultHoldMs); assert.deepStrictEqual(h.snapshot().timing, h.timing);
+  for (const id of h.order.slice(10)) h.removePlayer(id); assert.strictEqual(JSON.stringify(h.timing), slow);
+});
+console.log('— 通しプレイ（1〜15人 × 60ゲーム） —');
 test('最後まで進み、金額は整数・在庫は重複なし・精算は内訳と一致。本人以外に内訳を出さない', () => {
   let kinds = new Set(), done = 0;
   for (let s = 1; s <= 60; s++) {
-    const N = 1 + (s % 8), g = make('ABCDEFGH'.slice(0, N).split(''), s), r = seeded(s * 77); let k = 0;
+    const N = 1 + (s % 15), g = make('ABCDEFGHIJKLMNO'.slice(0, N).split(''), s), r = seeded(s * 77); let k = 0;
     if (s % 3 === 0) for (const p of g.P) p.money = 40000;
     while (g.phase === 'playing') {
-      if (++k > 9000) throw new Error('終わらない ' + g.stage);
+      if (++k > 1200 * Math.max(8, N)) throw new Error('終わらない ' + g.stage);
       if (s % 7 === 0 && k % 50 === 0) { const h = revive(g); h.P = h.order.map((i) => h.players.get(i)); h.P.forEach((p) => h.setConnected(p.id, true)); return_(h); g.__proto__ = h.__proto__; for (const key of Object.keys(h)) g[key] = h[key]; wire(g, s + k); if (g.armed) { const a = g.armed; g.armed = null; g.arm(a.name, a.ms); } }
       const p = g.current; assert(p.money >= 0, 'ゲーム中の現金は0以上'); const ids = [...g.players.values()].flatMap((q) => g.owned(q).map((x) => x.id)); assert.strictEqual(new Set(ids).size, ids.length);
       if (g.stage === 'await_spin') { kinds.add(g.pending.purpose); assert(g.doSpin(p.id, false)); }

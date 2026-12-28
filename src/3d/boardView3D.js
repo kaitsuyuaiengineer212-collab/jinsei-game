@@ -287,6 +287,7 @@ export class BoardView3D {
       const at = m && m.playerId === id && c.drive ? (this.state.stage !== 'moving' && m.cursor ? m.plannedPath[m.cursor - 1] : m.plannedPath[m.plannedPath.length - 1]) : c.tileId;
       (groups[at] = groups[at] || []).push(id);
     }
+    this.overlay.classList.toggle('crowd', this.cars.size > 10); // 11台以上は、長い名前の名札を短く切る（番の人は全部出す）
     const order = this.state ? this.state.players.map((p) => p.id) : [];
     for (const [tid, ids] of Object.entries(groups)) {
       ids.sort((a, b) => order.indexOf(a) - order.indexOf(b));
@@ -299,6 +300,7 @@ export class BoardView3D {
         if (n === 1) { /* 1台だけならマスの中央 */ }
         else if (n === 2) { a = k ? 0.21 : -0.21; }
         else if (n <= 4) { a = (k % 2 ? 0.21 : -0.21); b = (k < 2 ? 0.3 : -0.3); s = 0.92; }
+        else if (n > 10) { const row = Math.floor(k / 3), last = n - row * 3; a = last >= 3 ? (k % 3 - 1) * 0.3 : last === 2 ? (k % 3 ? 0.17 : -0.17) : 0; b = 0.7 - row * 0.35; s = 0.52; } // 11〜15台：3列×5段
         else if (n > 8) { a = (k % 2 ? 0.2 : -0.2); b = 0.7 - Math.floor(k / 2) * 0.35; s = 0.6; }
         else if (n > 4) { a = (k % 2 ? 0.2 : -0.2); b = 0.66 - Math.floor(k / 2) * 0.44; s = 0.72; }
         c.slot = { x: rx * a + fx * b, z: rz * a + fz * b, s };

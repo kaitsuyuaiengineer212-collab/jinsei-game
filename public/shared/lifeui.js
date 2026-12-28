@@ -105,9 +105,12 @@
     if (!d.before || !d.after || d.after.length < 2) return null;
     var a = rankOf(d.before, id), b = rankOf(d.after, id), by = {};
     players.forEach(function (p) { by[p.id] = p; });
-    return h('div', { class: 'std' },
+    // 11人以上：上位から順に、動く前と後の順位が両方入る範囲を出す（ふつう10行。それより大きく動いたときは、動いた範囲すべて）
+    var N = d.after.length, hi = Math.min(N, Math.max(a, b) + 1), rows = Math.min(N, Math.max(10, Math.abs(a - b) + 2)), from = N > 10 ? Math.max(0, Math.min(Math.min(a, b) - 1, hi - rows)) : 0, to = N > 10 ? Math.min(N, from + rows) : N;
+    return h('div', { class: 'std' + (N > 10 ? ' part' : '') },
       h('div', { class: 'std-h' + (b < a ? ' up' : b > a ? ' down' : '') }, h('b', null, rankText(d, id)), b < a && b === 1 ? h('span', null, 'いまトップ！') : null),
       h('div', { class: 'std-l' }, d.after.map(function (x, i) {
+        if (i < from || i >= to) return null;
         var p = by[x.id] || { name: '', color: '#ccc' }, dy = rankOf(d.before, x.id) - 1 - i;
         return h('div', { class: 'std-w' }, h('i', null, String(i + 1)), h('div', { class: 'std-r' + (x.id === id ? ' me' : ''), style: { '--dy': dy } }, h('span', { class: 'std-c', style: { background: p.color } }), h('span', { class: 'std-n' }, p.name), p.goaled || x.id === id ? null : h('small', null, '旅の途中'), h('b', null, yen(x.v))));
       })),

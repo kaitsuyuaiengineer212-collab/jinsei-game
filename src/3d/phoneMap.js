@@ -167,7 +167,8 @@ export function create(root, { def, h, icons }) {
     for (const p of M.S.players || []) { if (!L.byId.has(p.tileId)) continue; if (!groups.has(p.tileId)) groups.set(p.tileId, []); groups.get(p.tileId).push(p); }
     for (const [id, l] of groups) {
       const a = L.byId.get(id).anchor, [x, y] = P(a.x, a.z), r = clamp(M.k * 0.34, 8, 15), ring = l.length > 1 ? r * (l.length > 4 ? 2.3 : 1.5) : 0;
-      l.forEach((p, i) => { const th = -Math.PI / 2 + i / l.length * Math.PI * 2; marks.push({ p, me: p.id === M.S.myId, x: x + Math.cos(th) * ring, y: y + Math.sin(th) * ring, r: p.id === M.S.myId ? r + 2.5 : r }); });
+      const inner = l.length > 8 ? Math.floor(l.length / 3) : 0; // 9人以上は、内側と外側の二重の輪
+      l.forEach((p, i) => { const out = i >= inner, th = -Math.PI / 2 + (out ? (i - inner) / (l.length - inner) : i / inner) * Math.PI * 2, rr = !inner ? ring : r * (out ? 3.7 : 1.65); marks.push({ p, me: p.id === M.S.myId, x: x + Math.cos(th) * rr, y: y + Math.sin(th) * rr, r: p.id === M.S.myId ? r + 2.5 : r }); });
     }
     marks.sort((a, b2) => a.me - b2.me);
     for (const m of marks) {

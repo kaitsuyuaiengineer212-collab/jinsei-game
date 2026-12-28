@@ -31,7 +31,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        run: [host-gate, phone-ui, phone-layout, host-ui, host-screen, host-proxy, e2e-life-edge, e2e-life, e2e-preview, e2e-resume, e2e]
+        run: [host-gate, phone-ui, phone-layout, host-ui, host-screen, host-proxy, crowd, e2e-life-edge, e2e-life, e2e-preview, e2e-resume, e2e]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

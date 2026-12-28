@@ -237,7 +237,7 @@ class LifeGame extends GraphGame {
     this.stage = 'spinning';
     this.event = null;
     this.prompt = null;
-    this.arm('resolveSpin', CONFIG.spinMs + CONFIG.resultHoldMs);
+    this.arm('resolveSpin', this.timing.spinMs + this.timing.resultHoldMs);
   }
   ack(pid, isHost, eventId) {
     if (!this.canAct(pid, isHost) || this.stage !== 'event' || !this.event) return false;
@@ -490,7 +490,7 @@ class LifeGame extends GraphGame {
     this.flow = null;
     if (!path.length) { this.land(p); return; }
     this.motion = { id: this.nid(), playerId: p.id, requestedSteps: steps, plannedPath: path, from: p.tileId, cursor: 0, remaining: path.length };
-    this.arm('step', CONFIG.stepMs);
+    this.arm('step', this.timing.stepMs);
     this.emit();
   }
   step() {
@@ -518,7 +518,7 @@ class LifeGame extends GraphGame {
     this.stage = 'moving';
     this.event = null;
     this.prompt = null;
-    this.arm(f.landing ? 'land' : 'step', f.landing ? Math.max(CONFIG.stepMs, 60) : CONFIG.stepMs);
+    this.arm(f.landing ? 'land' : 'step', f.landing ? Math.max(this.timing.stepMs, 60) : this.timing.stepMs);
     this.emit();
   }
   task_pay(p, t, f) {
@@ -1041,7 +1041,7 @@ class LifeGame extends GraphGame {
       spin: this.spin, event: ev, motion: this.motion, toast: this.toast, fx: this.fx, log: this.logs.slice(-12),
       players: this.order.map((id) => this.playerView(this.players.get(id))),
       ranking: this.phase === 'over' ? this.ranking : null,
-      timing: { spinMs: CONFIG.spinMs, stepMs: CONFIG.stepMs, resultHoldMs: CONFIG.resultHoldMs }, maxPlayers: CONFIG.maxPlayers
+      timing: this.timing, maxPlayers: CONFIG.maxPlayers
     };
   }
 

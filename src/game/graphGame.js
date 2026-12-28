@@ -76,6 +76,12 @@ class GraphGame {
     this.clearTimer();
     this.timer = setTimeout(() => { this.timer = null; fn(); }, ms);
   }
+  // 演出の長さ。人数が多いときだけ短くする。画面にも同じ値を渡す（snapshot の timing）
+  get timing() {
+    const { spinMs, stepMs, resultHoldMs, crowd: C } = CONFIG;
+    if (this.players.size <= C.over) return { spinMs, stepMs, resultHoldMs };
+    return { spinMs: Math.min(spinMs, C.spinMs), stepMs: Math.min(stepMs, C.stepMs), resultHoldMs: Math.min(resultHoldMs, C.resultHoldMs) };
+  }
   get current() { return this.players.get(this.currentId) || null; }
   tile(id) { return this.board.tile(id); }
   salaryOf(p) { return p.job ? p.job.baseSalary + p.salaryBonus : 0; }
@@ -244,7 +250,7 @@ class GraphGame {
     this.spin = { id: this.nid(), value, purpose: this.pending.purpose, playerId: this.currentId };
     this.stage = 'spinning';
     this.event = null;
-    this.later(CONFIG.spinMs + CONFIG.resultHoldMs, () => this.resolveSpin());
+    this.later(this.timing.spinMs + this.timing.resultHoldMs, () => this.resolveSpin());
     this.emit();
     return true;
   }
@@ -462,10 +468,10 @@ class GraphGame {
       const landing = this.motion.remaining === 0;
       applied = this.commitPassEffects(p, this.tile(id), landing);
       this.emit();
-      if (landing) this.later(Math.max(CONFIG.stepMs, 60), () => this.land(p, applied));
-      else this.later(CONFIG.stepMs, step);
+      if (landing) this.later(Math.max(this.timing.stepMs, 60), () => this.land(p, applied));
+      else this.later(this.timing.stepMs, step);
     };
-    this.later(CONFIG.stepMs, step);
+    this.later(this.timing.stepMs, step);
     this.emit();
   }
 
@@ -668,7 +674,7 @@ class GraphGame {
         };
       }),
       ranking: this.phase === 'over' ? this.ranking : null,
-      timing: { spinMs: CONFIG.spinMs, stepMs: CONFIG.stepMs, resultHoldMs: CONFIG.resultHoldMs },
+      timing: this.timing,
       maxPlayers: CONFIG.maxPlayers
     };
   }
