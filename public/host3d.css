@@ -75,6 +75,9 @@ body.k3d {
 .plist .prow .pmoney { font-size: 1.8vh; color: var(--ink); }
 .plist .prow .pmoney.minus { color: var(--down); }
 .hud-players.collapsed .pjob { display: none; }
+.plist .pkick { flex: none; min-width: 44px; min-height: 44px; padding: 0 1vh; font-size: max(12px, 1.6vh); background: var(--panel); color: var(--down); border: 2px solid var(--down); border-radius: 1vh; box-shadow: none; }
+.plist .prow.offline:has(.pkick) { opacity: 1; } .plist .prow.offline:has(.pkick) > :not(.pkick) { opacity: 0.5; }
+.plist .pinfo { min-width: 0; } .plist .pinfo .pmoney { text-align: left; }
 .plog { margin-top: 0.6vh; font-size: 1.45vh; font-weight: 700; color: var(--ink-soft); display: flex; flex-direction: column; gap: 0.3vh; max-height: 22vh; overflow: hidden; }
 .plog div:last-child { color: var(--ink); }
 

@@ -789,15 +789,16 @@ class LifeGame extends GraphGame {
       return { key, label, cost, balance: p.money - cost, text: o.text, after: o.after || now, net: Math.round(o.net || 0), disabled: !!reason, reason };
     };
     const up = (r) => this.salaryView(p, null, this.addOf(p) + Math.min(r, room));
+    const plus = (r) => this.cur.fmt(room > 0 ? Math.min(r, room) : r); // 実際に上がる額（上限の残りまで）
     const cap = room <= 0 ? '昇給は上限です' : '';
     const trackNo = p.track ? `「${TRACK_NAME[p.track.type]}」を選択済み（1ゲーム1つ）` : n < 1 ? '残りの給料日がありません' : '';
     const avg = avgBands;
     const cc = p.jobChanges ? K.jobChange.laterCost : K.jobChange.firstCost;
     return [
       opt('keep', '今のまま続ける', { text: '何も変えずに進む' }),
-      opt('promotion', '昇進', { cost: K.promotion.cost || 0, text: `役職が上がり、給料 +${this.cur.fmt(Math.min(K.promotion.raise, Math.max(room, 0)) || K.promotion.raise)}（転職すると外れる）`, after: up(K.promotion.raise), net: Math.min(K.promotion.raise, room) * n - (K.promotion.cost || 0), reason: p.stage < K.promotion.minStage ? '若手になると選べます' : cap }),
-      opt('license', '資格取得', { cost: K.license.cost, text: `給料 +${this.cur.fmt(K.license.raise)}（転職しても残る）`, after: up(K.license.raise), net: Math.min(K.license.raise, room) * n - K.license.cost, reason: p.license ? '資格は取得済みです' : cap }),
-      opt('training', '研修', { cost: K.training.cost, text: `給料 +${this.cur.fmt(K.training.raise)}（転職しても残る）`, after: up(K.training.raise), net: Math.min(K.training.raise, room) * n - K.training.cost, reason: cap }),
+      opt('promotion', '昇進', { cost: K.promotion.cost || 0, text: `役職が上がり、給料 +${plus(K.promotion.raise)}（転職すると外れる）`, after: up(K.promotion.raise), net: Math.min(K.promotion.raise, room) * n - (K.promotion.cost || 0), reason: p.stage < K.promotion.minStage ? '若手になると選べます' : cap }),
+      opt('license', '資格取得', { cost: K.license.cost, text: `給料 +${plus(K.license.raise)}（転職しても残る）`, after: up(K.license.raise), net: Math.min(K.license.raise, room) * n - K.license.cost, reason: p.license ? '資格は取得済みです' : cap }),
+      opt('training', '研修', { cost: K.training.cost, text: `給料 +${plus(K.training.raise)}（転職しても残る）`, after: up(K.training.raise), net: Math.min(K.training.raise, room) * n - K.training.cost, reason: cap }),
       opt('change', '転職', { cost: cc, text: '別の3つの候補から選ぶ（今の仕事も選べる）' }),
       opt('startup', '起業', { cost: K.startup.cost, text: `仕事はそのまま。次の${K.startup.pays}回の給料日に事業の損益 ${this.cur.signedList(K.startup.bands)}`, net: avg(K.startup.bands) * Math.min(n, K.startup.pays) - K.startup.cost, reason: trackNo }),
       opt('sideJob', '副業', { cost: K.sideJob.cost, text: `仕事はそのまま。次の${K.sideJob.pays}回の給料日に +${this.cur.fmt(K.sideJob.amount)}`, net: K.sideJob.amount * Math.min(n, K.sideJob.pays) - K.sideJob.cost, reason: trackNo }),

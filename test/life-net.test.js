@@ -174,6 +174,8 @@ async function proxy(url) {
   ok(b.res.ok && b.res.rejoined && b.id === b.res.playerId && await until(() => b.me && b.me.playerId === b.id), '戻ってきた人は同じ参加者として続けられる');
   const now = b.me.hand.map((x) => x.iid);
   ok(hand.length > 0 && hand.every((x) => now.includes(x)), `戻った人に、切断前の手札（${hand.length}枚）が届く`);
+  r.h.emit('host:kick', { pid: c.id, away: true }); await wait(300);
+  ok(!c.kicked && r.state.players.length === 3, '帰った人を外す操作では、つながっている人は外れない');
   r.h.emit('host:kick', { pid: c.id });
   ok(await until(() => c.kicked && r.state.players.length === 2), '大画面から外すと、その人だけがいなくなる');
   ok(await until(() => r.state.phase === 'over', 25000), '残りの人で最後まで進む');

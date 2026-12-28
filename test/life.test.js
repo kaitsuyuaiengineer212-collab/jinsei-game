@@ -197,6 +197,15 @@ test('昇進・資格・研修：費用と昇給が1回だけ入り、合計は�
   const r = review({ set: { raise: { promo: 0, common: 3 } } }); assert(pick(r.g, r.p, 'promotion')); assert.strictEqual(r.g.raiseOf(r.p), 4);
   assert(review({ set: { license: true } }).g.event.options.find((o) => o.key === 'license').disabled);
 });
+test('昇給の説明は、上限までに実際に上がる額と同じ（見直し・研修マス・研修応援券）', () => {
+  const said = (t) => Number(/給料 \+(\d+)万円/.exec(t)[1]);
+  for (let common = 0; common < K.raiseCap; common++) for (const key of ['promotion', 'license', 'training']) {
+    const { g, p } = review({ set: { raise: { promo: 0, common } } }), o = g.event.options.find((x) => x.key === key), before = g.raiseOf(p);
+    assert(pick(g, p, key)); assert.strictEqual(said(o.text), g.raiseOf(p) - before, `${key} 昇給済み${common}`);
+  }
+  const g = make(), p = g.P[0]; g.setJob(p, 'J02'); p.stage = 1; p.money = 50; p.raise = { promo: 0, common: K.raiseCap - 1 }; give(g, p, 'C06'); g.askTraining(p);
+  assert.strictEqual(said(g.event.text), 1); assert(g.prompt.priv.length && g.prompt.priv.every((o) => said(o.text) === 1));
+});
 test('昇進は新卒では選べない。お金が足りないコースは理由つきで選べない', () => {
   const a = review({ set: { stage: 0 } }); assert(a.g.event.options.find((o) => o.key === 'promotion').disabled);
   const b = review({ set: { money: -40 } }), o = b.g.event.options.find((x) => x.key === 'training'); assert(o.disabled && /お金/.test(o.reason)); assert(!b.g.choose(b.p.id, false, 'training')); assert(b.g.choose(b.p.id, false, 'keep'));

@@ -278,10 +278,12 @@
       var name = h('div', { class: 'pname' }, p.name,
         p.goaled ? h('span', { class: 'tag goal' }, '🏁' + p.finishOrder + '着') : null,
         !p.connected ? h('span', { class: 'tag' }, '切断') : null);
+      var money = h('div', { class: 'pmoney ' + (p.money < 0 ? 'minus' : '') }, h('small', null, p.goaled ? '最終' : '現金'), J.money(p.money));
+      var gone = state.phase === 'playing' && !p.connected && !p.goaled; // 帰った人は、対局中でも外せる
       box.appendChild(h('div', { class: 'prow' + (p.id === state.currentId ? ' turn' : '') + (p.connected ? '' : ' offline') },
         h('span', { class: 'pcar' }, J.car(p)),
-        h('div', { class: 'pinfo' }, name, p.job ? h('div', { class: 'pjob' }, p.job.name) : null),
-        h('div', { class: 'pmoney ' + (p.money < 0 ? 'minus' : '') }, h('small', null, p.goaled ? '最終' : '現金'), J.money(p.money))));
+        h('div', { class: 'pinfo' }, name, p.job ? h('div', { class: 'pjob' }, p.job.name) : null, gone ? money : null),
+        gone ? h('button', { class: 'pkick', 'aria-label': p.name + 'さんを外す', onclick: function () { kickAway(p); } }, '外す') : money));
     });
     var log = J.clear($('#log'));
     state.log.forEach(function (l) { log.appendChild(h('div', null, l.text)); });
@@ -302,6 +304,9 @@
         h('button', { title: '外す', onclick: function () { kick(p); } }, '✕')));
     });
     $('#btnStart').disabled = state.players.length === 0;
+  }
+  function kickAway(p) {
+    if (confirm(p.name + 'さんをゲームから外しますか？\nお金や家もなくなり、元に戻せません。')) socket.emit('host:kick', { pid: p.id, away: true });
   }
   function kick(p) { if (confirm(p.name + 'さんを外しますか？')) socket.emit('host:kick', { pid: p.id }); }
 

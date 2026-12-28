@@ -315,6 +315,8 @@ io.on('connection', (socket) => {
   socket.on('host:kick', (d) => {
     const r = hostRoom();
     if (!r || !d || typeof d.pid !== 'string') return;
+    const target = r.game.players.get(d.pid);
+    if (d.away === true && target && target.connected) return; // 確認の間に戻ってきた人は外さない
     const set = r.conns.get(d.pid);
     if (set) {
       for (const sid of set) {

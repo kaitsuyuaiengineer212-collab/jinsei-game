@@ -297,4 +297,24 @@ test('最後まで進み、金額は整数・在庫は重複なし・精算は�
   function return_() {}
   for (const k of ['move', 'gamble', 'appraisal', 'villa', 'family', 'house', 'insurance', 'stock']) assert(kinds.has(k), k + ' を通っていない'); console.log(`    （${done}人分の結果を確認）`);
 });
+test('対局中に外す：どの場面でだれを外しても止まらず、残った人で精算まで進む', () => {
+  const at = new Set();
+  for (let s = 1; s <= 240; s++) {
+    const g = make(['A', 'B', 'C', 'D'], s), r = seeded(s * 31); let k = 0, cut = 5 + r(260);
+    if (s % 3 === 0) for (const p of g.P) p.money = 40000;
+    while (g.phase === 'playing') {
+      if (++k > 6000) throw new Error('終わらない ' + s + g.stage);
+      const away = g.order.filter((id) => !g.players.get(id).goaled);
+      if (k >= cut && g.order.length > 2 && away.length) {
+        const mine = r(2) === 1, id = mine ? g.currentId : away[r(away.length) - 1]; at.add((id === g.currentId ? '本人:' : '他人:') + (g.prompt ? g.prompt.name : g.stage));
+        g.setConnected(id, false); g.removePlayer(id); cut = k + r(120); assert(!g.players.has(id) && !g.order.includes(id)); continue;
+      }
+      if (g.stage === 'await_spin') assert(g.doSpin(g.currentId, false));
+      else if (g.stage === 'choice') { const a = g.prompt.actorId, o = g.me(a).options.concat(g.event.options).filter((x) => !x.disabled); g.choose(a, false, o[r(o.length) - 1].key, g.event.id); }
+      else if (!g.tick()) g.ack(g.currentId, false);
+    }
+    assert(g.phase === 'over' && g.ranking.length === g.order.length); for (const p of g.players.values()) { const x = p.result; assert.strictEqual(p.money, x.cash + x.sale + x.treasure + x.stock + x.bonus - x.debt); }
+  }
+  for (const w of ['本人:await_spin', '本人:moving', '他人:moving']) assert(at.has(w), w + ' で外していない'); console.log(`    （外した場面 ${at.size}種）`);
+});
 console.log(`自宅・別荘・査定・家族: ${n}件すべて成功`);

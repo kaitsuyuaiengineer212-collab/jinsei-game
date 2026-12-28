@@ -68,6 +68,12 @@ const inspect = () => {
     P.slice(1).forEach((x, i) => { x.goaled = true; x.finishOrder = i + 2; const c = 6000 - i * 900; x.result = { cash: c, sale: i ? 0 : 11600, treasure: i * 700, stock: i === 1 ? 2200 : 0, bonus: [1500, 1000, 500][i], debt: i === 2 ? 2200 : 0, total: 0 }; x.result.total = c + x.result.sale + x.result.treasure + x.result.stock + x.result.bonus - x.result.debt; x.money = x.result.total; });
     g.finish(); g.emit(); await shot('最終結果', 2500);
     const rk = await p.evaluate(() => document.querySelector('#result').innerText); ok(P.every((x) => rk.includes('$' + x.result.total.toLocaleString('en-US'))), T + '順位表の合計がサーバーと同じ'); ok(/住宅/.test(rk) && /お宝/.test(rk) && /株/.test(rk), T + '順位表に内訳');
+    // 対局中に帰った人を外す：切断した人だけにボタンが出て、確認のあとで外れる
+    g.later = later; g.reset(); g.start(); await wait(300); if (await p.evaluate(() => document.querySelector('#hudPlayers').classList.contains('collapsed'))) await p.click('#btnPlayers'); await wait(200);
+    const kb = await p.evaluate(() => [...document.querySelectorAll('.pkick')].map((e) => { const r = e.getBoundingClientRect(), b = document.querySelector('#hudPlayers').getBoundingClientRect(); return [e.getAttribute('aria-label'), r.width >= 43.5 && r.height >= 43.5 && r.right <= b.right && r.bottom <= innerHeight && r.top >= 0]; }));
+    ok(kb.length === 1 && kb[0][0] === P[3].name + 'さんを外す' && kb[0][1], T + '外すボタンは切断した人だけ・押せる大きさ ' + JSON.stringify(kb)); await shot('外すボタン');
+    p.once('dialog', (d) => d.dismiss()); await p.click('.pkick'); await wait(200); ok(g.players.size === 4, T + 'やめると外れない');
+    let ask = ''; p.once('dialog', (d) => { ask = d.message(); d.accept(); }); await p.click('.pkick'); await wait(400); ok(g.players.size === 3 && !g.players.has(P[3].id) && ask.includes(P[3].name) && g.phase === 'playing' && !await p.locator('.pkick').count(), T + '確認のあと、その人だけ外れて続く');
     ok(!errs.length, T + 'エラーなし ' + errs.slice(0, 2)); socks.forEach((s) => s.close()); await p.close();
   }
   await Promise.all([run(1920, 1080, '', '1920x1080'), run(1366, 768, '?q=low', '1366x768'), run(1280, 720, '?mode=2d', '2D')].map((x) => x.catch((e) => fails.push(String(e.stack || e).slice(0, 600)))));
