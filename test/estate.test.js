@@ -21,6 +21,8 @@ function wire(g, seed) {
   g.later = (ms, fn) => { g.clearTimer(); g.job_ = fn; };
   const base = g.clearTimer.bind(g);
   g.clearTimer = () => { base(); g.job_ = null; };
+  // 時間切れ：つながっている間は数えない。切れてからだけ数え、過ぎたら既定の選択になる
+  g.timeout = () => { const a = g.prompt.actorId; assert(!g.job_ && !g.event.timeoutMs, 'つながっている間は待つ'); g.setConnected(a, false); assert(g.job_ && g.event.timeoutMs, '切れたら数え始める'); g.setConnected(a, true); assert(!g.job_ && !g.event.timeoutMs, '戻ったら数えるのをやめる'); g.setConnected(a, false); g.tick(); g.setConnected(a, true); };
   g.tick = () => { const f = g.job_; g.job_ = null; if (!f) return false; f(); return true; };
   g.run = (stop) => { let k = 0; while (g.job_ && !(stop && stop(g))) { if (g.stage === 'choice') break; g.tick(); if (++k > 900) throw new Error('止まらない'); } };
   return g;
@@ -146,7 +148,7 @@ test('在庫：売れた棟は選べず、2棟とも売れたら買えない。�
   g = make(['A', 'B', 'C', 'D', 'E']); P = g.P; ['coast-0', 'coast-1', 'hill-0', 'hill-1'].forEach((id, i) => give(g, P[i + 1], id)); put(g, P[0], 'T78', { set: { money: 40000 } }); spin(g, P[0], 1, [], (x) => x.stage === 'event'); assert.strictEqual(g.event.delta, P[0].lastPay.total);
   g = make(); P = g.P; put(g, P[0], 'T78', { set: { money: 1000 } }); spin(g, P[0], 1, [], (x) => x.stage === 'event'); assert(P[0].notes.some((x) => /別荘は見送り/.test(x.title)));
 });
-test('時間切れは見送りになり、移動の続きへ戻る', () => { const [g, p] = to56({}, 3); assert.strictEqual(g.prompt.name, 'villa'); g.tick(); g.run((x) => x.stage === 'choice'); assert.strictEqual(p.properties.villa, null); assert.strictEqual(p.tileId, 'T85'); g.tick(); g.run((x) => x.stage === 'await_spin'); assert.strictEqual(p.tileId, 'T57'); assert.strictEqual(p.family.kids, 0); });
+test('時間切れは見送りになり、移動の続きへ戻る', () => { const [g, p] = to56({}, 3); assert.strictEqual(g.prompt.name, 'villa'); g.timeout(); g.run((x) => x.stage === 'choice'); assert.strictEqual(p.properties.villa, null); assert.strictEqual(p.tileId, 'T85'); g.timeout(); g.run((x) => x.stage === 'await_spin'); assert.strictEqual(p.tileId, 'T57'); assert.strictEqual(p.family.kids, 0); });
 test('買い物カードの死に札：自宅・別荘のどちらかを買える間は出る。点検割引は点検が残る間だけ', () => {
   const g = make(), [p] = g.P, dead = (t, f) => { put(g, p, t); p.properties = { primary: null, villa: null }; if (f) f(); return g.deadCards(p); };
   assert(!dead('T40').C11); assert(!dead('T47').C11, '別荘の機会が残る'); assert(dead('T56').C11); assert(dead('T47', () => give(g, p, 'coast-0')).C11); assert(!dead('T47', () => give(g, p, 'condo-0')).C11);
@@ -215,6 +217,31 @@ test('見送り・友人のまま・今の関係を続ける・ひとりでも�
 test('通過でも1回だけ選べて、残りのマスへ進む。時間切れは見送り', () => {
   const g = make(), [p] = g.P; put(g, p, 'T22'); spin(g, p, 3); assert.strictEqual(p.tileId, 'T82'); assert.strictEqual(g.motion.remaining, 2); const id = g.event.id; assert(g.choose(p.id, false, 'yes', id)); assert(!g.choose(p.id, false, 'no', id)); g.run((x) => x.stage === 'event' && !x.motion); assert.strictEqual(p.tileId, 'T24');
   assert.strictEqual(g.task_family(p, board.tile('T82'), {}), undefined, '同じマスで二度は起きない');
+});
+
+console.log('— 査定のたびの順位 —');
+test('公開してよい情報だけで並べる。査定の前後で本人だけが動き、最後の金額は精算と一致。ほかの人の株・お宝・借金は混ざらない', () => {
+  const run = (hide) => {
+    const g = make(['A', 'B', 'C']), [p, q, r] = g.P; give(g, p, 'west-0'); give(g, p, 'coast-0'); give(g, q, 'condo-3'); p.money = 9000; q.money = 21000; r.money = 30000; r.goaled = true; r.finishOrder = 1; g.finishCount = 1;
+    if (hide) { q.stock = { shares: 9, cost: 1, realized: 0, trades: 1 }; q.treasures = [{ id: 'R05', tileId: 'T75' }]; q.debts.push({ id: 9, tileId: 'T54', principal: 5000, face: 5500, paid: false }); }
+    goal(g, p); return [g, p, q, r];
+  };
+  const [g, p, q, r] = run(false), of = (l, x) => l.find((y) => y.id === x.id).v, d0 = g.event.detail;
+  assert.strictEqual(g.event.kind, 'appraisal'); assert.strictEqual(of(d0.before, r), 30000); assert.strictEqual(of(d0.before, q), 21000 + q.properties.primary.base); assert.strictEqual(d0.after, undefined);
+  let last = null; for (const v of [10, 10]) { rolls(g, [v]); assert(g.doSpin(p.id, false)); g.tick(); const d = g.event.detail; assert.strictEqual(g.event.kind, 'appraisalDone'); assert.strictEqual(of(d.after, p) - of(d.before, p), d.value - d.base); for (const x of [q, r]) assert.strictEqual(of(d.after, x), of(d.before, x)); if (last) assert.deepStrictEqual(d.before, last); last = d.after; for (const l of [d.before, d.after]) assert(l.every((x, i) => !i || l[i - 1].v >= x.v)); g.tick(); }
+  assert.strictEqual(p.result.total, of(last, p), '最後の見込みは精算の合計と同じ');
+  assert.deepStrictEqual(run(true)[0].event.detail.before, d0.before, '隠れた資産があっても並びと金額は変わらない');
+});
+
+console.log('— 待っている人の予想 —');
+test('予想は回す前だけ・手番以外だけ。お金も乱数も動かず、何を選んだかは本人にだけ見える', () => {
+  const g = make(['A', 'B', 'C']), [p, q, r] = g.P, id = g.askId, m = g.P.map((x) => x.money);
+  assert(!g.makeGuess(p.id, 'low', id), '自分の番は予想しない'); assert(!g.makeGuess(q.id, 'x', id)); assert(!g.makeGuess(q.id, 'low', id + 1), '前の番の操作'); assert(!g.makeGuess('だれか', 'low', id));
+  const rng = g.rng; g.rng = () => { throw new Error('乱数を使った'); }; assert(g.makeGuess(q.id, 'high', id)); assert(g.makeGuess(q.id, 'low', id), '回す前なら変えられる'); assert(g.makeGuess(r.id, 'high', id)); g.rng = rng;
+  assert.deepStrictEqual(g.me(q.id).guess, { pick: 'low', ok: null, hit: 0, n: 0 }); assert.strictEqual(g.me(p.id).guess, null); assert(!/guess/i.test(JSON.stringify(g.snapshot())), '全員向けの状態には出さない');
+  g.testSpin = () => 3; g.doSpin(p.id, false); assert.strictEqual(g.me(q.id).guess.ok, null, '回っている間は結果を出さない'); assert(!g.makeGuess(q.id, 'high', id), '回り始めたら変えられない'); g.tick();
+  assert.deepStrictEqual(g.me(q.id).guess, { pick: 'low', ok: true, hit: 1, n: 1 }); assert.strictEqual(g.me(r.id).guess.ok, false); assert.deepStrictEqual(g.P.map((x) => x.money), m);
+  g.settleGuess(9); assert.strictEqual(g.guessScore[q.id].n, 1, '1つの番で1回だけ数える'); assert.deepStrictEqual(g.guessBest(), [{ id: q.id, hit: 1, n: 1 }]);
 });
 
 console.log('— 保存と復元 —');

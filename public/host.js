@@ -21,7 +21,7 @@
   // ---------- 接続 ----------
   function create() {
     socket.emit('host:create', {}, function (res) {
-      if (!res || !res.ok) return;
+      if (!res || !res.ok) { if (res && res.error) alert(res.error); return; }
       code = res.code;
       J.store.set('jg_hostkey_' + code, res.hostKey);
       history.replaceState(null, '', '/host?room=' + code);
@@ -64,7 +64,7 @@
       joinUrl = base + '/play?room=' + code;
       var qr = '/qr.svg?u=' + encodeURIComponent(joinUrl);
       $('#qrSmall').src = qr; $('#qrBig').src = qr;
-      $('#joinUrlSmall').textContent = joinUrl; $('#joinUrlBig').textContent = joinUrl;
+      J.putUrl($('#joinUrlSmall'), joinUrl); J.putUrl($('#joinUrlBig'), joinUrl);
     };
     if (!isLocal) return done();
     fetch('/api/info').then(function (r) { return r.json(); }).then(function (info) {

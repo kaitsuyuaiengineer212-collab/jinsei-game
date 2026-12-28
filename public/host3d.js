@@ -36,21 +36,8 @@
     J.setCurrency(def.currency);
     $('#boardSize').textContent = '人生ゲーム・鎌倉 ' + def.tiles.length + 'マス';
     L = K3D.buildLayout(def);
-    var use3d = params.get('mode') !== '2d' && K3D.webglAvailable();
-    if (use3d) {
-      try {
-        view = new K3D.BoardView3D().init({ mount: $('#mount'), overlay: $('#overlay'), def: def, quality: quality, still: still });
-        view.on('manual', function (on) { $('#btnFollow').hidden = !on; });
-        view.on('contextlost', function () { switchTo2D('3D表示が止まったため、2D地図に切り替えました'); });
-        view.on('frame', function (d) { window.__k3dDiag = d; drawMini(); watchFps(); });
-        view.on('house', showHouseInfo);
-        view.on('estate', showEstateInfo);
-        view.on('built', function () { J.Sfx.fanfare(); });
-      } catch (e) {
-        console.error(e);
-        view = null;
-      }
-    }
+    var use3d = params.get('mode') !== '2d' && quality !== '2d' && K3D.webglAvailable();
+    if (use3d) start3D();
     if (!view) switchTo2D(use3d ? '3D表示を開始できなかったため、2D地図で表示しています' : null);
     mini = new K3D.MiniMap($('#miniMap'), L, {});
     bigMap = new K3D.MiniMap($('#bigMap'), L, { big: true });
@@ -59,8 +46,25 @@
     if (state) { try { render(); } finally { first = false; } }
   }
 
+  function start3D() {
+    try {
+      view = new K3D.BoardView3D().init({ mount: $('#mount'), overlay: $('#overlay'), def: def, quality: quality, still: still });
+      view.on('manual', function (on) { $('#btnFollow').hidden = !on; });
+      view.on('contextlost', function () { switchTo2D('3D表示が止まったため、2D地図に切り替えました'); });
+      view.on('frame', function (d) { window.__k3dDiag = d; drawMini(); watchFps(); });
+      view.on('house', showHouseInfo);
+      view.on('estate', showEstateInfo);
+      view.on('built', function () { J.Sfx.fanfare(); });
+    } catch (e) {
+      console.error(e);
+      view = null;
+      J.clear($('#mount')); J.clear($('#overlay'));
+    }
+  }
+
   // ---------- 画質（重い端末では自動で軽量にする。手で選んだら、その選択を守る） ----------
-  var slow = 0, lastTick = 0, frames = 0;
+  // 標準 → 軽量 → 2D地図 → 標準。自動で変えるのは「標準→軽量」の1回だけで、2D地図は提案して選んでもらう
+  var slow = 0, lastTick = 0, frames = 0, offered = false, QNAME = { high: '標準', low: '軽量', '2d': '2D地図' };
   (function count() { frames++; requestAnimationFrame(count); })();
   function watchFps() {
     var t = performance.now();
@@ -68,28 +72,51 @@
     var fps = frames * 1000 / (t - lastTick), skip = document.hidden || t - lastTick > 6000;
     lastTick = t; frames = 0;
     window.__fps = Math.round(fps);
-    if (skip || qualityFixed || quality === 'low') { slow = 0; return; }
+    if (skip || (quality === 'low' ? offered : qualityFixed)) { slow = 0; return; }
     slow = fps < 26 ? slow + 1 : 0;
-    if (slow >= 4) { setQuality('low'); toast('動きが重いため、軽量表示に切り替えました'); }
+    if (slow < 4) return;
+    slow = 0;
+    if (quality === 'low') { offered = true; $('#slowBox').hidden = false; return; }
+    setQuality('low'); toast('動きが重いため、軽量表示に切り替えました');
   }
-  function setQuality(q) { quality = q; if (view) view.setQuality(q); qualityBtn(); }
+  function setQuality(q) {
+    quality = q; slow = 0; $('#slowBox').hidden = true;
+    if (q === '2d') { if (view) switchTo2D(null); }
+    else if (view) view.setQuality(q);
+    else backTo3D();
+    qualityBtn();
+  }
+  function pickQuality(q) { qualityFixed = true; setQuality(q); J.store.set('jg_quality', quality); }
   function qualityBtn() {
-    var b = $('#btnQuality'), low = quality === 'low';
-    b.hidden = !view;
-    b.textContent = low ? '軽量' : '標準';
-    b.setAttribute('aria-label', '画質：' + (low ? '軽量' : '標準') + '。押すと切り替え');
+    var b = $('#btnQuality'), now = view ? quality : '2d';
+    b.hidden = !K3D.webglAvailable();
+    b.textContent = QNAME[now];
+    b.setAttribute('aria-label', '画質：' + QNAME[now] + '。押すと切り替え');
   }
-  $('#btnQuality').addEventListener('click', function () { qualityFixed = true; setQuality(quality === 'low' ? 'high' : 'low'); J.store.set('jg_quality', quality); });
+  $('#btnQuality').addEventListener('click', function () { pickQuality(!view ? 'high' : quality === 'low' ? '2d' : 'low'); });
+  $('#slow2d').addEventListener('click', function () { pickQuality('2d'); });
+  $('#slowKeep').addEventListener('click', function () { $('#slowBox').hidden = true; });
 
   function switchTo2D(msg) {
     if (view) { try { view.dispose(); } catch (e) { /* noop */ } view = null; }
     var cv = $('#fallback');
     cv.hidden = false;
-    $('#miniWrap').hidden = true;
+    $('#miniWrap').hidden = true; $('#btnFollow').hidden = true; $('#slowBox').hidden = true;
     fallback = new K3D.MiniMap(cv, L, { big: true, pad: 90 });
     fallback.resize();
-    if (msg) { var el = $('#k3dError'); el.textContent = msg; el.hidden = false; }
+    $('#k3dError').hidden = !msg;
+    if (msg) $('#k3dError').textContent = msg;
     if (state) fallback.draw(state);
+    qualityBtn();
+  }
+  function backTo3D() {
+    $('#k3dError').hidden = true;
+    start3D();
+    if (!view) { switchTo2D('3D表示を開始できなかったため、2D地図で表示しています'); return; }
+    fallback = null; $('#fallback').hidden = true; $('#miniWrap').hidden = false;
+    lastTick = performance.now(); frames = 0;
+    if (state) view.applySnapshot(state, { fast: true });
+    mini.resize(); drawMini(true);
   }
 
   var miniAt = 0;
@@ -101,41 +128,84 @@
   }
 
   // ---------- 接続 ----------
+  // 直前まで使っていた部屋。タブを閉じても、この大画面で続きに戻れるように覚えておく（部屋は12時間使われないと消える）
+  var KEEP_MS = 12 * 3600 * 1000, savedAt = 0, asking = false;
+  function keepRoom() { savedAt = Date.now(); J.store.set('jg_host_room', JSON.stringify({ code: code, at: savedAt })); }
+  function readSnap(c) { try { return JSON.parse(J.store.get('jg_snap_' + c) || 'null'); } catch (e) { return null; } }
+  function lastRoom() {
+    var r = null;
+    try { r = JSON.parse(J.store.get('jg_host_room') || 'null'); } catch (e) { /* 壊れていたら無いものとして扱う */ }
+    if (!r || !/^[A-Z]{4}$/.test(r.code || '') || !(Date.now() - r.at < KEEP_MS) || !J.store.get('jg_hostkey_' + r.code)) return null;
+    var s = readSnap(r.code);
+    return s && s.players && s.players.length ? { code: r.code, snap: s } : null; // だれも参加していない部屋には戻る意味がない
+  }
+  // 黙って別の部屋を作らず、理由を伝えて選んでもらう。/preview の枠の中だけは、これまでどおり自動で作る
+  function choose(kind, why) {
+    if (/^jgpv-/.test(window.name) && kind !== 'busy') { create(); return; }
+    var from = code, back = lastRoom(), box = J.clear($('#gateBtns'));
+    if (kind !== 'resume' && back && back.code === from) back = null;
+    var text = {
+      resume: ['前のゲームが残っています', '続きから遊ぶか、新しい部屋を作るかを選んでください。'],
+      nokey: ['ルーム ' + from + ' は、この画面では開けません', '大画面は、その部屋を作ったブラウザでだけ開けます。作ったPCの同じブラウザで開き直してください。'],
+      lost: ['ルーム ' + from + ' が見つかりません', '12時間以上使われなかったか、サーバーが再起動して続きの記録が残っていない可能性があります。'],
+      busy: ['いまは新しい部屋を作れません', why || '1分ほどたってから、もう一度試してください。']
+    }[kind];
+    $('#gateTitle').textContent = text[0]; $('#gateText').textContent = text[1];
+    if (back) {
+      var s = back.snap, where = s.phase === 'over' ? '結果発表' : s.phase === 'playing' ? 'ゲームの途中' : '参加受付中';
+      box.appendChild(h('button', { class: 'pink', id: 'gateBack', onclick: function () { leave(); code = back.code; history.replaceState(null, '', '/host3d?room=' + code); attach(); } }, '続きに戻る', h('small', null, 'ルーム ' + back.code + '・' + s.players.length + '人・' + where)));
+    }
+    box.appendChild(h('button', { class: back ? 'ghost' : 'pink', id: 'gateNew', onclick: function () { leave(); create(); } }, '新しい部屋を作る'));
+    if (kind === 'lost') box.appendChild(h('button', { class: 'ghost', id: 'gateRetry', onclick: function () { leave(); attach(); } }, 'もう一度つなぐ'));
+    asking = true; $('#gate').hidden = false; renderConn();
+    box.firstChild.focus();
+  }
+  function leave() { asking = false; $('#gate').hidden = true; renderConn(); }
   function create() {
     socket.emit('host:create', { board: wantBoard }, function (res) {
-      if (!res || !res.ok) return;
+      if (!res || !res.ok) { choose('busy', res && res.error); return; }
       load(res.boardId);
       code = res.code;
       J.store.set('jg_hostkey_' + code, res.hostKey);
+      keepRoom();
       history.replaceState(null, '', '/host3d?room=' + code);
       setupJoin();
     });
   }
   socket.on('connect', function () {
     online = true; renderConn();
-    var key = code && J.store.get('jg_hostkey_' + code);
-    if (code && key) {
-      var snap = state;
-      if (!snap) { try { snap = JSON.parse(J.store.get('jg_snap_' + code) || 'null'); } catch (e) { snap = null; } }
+    if (asking) return; // 選んでもらっている間につなぎ直しただけ
+    if (code) attach(); else if (lastRoom()) choose('resume'); else create();
+  });
+  function attach() {
+    var key = J.store.get('jg_hostkey_' + code);
+    if (key) {
+      var snap = state && state.code === code ? state : readSnap(code), safe = J.store.get('jg_vault_' + code);
       var ask = { code: code, hostKey: key, board: (snap && snap.boardId) || wantBoard }, sent = code;
       // ふだんは名乗るだけ。サーバーが再起動していたときだけ、続きから始めるための控えを送る
       socket.emit('host:attach', Object.assign({ light: 1 }, ask), function (res) {
-        if (res && res.need) socket.emit('host:attach', Object.assign({ snapshot: snap, vault: J.store.get('jg_vault_' + sent) }, ask), attached); else attached(res);
+        if (sent !== code) return;
+        if (!res || !res.need) attached(res);
+        else if (!snap && !safe) choose('lost'); // 控えがないのに空の部屋を作ると、続きに見えて中身がない
+        else socket.emit('host:attach', Object.assign({ snapshot: snap, vault: safe }, ask), attached);
       });
-    } else create();
+    } else choose('nokey');
     function attached(res) {
-      if (!res || !res.ok) { create(); return; }
+      if (!res || !res.ok) { choose('lost'); return; }
+      keepRoom();
       if (BOARDS.indexOf(res.boardId) < 0) { location.replace('/host?room=' + code); return; }
       load(res.boardId);
       setupJoin();
     }
-  });
+  }
   // 手札などを含む控え（中身はサーバーだけが読める暗号文）。サーバーが再起動したときに返す
   socket.on('host:vault', function (v) { if (code && typeof v === 'string') J.store.set('jg_vault_' + code, v); });
   socket.on('disconnect', function () { online = false; renderConn(); });
   var saveTimer = null;
   socket.on('state', function (st) {
+    if (code && st.code && st.code !== code) return; // 前の部屋の遅れて届いた分
     prev = state; state = st;
+    if (Date.now() - savedAt > 60000) keepRoom();
     clearTimeout(saveTimer);
     saveTimer = setTimeout(function () { if (code) J.store.set('jg_snap_' + code, JSON.stringify(state)); }, 300);
     if (!def) return;
@@ -152,7 +222,7 @@
       joinUrl = base + '/play?room=' + code;
       var qr = '/qr.svg?u=' + encodeURIComponent(joinUrl);
       $('#qrSmall').src = qr; $('#qrBig').src = qr; $('#qrPopImg').src = qr;
-      $('#joinUrlBig').textContent = joinUrl; $('#joinUrlPop').textContent = joinUrl;
+      J.putUrl($('#joinUrlBig'), joinUrl); J.putUrl($('#joinUrlPop'), joinUrl);
     };
     if (!isLocal) return done();
     fetch('/api/info').then(function (r) { return r.json(); }).then(function (info) {
@@ -184,8 +254,9 @@
   function again(el, c) { if (first) return; el.classList.remove('in', 'up', 'down'); void el.offsetWidth; el.classList.add(c); }
   // 接続のお知らせと、代わりに回すボタン（本人のスマホがつながっていない・長く動きがないときだけ）
   function renderConn() {
-    var el = $('#conn'), cur = state && state.phase === 'playing' ? J.findPlayer(state, state.currentId) : null, away = cur && !cur.connected;
+    var el = $('#conn'), cur = state && state.phase === 'playing' ? J.findPlayer(state, state.stage === 'choice' && state.event && state.event.actorId || state.currentId) : null, away = cur && !cur.connected;
     var text = !online ? (state ? '再接続中…' : '接続中…') : !state ? '接続中…' : away ? cur.name + 'さんのスマホがつながっていません' : '';
+    if (asking && online) text = '';
     if (el.textContent !== text) el.textContent = text;
     el.hidden = !text;
     var ask = state && state.phase === 'playing' && state.stage === 'await_spin' && !state.event ? state.askId || state.turnId : null;
@@ -221,11 +292,12 @@
     $('#lobby').hidden = !show;
     if (!show) return;
     var chips = J.clear($('#chips'));
+    chips.classList.toggle('many', state.players.length > 4);
     if (!state.players.length) chips.appendChild(h('div', { class: 'empty' }, '参加を待っています…'));
     state.players.forEach(function (p) {
       chips.appendChild(h('div', { class: 'chip' + (p.connected ? '' : ' offline') },
         h('span', { class: 'pcar' }, J.car(p)),
-        h('span', null, p.name),
+        h('span', { class: 'cn' }, p.name),
         h('button', { title: '外す', onclick: function () { kick(p); } }, '✕')));
     });
     $('#btnStart').disabled = state.players.length === 0;
@@ -269,8 +341,8 @@
     var big = !!(visible && ev.kind === 'jobDone' && ev.detail);
     $('#eventLayer').classList.toggle('wide', wide || big);
     $('#eventLayer').classList.toggle('big', big);
-    // 住宅・働き方は項目が多いので、縦いっぱいに使う（その間だけ地図をしまう）
-    document.body.classList.toggle('ev-tall', !!(visible && state.stage === 'choice' && (ev.kind === 'house' || ev.kind === 'villa' || ev.kind === 'career')));
+    // 住宅・働き方・査定は項目が多いので、縦いっぱいに使う（その間だけ地図をしまう）
+    document.body.classList.toggle('ev-tall', !!(visible && (/^appraisal/.test(ev.kind) || state.stage === 'choice' && (ev.kind === 'house' || ev.kind === 'villa' || ev.kind === 'career'))));
     document.body.classList.toggle('ev-on', !!visible);
     if (view) view.setInsetRight(visible && !wide && !big ? $('#eventLayer').getBoundingClientRect().width : 0);
     if (!visible || !ev.detail || !ev.detail.quote || state.stage !== 'choice') dropPreview();
@@ -288,8 +360,8 @@
     card.appendChild(h('div', { class: 'ev-title' }, ev.title));
     if (ev.text) card.appendChild(h('div', { class: 'ev-text' }, ev.text));
     if (ev.delta) card.appendChild(h('div', { class: 'ev-delta ' + (ev.delta > 0 ? 'plus' : 'minus') }, J.delta(ev.delta)));
-    if (ev.kind === 'appraisal' && ev.detail) { card.appendChild(U.facts([['基準査定額', U.yen(ev.detail.base), 'strong']])); card.appendChild(U.appraisalTable(ev.detail.table)); }
-    if (ev.kind === 'appraisalDone' && ev.detail) card.appendChild(U.appraisalView(ev.detail));
+    if (ev.kind === 'appraisal' && ev.detail) { card.appendChild(U.facts([['基準査定額', U.yen(ev.detail.base), 'strong'], ev.detail.before && ev.detail.before.length > 1 ? ['順位', U.rankText(ev.detail, ev.playerId)] : null])); card.appendChild(U.appraisalTable(ev.detail.table)); }
+    if (ev.kind === 'appraisalDone' && ev.detail) { card.appendChild(U.appraisalView(ev.detail)); var std = U.standings(ev.detail, state.players, ev.playerId); if (std) card.appendChild(std); }
     if (ev.kind === 'goal' && ev.detail && ev.detail.result) card.appendChild(U.facts(U.resultRows(ev.detail.result)));
     if (ev.note && ev.kind !== 'jobDone') card.appendChild(h('div', { class: 'ev-note' }, ev.note));
     var rich = life() && state.stage === 'choice' && ev.detail && choicePanel(card, ev);
@@ -465,7 +537,8 @@
         h('div', { class: 'mn ' + (r.money < 0 ? 'minus' : '') }, J.money(r.money))));
     });
     box.appendChild(list);
-    var total = (n - 1) * step + 0.6;
+    var total = (n - 1) * step + 0.6, best = (state.guessBest || []).map(function (x) { return J.findPlayer(state, x.id); }).filter(Boolean);
+    if (best.length) box.appendChild(h('div', { class: 'guess-best', style: { animationDelay: total + 's' } }, '予想名人　', h('b', null, best.map(function (p) { return p.name + 'さん'; }).join('・')), '（' + state.guessBest[0].hit + '回的中）'));
     box.appendChild(h('button', { class: 'pink again', style: { animationDelay: (total + 1) + 's' }, onclick: function () { socket.emit('host:reset'); } }, 'もう一回あそぶ'));
     clearTimeout(resultTimer);
     resultTimer = setTimeout(function () { if (state.phase === 'over') { if (!still) J.confetti(box, 140); J.Sfx.fanfare(); } }, total * 1000);

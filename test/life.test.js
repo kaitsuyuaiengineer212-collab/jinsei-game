@@ -22,6 +22,8 @@ function make(names = ['A'], seed = 1) {
   g.later = (ms, fn) => { g.clearTimer(); g.job_ = fn; };
   const base = g.clearTimer.bind(g);
   g.clearTimer = () => { base(); g.job_ = null; };
+  // 時間切れ：つながっている間は数えない。切れてからだけ数え、過ぎたら既定の選択になる
+  g.timeout = () => { const a = g.prompt.actorId; assert(!g.job_ && !g.event.timeoutMs, 'つながっている間は待つ'); g.setConnected(a, false); assert(g.job_ && g.event.timeoutMs, '切れたら数え始める'); g.setConnected(a, true); assert(!g.job_ && !g.event.timeoutMs, '戻ったら数えるのをやめる'); g.setConnected(a, false); g.tick(); g.setConnected(a, true); };
   g.tick = () => { const f = g.job_; g.job_ = null; if (!f) return false; f(); return true; };
   // 自動で進むところまで進める（選択・ルーレット待ち・トークで止まる）
   g.run = (until) => { let k = 0; while (g.job_ && !(until && until(g))) { if (g.stage === 'choice') break; g.tick(); if (++k > 500) throw new Error('止まらない'); } };
@@ -139,7 +141,7 @@ test('J03 研究者：1〜3のときだけ回し直せる。新しい出目で�
     assert.strictEqual(g.spin.value, 2); g.run((x) => x.stage === 'moving'); assert.strictEqual(g.motion.requestedSteps, 2); assert.strictEqual(p.uses.J03, 1);
   }
 });
-test('J03：選ばずに時間が過ぎたら、元の出目で進む', () => { const g = make(['A']), p = g.P[0]; put(g, p, 'T14', { job: 'J03' }); spin(g, p, 1); assert.strictEqual(g.stage, 'choice'); g.tick(); assert.strictEqual(g.motion.requestedSteps, 1); assert(!p.uses.J03); });
+test('J03：選ばずに時間が過ぎたら、元の出目で進む', () => { const g = make(['A']), p = g.P[0]; put(g, p, 'T14', { job: 'J03' }); spin(g, p, 1); assert.strictEqual(g.stage, 'choice'); g.timeout(); assert.strictEqual(g.motion.requestedSteps, 1); assert(!p.uses.J03); });
 test('J04 大学教授：給料日のたびに加算（上限なし）', () => { for (const k of [0, 3, 6]) assert.strictEqual(payday('J04', [], { set: { payNo: k } }).gain, D.jobs[3].fixedSalary + D.jobs[3].ability.amount); });
 function moveAbility(id, v, set) { const g = make(['A']), p = g.P[0]; put(g, p, 'T14', { job: id }); Object.assign(p, set || {}); const m = p.money; rolls(g, [v]); g.doSpin(p.id, false); g.run((x) => x.stage === 'moving' || x.stage === 'choice'); return { g, p, gain: p.money - m, steps: g.motion ? g.motion.requestedSteps : null }; }
 test('J05・J07・J10・J12：全出目で条件どおり。上限の回数で止まる', () => {
@@ -232,7 +234,7 @@ test('手札は3枚まで。いっぱいなら「受け取らない」か「入�
     const g = make(['A']), p = g.P[0]; put(g, p, 'T31', { job: 'J05' }); const old = ['C04', 'C10', 'C12'].map((c) => give(g, p, c)); spin(g, p, 2);
     assert.strictEqual(g.prompt.name, 'swap'); assert.strictEqual(p.hand.length, 3); assert(!JSON.stringify(g.snapshot()).includes(g.cardType(p.pendingCard.type).name), '全員向けにカード名を出さない');
     const nw = p.pendingCard.iid; assert.strictEqual(g.me(p.id).pendingCard.iid, nw);
-    if (mode === 'time') g.tick(); else assert(g.choose(p.id, false, mode === 'no' ? 'no' : 'swap:' + old[1].iid));
+    if (mode === 'time') g.timeout(); else assert(g.choose(p.id, false, mode === 'no' ? 'no' : 'swap:' + old[1].iid));
     assert.strictEqual(p.hand.length, 3); assert.strictEqual(p.hand.some((c) => c.iid === nw), mode === 'swap');
   }
 });
@@ -266,7 +268,7 @@ test('C08：その場で+6。C09：相手が承認したときだけ双方+3、�
   let g = make(['A', 'B']), [p, q] = g.P; let m = p.money; assert(g.useCard(p.id, give(g, p, 'C08').iid)); assert.strictEqual(p.money, m + 6); assert.strictEqual(g.stage, 'await_spin');
   for (const mode of ['yes', 'no', 'time']) {
     g = make(['A', 'B']); [p, q] = g.P; const c = give(g, p, 'C09'); m = [p.money, q.money]; assert(!g.useCard(p.id, c.iid, p.id), '自分は誘えない'); assert(g.useCard(p.id, c.iid, q.id)); assert.strictEqual(g.event.actorId, q.id); assert(!g.choose(p.id, false, 'yes'), '本人が代わりに承認できない');
-    if (mode === 'time') g.tick(); else assert(g.choose(q.id, false, mode)); const d = mode === 'yes' ? 3 : 0; assert.deepStrictEqual([p.money, q.money], [m[0] + d, m[1] + d]); assert.strictEqual(p.hand.length, mode === 'yes' ? 0 : 1); assert.strictEqual(g.stage, 'await_spin'); assert.strictEqual(g.currentId, p.id); if (mode !== 'yes') assert(!g.useCard(p.id, c.iid, q.id), '同じ番に誘い直せない'); assert(g.doSpin(p.id, false));
+    if (mode === 'time') g.timeout(); else assert(g.choose(q.id, false, mode)); const d = mode === 'yes' ? 3 : 0; assert.deepStrictEqual([p.money, q.money], [m[0] + d, m[1] + d]); assert.strictEqual(p.hand.length, mode === 'yes' ? 0 : 1); assert.strictEqual(g.stage, 'await_spin'); assert.strictEqual(g.currentId, p.id); if (mode !== 'yes') assert(!g.useCard(p.id, c.iid, q.id), '同じ番に誘い直せない'); assert(g.doSpin(p.id, false));
   }
   g = make(['A']); p = g.P[0]; m = p.money; assert(g.useCard(p.id, give(g, p, 'C09').iid)); assert.strictEqual(p.money, m + 3);
 });

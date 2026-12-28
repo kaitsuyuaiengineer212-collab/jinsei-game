@@ -15,6 +15,7 @@ import { Drive } from './motion.js';
 const _look = new THREE.Vector3(), _tag = new THREE.Vector3(), ZERO = { x: 0, z: 0, s: 1 }, AXLE = 0.2, TURN = 0.5, YAW_V = 9, YAW_A = 80;
 const v3 = (p) => new THREE.Vector3(p.x, p.y, p.z);
 
+const MAX_PIXELS = 5000000;
 export class BoardView3D {
   constructor() {
     this.cars = new Map();
@@ -36,7 +37,7 @@ export class BoardView3D {
     const L = this.L = buildLayout(def);
     const renderer = this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
     renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.shadowMap.type = THREE.PCFShadowMap; // 今の Three.js では PCFSoft も中身はこれと同じ（警告だけが出る）
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 0.92;
     renderer.domElement.className = 'k3d-canvas';
@@ -121,7 +122,7 @@ export class BoardView3D {
     this.ro = new ResizeObserver(() => this.resize());
     this.ro.observe(mount);
     this.resize();
-    this.clock = new THREE.Clock();
+    this.lastAt = performance.now();
     this.diagTimer = 0;
     this.lobbyYaw = -1.9;
     this.focusAt('T00', { instant: true });
@@ -129,7 +130,9 @@ export class BoardView3D {
       this.raf = requestAnimationFrame(loop);
       // 見えていない間は描かない（通信は続く。戻ったら、確定している位置から続ける）
       if (document.hidden || !this.onScreen) { this.asleep = true; return; }
-      let dt = this.clock.getDelta();
+      const now = performance.now();
+      let dt = (now - this.lastAt) / 1000;
+      this.lastAt = now;
       if (this.asleep || dt > 0.6) { this.asleep = false; dt = 1 / 60; this.wake(); }
       this.update(dt);
     };
@@ -144,7 +147,6 @@ export class BoardView3D {
   setQuality(q) {
     this.quality = q === 'low' ? 'low' : 'high';
     const low = this.quality === 'low';
-    this.renderer.setPixelRatio(Math.min(low ? 1 : 1.5, window.devicePixelRatio || 1));
     this.sun.castShadow = !low;
     this.props.setStill(this.still, low);
     if (this.vw) this.resize();
@@ -161,6 +163,9 @@ export class BoardView3D {
   resize() {
     const r = this.mount.getBoundingClientRect();
     const w = Math.max(1, r.width), h = Math.max(1, r.height);
+    // 描く細かさ：4Kのような大きな画面では、描く点の総数に上限を付ける（フルHD・一般的なノートPCでは今までと同じ）
+    const pr = Math.min(this.quality === 'low' ? 1 : 1.5, window.devicePixelRatio || 1);
+    this.renderer.setPixelRatio(Math.min(pr, Math.sqrt(MAX_PIXELS / (w * h))));
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();

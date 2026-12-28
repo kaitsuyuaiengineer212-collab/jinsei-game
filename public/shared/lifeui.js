@@ -95,6 +95,24 @@
   function appraisalView(d) {
     return h('div', { class: 'apr-v ' + (d.pct > 100 ? 'up' : d.pct < 100 ? 'down' : '') }, h('div', null, h('small', null, '基準'), h('b', null, yen(d.base))), h('i', { 'aria-hidden': 'true' }), h('div', null, h('small', null, '出目 ' + d.roll), h('b', null, pct(d.pct))), h('i', { 'aria-hidden': 'true' }), h('div', { class: 'sum' }, h('small', null, '売却'), h('b', null, yen(d.value))));
   }
+  // 査定のたびの順位。前の並びから新しい並びへ、行がすべって入れ替わる
+  function rankOf(l, id) { for (var i = 0; i < l.length; i++) if (l[i].id === id) return i + 1; return 0; }
+  function rankText(d, id) {
+    var a = rankOf(d.before, id), b = d.after ? rankOf(d.after, id) : a;
+    return a === b ? (d.after ? b + '位のまま' : 'いま ' + b + '位') : a + '位 → ' + b + '位';
+  }
+  function standings(d, players, id) {
+    if (!d.before || !d.after || d.after.length < 2) return null;
+    var a = rankOf(d.before, id), b = rankOf(d.after, id), by = {};
+    players.forEach(function (p) { by[p.id] = p; });
+    return h('div', { class: 'std' },
+      h('div', { class: 'std-h' + (b < a ? ' up' : b > a ? ' down' : '') }, h('b', null, rankText(d, id)), b < a && b === 1 ? h('span', null, 'いまトップ！') : null),
+      h('div', { class: 'std-l' }, d.after.map(function (x, i) {
+        var p = by[x.id] || { name: '', color: '#ccc' }, dy = rankOf(d.before, x.id) - 1 - i;
+        return h('div', { class: 'std-w' }, h('i', null, String(i + 1)), h('div', { class: 'std-r' + (x.id === id ? ' me' : ''), style: { '--dy': dy } }, h('span', { class: 'std-c', style: { background: p.color } }), h('span', { class: 'std-n' }, p.name), p.goaled || x.id === id ? null : h('small', null, '旅の途中'), h('b', null, yen(x.v))));
+      })),
+      d.after.some(function (x) { return by[x.id] && !by[x.id].goaled && x.id !== id; }) ? h('p', null, '旅の途中の人は、現金と家だけの金額です') : null);
+  }
   // マンション・別荘の簡易図（3Dを使えない端末用）
   function estateSvg(id) {
     var g = s('svg', { viewBox: '0 0 200 130', class: 'house-svg', role: 'img', 'aria-label': '建物の見た目' }), kind = String(id).split('-')[0], alt = /-1$/.test(id);
@@ -111,5 +129,5 @@
   }
   function colorOf(def, kind, id) { var l = def.housing[kind]; return (l.filter(function (c) { return c.id === id; })[0] || l[0]); }
 
-  window.LifeUI = { yen: yen, short: short, spark: spark, move: move, resultRows: resultRows, signed: signed, salary: salary, payType: payType, payTable: payTable, appraisalTable: appraisalTable, appraisalView: appraisalView, termRows: termRows, estateSvg: estateSvg, pct: pct, SLOT: SLOT, limitText: limitText, jobCard: jobCard, handCard: handCard, facts: facts, houseSvg: houseSvg, colorOf: colorOf };
+  window.LifeUI = { yen: yen, short: short, spark: spark, move: move, resultRows: resultRows, signed: signed, salary: salary, payType: payType, payTable: payTable, appraisalTable: appraisalTable, appraisalView: appraisalView, standings: standings, rankText: rankText, termRows: termRows, estateSvg: estateSvg, pct: pct, SLOT: SLOT, limitText: limitText, jobCard: jobCard, handCard: handCard, facts: facts, houseSvg: houseSvg, colorOf: colorOf };
 })();

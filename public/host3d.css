@@ -107,6 +107,14 @@ body.k3d {
 .qr-pop-inner { background: var(--panel); border-radius: 1.6vh; padding: 3vh; display: flex; flex-direction: column; align-items: center; gap: 1.6vh; color: var(--ink); }
 .qr-pop .url { color: var(--deep); }
 
+.gate { position: fixed; inset: 0; z-index: 45; background: var(--paper); color: var(--ink); display: flex; align-items: center; justify-content: center; padding: 24px; }
+.gate-inner { width: min(640px, 100%); background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-card); padding: clamp(22px, 4vh, 44px); text-align: center; }
+.gate h1 { margin: 0; font-size: clamp(24px, 3.6vh, 38px); line-height: 1.35; }
+.gate p { margin: 12px 0 0; font-size: clamp(16px, 2.1vh, 21px); font-weight: 700; line-height: 1.7; color: var(--ink-2); }
+.gate-btns { display: grid; gap: 12px; margin-top: 26px; }
+.gate-btns button { width: 100%; min-height: 58px; font-size: clamp(18px, 2.4vh, 24px); }
+.gate-btns small { display: block; margin-top: 2px; font-size: 0.68em; font-weight: 700; }
+
 /* ロビー：3Dの街を背景に */
 body.k3d .lobby { top: 0; background: rgba(244, 238, 224, 0.93); color: var(--ink); }
 body.k3d .lobby .muted { color: var(--ink-soft); font-size: 2.2vh; }
@@ -225,3 +233,40 @@ body.k3d .roulette-title { color: #fff; }
 .rank-list.full .rank-row { padding: 0.15vh 2vw; }
 .rank-list.full .pcar { width: 8vh; height: 4.8vh; }
 .rank-list.full .nm { font-size: 2.5vh; line-height: 1.15; } .rank-list.full .nm small { font-size: 1.6vh; }
+
+/* 3Dが重いときの提案 */
+.slow-box { position: fixed; left: 50%; top: 9vh; transform: translateX(-50%); z-index: 35; display: flex; align-items: center; gap: 1.2vh; background: var(--panel); color: var(--ink); border: 1px solid var(--line-2); border-radius: 1.4vh; padding: 1.2vh 1.6vh; font-size: max(14px, 1.9vh); box-shadow: 0 2px 10px rgba(50, 42, 24, 0.25); white-space: nowrap; }
+.slow-box button { min-height: 44px; font-size: max(14px, 1.8vh); padding: 0 1.8vh; }
+
+/* ロビー：人数が多くても、開始ボタンは必ず見える（入りきらないときは、名札だけがスクロールする） */
+body.k3d .lobby { overflow: auto; align-items: flex-start; }
+body.k3d .lobby-inner { margin: auto; }
+body.k3d .lobby .start-btn { position: sticky; bottom: 1.6vh; z-index: 1; }
+body.k3d .chip .cn { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
+body.k3d .chips.many { display: grid; grid-template-columns: repeat(auto-fill, minmax(max(200px, 27vh), 1fr)); gap: 1vh; }
+body.k3d .chips.many .chip { font-size: 2vh; padding: 0.5vh 0.8vh; gap: 0.8vh; min-width: 0; }
+body.k3d .chips.many .pcar { width: 6.4vh; height: 3.9vh; flex: none; } body.k3d .chips.many .chip button { flex: none; }
+@media (max-aspect-ratio: 3/2) { body.k3d .lobby-inner { gap: 3vw; } body.k3d .lobby-right { max-width: 52vw; } body.k3d .lobby-right h1 { font-size: 4.4vh; } body.k3d .lobby .big-url { font-size: 1.9vh; } }
+
+/* 縦長の画面（iPadの縦置きなど）：QRと説明を上下に並べる */
+@media (max-aspect-ratio: 1/1) {
+  body.k3d .lobby-inner { flex-direction: column; gap: 1.4vh; padding: 2vh 6vw; max-width: 100vw; text-align: center; }
+  body.k3d .qr-big { width: min(20vh, 70vw); height: min(20vh, 70vw); }
+  body.k3d .lobby .muted, body.k3d .lobby-code, body.k3d .lobby .chips { margin-bottom: 1.2vh; }
+  body.k3d .lobby-code b { font-size: 4.6vh; }
+  body.k3d .lobby-right { max-width: 88vw; }
+  body.k3d .lobby-right h1 { font-size: min(3.8vh, 5.6vw); }
+  body.k3d .lobby .muted, body.k3d .lobby-kicker, body.k3d .lobby-code { font-size: min(2.2vh, 3.6vw); }
+  body.k3d .lobby .big-url { font-size: min(2.2vh, 3.2vw); }
+  body.k3d .lobby-right .chips { justify-content: center; }
+  body.k3d .chips.many { grid-template-columns: repeat(auto-fill, minmax(36vw, 1fr)); }
+  body.k3d .lobby .start-btn { font-size: 2.6vh; padding: 1.2vh 5vh; }
+  body.k3d .chips.many { gap: 0.7vh; }
+  .slow-box { flex-wrap: wrap; justify-content: center; white-space: normal; width: 88vw; text-align: center; }
+  .slow-box b { width: 100%; }
+}
+
+.k3d-event .std { font-size: 1.95vh; }
+
+.guess-best { font-size: 2.2vh; font-weight: 700; margin-top: 1vh; animation: fx-fade 0.6s both; } .guess-best b { font-weight: 800; }
+@keyframes fx-fade { from { opacity: 0; } }

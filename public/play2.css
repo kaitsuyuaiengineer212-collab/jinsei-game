@@ -161,7 +161,7 @@
 .hbtns button { flex: 1; font-size: 15px; padding: 8px 10px; white-space: nowrap; }
 .empty2 { text-align: center; font-weight: 700; color: var(--ink-2); padding: 26px 0; }
 
-.ptoast { position: fixed; left: 50%; top: calc(8px + env(safe-area-inset-top)); transform: translateX(-50%); z-index: 45; background: #14532d; color: #fff; font-weight: 800; font-size: 14px; border-radius: var(--r-btn); padding: 10px 16px; width: max-content; max-width: 92vw; line-height: 1.4; text-align: center; box-shadow: var(--shadow-up); pointer-events: none; }
+.ptoast { position: fixed; left: 50%; top: calc(max(14px, env(safe-area-inset-top)) + 50px); transform: translateX(-50%); z-index: 45; background: #14532d; color: #fff; font-weight: 800; font-size: 14px; border-radius: var(--r-btn); padding: 10px 16px; width: max-content; max-width: 92vw; line-height: 1.4; text-align: center; box-shadow: var(--shadow-up); pointer-events: none; }
 .ptoast.warn { background: #7a4a00; }
 body.nolink .op { opacity: 0.45; }
 .play2 .rn small { white-space: normal; }
@@ -248,3 +248,62 @@ body.nolink .op { opacity: 0.45; }
 .jc-type { --cat: var(--g); } .jobcard .jc-type { --cat: inherit; }
 .sheet .apr { font-size: 15px; } .sheet .ability .apr { font-size: 14px; } .sheet .apr-v { font-size: 15px; }
 @media (max-width: 345px) { .sheet .apr-v { font-size: 13px; padding: 10px 8px; } .facts dd { font-size: 14px; } }
+
+/* 住宅：購入額と、買ったあとの現金（ボタンのすぐ上） */
+.sh-price { display: grid; grid-template-columns: auto 1fr; gap: 12px; padding: 0 4px; }
+.sh-price div:last-child { text-align: right; }
+.sh-price span { display: block; font-size: 12.5px; font-weight: 700; color: var(--ink-2); line-height: 1.3; }
+.sh-price b { display: block; font-size: 20px; font-weight: 800; line-height: 1.25; white-space: nowrap; }
+
+/* 待っている間の予想（「回す」ボタンの場所） */
+.guess { text-align: center; } .guess p { margin: 0 0 6px; font-size: 15px; font-weight: 800; line-height: 1.3; }
+.guess.hit p { color: var(--up); } .guess.miss p { color: var(--ink-2); }
+.guess-b { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.play2 .guess-b button { background: var(--panel); color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--line-2); font-size: 18px; min-height: 48px; padding: 8px; }
+.play2 .guess-b button[aria-pressed="true"] { background: #eaf2e6; box-shadow: inset 0 0 0 2.5px var(--g); color: var(--g); }
+.play2 .guess-b button:disabled { opacity: 0.55; filter: none; } .play2 .guess-b button[aria-pressed="true"]:disabled { opacity: 1; }
+
+/* ===== 下に固定したナビ ===== */
+.play2 { --nav: 66px; --side: max(16px, env(safe-area-inset-left), env(safe-area-inset-right)); }
+.play2 .game { padding-bottom: calc(var(--nav) + 20px + env(safe-area-inset-bottom)); }
+.play2 .nav3 { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; margin: 0; height: auto; padding: 0 var(--side) env(safe-area-inset-bottom); border-radius: 0; box-shadow: 0 -1px 0 var(--line-2); }
+.play2 .nav3 button { height: var(--nav); }
+.play2 .live { margin-top: 12px; }
+/* 「回す」ボタンがナビに隠れないように、画面の高さに合わせてルーレットだけを小さくする */
+.play2 .wheel-area { width: clamp(120px, 100svh - 356px, min(68vw, 268px)); }
+@media (max-height: 640px) {
+  .play2 { --nav: 64px; }
+  .play2 .wheel-area { width: clamp(120px, 100svh - 330px, min(60vw, 200px)); }
+  .play2 .house-view { height: 84px; }
+  .play2 .sheet { max-height: 92svh; }
+  /* 住宅を決めるボタンと「選び直す」を横に並べ、色を見比べる場所を広く取る */
+  .play2 .sh-btns:has(.sh-price) { display: grid; grid-template-columns: 3fr 2fr; }
+  .play2 .sh-btns:has(.sh-price) > * { grid-column: 1 / -1; }
+  .play2 .sh-btns:has(.sh-price) > button.main:has(+ button.alt:last-child) { grid-column: 1; }
+  .play2 .sh-btns:has(.sh-price) > button.main + button.alt:last-child { grid-column: 2; }
+  .sh-price b { font-size: 18px; }
+}
+@media (max-height: 500px) and (orientation: portrait) { .play2 .wheel-area { width: clamp(108px, 100svh - 352px, 200px); } }
+/* 横向き：ルーレットを左、番の表示とボタンを右に並べる */
+@media (orientation: landscape) and (max-height: 500px) {
+  .play2 { --nav: 48px; }
+  .play2 .game:not([hidden]) { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 20px; align-content: start; max-width: 780px; padding: max(8px, env(safe-area-inset-top)) var(--side) calc(var(--nav) + 12px + env(safe-area-inset-bottom)); }
+  .play2 .game > * { grid-column: 2; }
+  .play2 .game > .wheel-area { grid-column: 1; grid-row: 1 / span 5; align-self: center; width: clamp(150px, 100svh - 80px, 300px); margin: 0; }
+  .play2 .game > .live, .play2 .game > .others-title, .play2 .game > .others { grid-column: 1 / -1; }
+  .play2 .topbar { margin-bottom: 4px; }
+  .play2 .me { min-height: 54px; padding: 6px 14px; }
+  .play2 .turnbox { margin: 8px 0; }
+  .play2 .nav3 button { flex-direction: row; gap: 8px; }
+  .play2 .nav3 .vi { position: relative; }
+  .play2 .nav3 .usable .vi::after { margin: 0; top: -4px; right: -5px; }
+  .play2 .sheet { max-height: 94svh; padding: 12px var(--side) calc(8px + env(safe-area-inset-bottom)); }
+  /* シートも横に広げ、内容を左、ボタンを右に置く */
+  .play2 .sheet:has(> .sh-btns > *) { max-width: 780px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(210px, 38%); grid-template-rows: minmax(0, 1fr) auto; column-gap: 18px; row-gap: 6px; }
+  .play2 .sheet:has(> .sh-btns > *) > * { grid-column: 1 / -1; }
+  .play2 .sheet > .sh-scroll:has(+ .sh-btns > *) { grid-column: 1; grid-row: 1; }
+  .play2 .sheet > .sh-scroll + .sh-btns:has(> *) { grid-column: 2; grid-row: 1; margin: 0; align-self: end; max-height: 100%; overflow: auto; }
+  .play2 .sheet > .sh-scroll + .sh-btns:has(.sh-price) > button.op.op { grid-column: 1 / -1; }
+  .play2 .sh-peek { margin-top: 0; }
+  .play2 .viewer { padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right); }
+}

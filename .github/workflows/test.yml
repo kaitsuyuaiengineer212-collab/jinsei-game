@@ -1,0 +1,44 @@
+# 自動テスト。push と Pull Request のたびに動く。
+#   rules … ルール・通信・制限（数分）。main に入れてよいかの目安
+#   screens … 本物のブラウザ（Chromium・WebKit・Firefox）での画面の検査。Pull Request と、手で動かしたときだけ
+# 失敗したときは、撮影した画面をダウンロードできる（Actions の実行結果 → Artifacts）。
+name: test
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: test-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  rules:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version-file: package.json, cache: npm }
+      - run: npm ci
+      - run: npm test
+      - name: 3Dの配信ファイルが、元のコードと同じ版か
+        run: npm run build && git diff --exit-code -- public/dist
+  screens:
+    if: github.event_name != 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        run: ['test:gate', 'test:ui', 'test:life', 'e2e']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version-file: package.json, cache: npm }
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium webkit firefox
+      - run: npm run ${{ matrix.run }}
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with: { name: 'screens-${{ strategy.job-index }}', path: screenshots, retention-days: 7 }

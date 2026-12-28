@@ -200,12 +200,27 @@ class LifeGame extends GraphGame {
     this.stage = 'choice';
     this.after = null;
     this.event = this.makeEvent(p, this.tile(p.tileId), Object.assign({ options: [] }, o.event));
-    this.prompt = { name, actorId: this.event.actorId, data: data || {}, priv: o.priv || [], def: o.def || null };
-    if (o.ms) {
-      this.event.timeoutMs = o.ms;
-      this.event.deadline = Date.now() + o.ms;
-      this.arm('promptTimeout', o.ms);
+    this.prompt = { name, actorId: this.event.actorId, data: data || {}, priv: o.priv || [], def: o.def || null, ms: o.ms || 0 };
+    this.guardPrompt();
+  }
+  // 返事を待つ時間（ms のある選択だけ）。スマホがつながっている間は、いつまでも待つ。切れている間だけ数え、過ぎたら何もしない方（def）を選ぶ。
+  // つながっているのに長く動かないときは、大画面の代理ボタンで進められる。
+  guardPrompt() {
+    const q = this.prompt, ev = this.event;
+    if (this.stage !== 'choice' || !q || !q.ms || !ev) return;
+    const a = this.players.get(q.actorId);
+    if (a && a.connected) {
+      if (this.armed && this.armed.name === 'promptTimeout') this.clearTimer();
+      delete ev.timeoutMs; delete ev.deadline;
+    } else if (!this.armed) {
+      ev.timeoutMs = q.ms; ev.deadline = Date.now() + q.ms;
+      this.arm('promptTimeout', q.ms);
     }
+  }
+  setConnected(pid, on) {
+    const r = super.setConnected(pid, on);
+    if (r && this.prompt && pid === this.prompt.actorId) this.guardPrompt();
+    return r;
   }
 
   // ---------- 操作 ----------
@@ -249,8 +264,8 @@ class LifeGame extends GraphGame {
     const h = 'on_' + q.name;
     this.clearTimer();
     const r = this[h](p, key, q.data, card, timedOut);
-    // 受け付けられなかったときは、同じ選択のまま残り時間を数え直す
-    if (r === false && this.prompt === q && !this.armed && this.event && this.event.deadline) this.arm('promptTimeout', Math.max(0, this.event.deadline - Date.now()));
+    // 受け付けられなかったときは、同じ選択のまま待つ（切れている人の分は数え直す）
+    if (r === false && this.prompt === q) this.guardPrompt();
     return r !== false;
   }
 
@@ -1049,10 +1064,11 @@ class LifeGame extends GraphGame {
     this.log('サーバーが再起動したため、続きから再開しました');
     const a = this.armed;
     this.armed = null;
+    if (this.prompt && !this.prompt.ms && this.event && this.event.timeoutMs) this.prompt.ms = this.event.timeoutMs; // 前の版の控え
     if (a) {
       this.arm(a.name, a.ms);
       if (this.event && this.event.deadline) this.event.deadline = Date.now() + a.ms;
-    }
+    } else this.guardPrompt();
     this.emit();
     return true;
   }

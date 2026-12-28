@@ -28,7 +28,7 @@
       if (v == null || v === false) continue;
       if (k === 'class') el.className = v;
       else if (k === 'text') el.textContent = v;
-      else if (k === 'style' && typeof v === 'object') Object.assign(el.style, v);
+      else if (k === 'style' && typeof v === 'object') { for (var q in v) if (q.slice(0, 2) === '--') el.style.setProperty(q, v[q]); else el.style[q] = v[q]; }
       else if (k === 'dataset') Object.assign(el.dataset, v);
       else if (k.slice(0, 2) === 'on' && typeof v === 'function') el.addEventListener(k.slice(2), v);
       else el.setAttribute(k, v === true ? '' : v);
@@ -177,6 +177,8 @@
     socket.on('beat', function (ok) { if (typeof ok === 'function') ok(); }); // 大画面がつながっているかの確認への返事
     return socket;
   }
+  // 参加用のアドレス。折り返すときは、ルームコードの途中ではなく「?room=」の前で改行する
+  function putUrl(el, url) { var i = url.indexOf('?'); clear(el).appendChild(h('span', null, url.slice(0, i))); el.appendChild(document.createElement('wbr')); el.appendChild(h('span', null, url.slice(i))); }
   function remember(room, name) { store.set('jg_joined', room); store.set('jg_name', name); store.set('jg_joined_at', String(Date.now())); }
 
   // ---------- ルーレット ----------
@@ -451,7 +453,7 @@
   window.JG = {
     B: B, h: h, s: s, clear: clear, $: $,
     money: money, delta: delta, setCurrency: setCurrency, usd: function () { return !!cur; }, initial: initial, findPlayer: findPlayer, jobText: jobText, badges: badges,
-    statusText: statusText, randomId: randomId, store: store, onReturn: onReturn, relink: relink, wire: wire, revive: revive, remember: remember,
+    statusText: statusText, randomId: randomId, store: store, onReturn: onReturn, relink: relink, wire: wire, revive: revive, remember: remember, putUrl: putUrl,
     Wheel: Wheel, wheelTarget: wheelTarget, hashOffset: hashOffset, mod: mod,
     Sfx: Sfx, confetti: confetti, car: car, carKey: carKey, shade: shade
   };

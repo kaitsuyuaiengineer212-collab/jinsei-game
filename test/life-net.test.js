@@ -83,7 +83,7 @@ class Room {
     } else if (s.stage === 'event' && ev.actorId === p.id) { p.last = k; p.s.emit('player:ack', { eventId: ev.id }); } else if (s.stage === 'choice' && ev.actorId === p.id) {
       if (!p.me || p.me.eventId !== ev.id) return;
       const priv = p.me.options;
-      const all = ev.options.concat(priv).filter((o) => !o.disabled && o.key !== 'back' && !String(o.key).startsWith('c:'));
+      const all = ev.options.concat(priv).filter((o) => !o.disabled && o.key !== 'back' && !/^[cu]:/.test(o.key)); // 色や建物を選ぶだけの操作は、画面が進まないので選ばない
       if (!all.length) return;
       p.last = k; p.s.emit('player:choose', { key: all[Math.floor(Math.random() * all.length)].key, eventId: ev.id });
     }
@@ -165,7 +165,7 @@ async function proxy(url) {
     if (s.phase !== 'playing' || k === key) return; k = key;
     if (s.stage === 'await_spin') r.h.emit('host:spin', { askId: s.askId });
     else if (s.stage === 'event') r.h.emit('host:next', { eventId: ev.id });
-    else if (s.stage === 'choice') r.h.emit('host:choose', { key: ev.options.filter((o) => !o.disabled && o.key !== 'back')[0].key, eventId: ev.id });
+    else if (s.stage === 'choice') r.h.emit('host:choose', { key: ev.options.filter((o) => !o.disabled && o.key !== 'back' && !/^[cu]:/.test(o.key))[0].key, eventId: ev.id });
   };
   r.h.on('state', byHost); byHost();
   await until(() => r.state.players.find((p) => p.id === b.id).progress > 0, 8000);

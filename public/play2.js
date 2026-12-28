@@ -42,6 +42,7 @@
   $('#nameInput').value = J.store.get('jg_name') || '';
   function showError(msg) { var e = $('#joinError'); e.textContent = msg || ''; e.hidden = !msg; }
   function showScreen(name) {
+    if ($('#' + name).hidden) window.scrollTo(0, 0); // 前の画面でスクロールした位置を持ち越さない
     $('#join').hidden = name !== 'join';
     $('#game').hidden = name !== 'game';
     if (name !== 'game') { $('#result').hidden = true; hideSheet(); closeView(); }
@@ -60,7 +61,7 @@
       if (onReply) onReply();
       if (!res || !res.ok) {
         // サーバー再起動の直後は、大画面がルームを戻すまで少し待って入り直す（最大2分）
-        if (auto && res && res.reason === 'no_room' && retryCount < 40) {
+        if (auto && res && (res.reason === 'no_room' || res.reason === 'wait') && retryCount < 40) {
           retryCount++;
           if (!joined) { showError('ルーム ' + roomCode + ' の大画面を待っています…別のルームに入るときは、コードを入れ直してね'); askRoom(); }
           conn('wait', 'sync', '大画面を待っています');
@@ -164,6 +165,7 @@
     showError('ホストに外されました。もう一度参加できます。');
   });
   socket.on('state', function (st) {
+    heard++;
     if (!joined) return;
     if (state && state.code !== st.code) { me = null; lastNote = null; dropMap(); } // 別の部屋の内容は持ち越さない
     state = st;
@@ -173,7 +175,7 @@
     try { render(); } finally { first = false; }
     sayHello();
   });
-  socket.on('me', function (m) { me = m; if (state && joined) { sayNotes(); renderHandCount(); renderSheet(); renderView(true); renderSpin(); } });
+  socket.on('me', function (m) { heard++; me = m; if (state && joined) { sayNotes(); renderHandCount(); renderSheet(); renderView(true); renderSpin(); } });
   // 画面に戻ったら、つながっているかを確かめて今の状態を取り直す
   J.onReturn(function (away) {
     if (!joined) { if (away > 5000 && !seat) J.revive(socket); return; }
@@ -206,7 +208,16 @@
   function send(ev, d) {
     if (!linked || !socket.connected) { toast('今つながっていません。つながると押せます', true); return false; }
     socket.emit(ev, d);
+    var at = heard;
+    clearTimeout(quietTimer);
+    quietTimer = setTimeout(function () { if (heard === at) checkLine(); }, 3000);
     return true;
+  }
+  // 押したのに3秒たっても何も届かない＝「接続中」のまま実は切れているかもしれない。確かめて、だめならつなぎ直す
+  function checkLine() {
+    if (!joined || !linked || !socket.connected || document.visibilityState !== 'visible') return;
+    conn('wait', 'sync', '回線を確認しています');
+    J.revive(socket, function (alive) { join(joined, J.store.get('jg_name') || '', true, alive); });
   }
   function mine() { return state && J.findPlayer(state, myId); }
   function canSpin() { return !!state && linked && state.phase === 'playing' && state.currentId === myId && state.stage === 'await_spin' && !state.hostAway; }
@@ -241,6 +252,7 @@
     J.Sfx.turn();
   }
 
+  var heard = 0, quietTimer = null; // サーバーから何か届いた回数
   function toast(text, warn) {
     var t = $('#ptoast');
     t.textContent = text; t.className = 'ptoast' + (warn ? ' warn' : ''); t.hidden = false;
@@ -307,7 +319,21 @@
   function setText(el, t) { if (el.textContent !== t) el.textContent = t; }
 
   function usableCards() { return me && linked ? me.hand.filter(function (c) { return c.usable; }) : []; }
+  // 待っている間の予想。「回す」ボタンと同じ場所に出すので、画面の並びは変わらない
+  function renderGuess() {
+    var g = state.phase === 'playing' && state.currentId !== myId && me && me.guess, open = g && linked && state.stage === 'await_spin' && !state.hostAway;
+    $('#guess').hidden = !g; $('#spinBtn').hidden = !!g;
+    if (!g) return;
+    var done = g.ok != null;
+    setText($('#guessText'), done ? (g.ok ? '当たり！' : 'はずれ') + '（' + g.n + '回中' + g.hit + '回）' : g.pick ? (state.stage === 'await_spin' ? '予想しました' : '結果は…') : state.stage === 'await_spin' ? 'ルーレットの数字を予想しよう' : '次の番で予想できます');
+    $('#guess').className = 'guess' + (done ? g.ok ? ' hit' : ' miss' : '');
+    each(document.querySelectorAll('[data-guess]'), function (b) { b.disabled = !open; b.setAttribute('aria-pressed', String(b.dataset.guess === g.pick)); });
+  }
+  each(document.querySelectorAll('[data-guess]'), function (b) {
+    b.addEventListener('click', function () { if (me && me.guess && me.guess.pick !== b.dataset.guess) send('player:guess', { key: b.dataset.guess, askId: state.askId }); });
+  });
   function renderSpin() {
+    renderGuess();
     var can = canSpin(), gamble = can && state.pending.purpose === 'gamble', apr = can && state.pending.purpose === 'appraisal', add = state.mods && state.mods.moveAdd;
     $('#spinBtn').disabled = !can;
     $('#spinBtn').textContent = gamble ? 'チャンスのルーレットを回す！' : apr ? '査定のルーレットを回す！' : 'ルーレットを回す！';
@@ -392,9 +418,6 @@
   function big(label, value, cls) { return h('div', { class: 'sh-num' + (cls ? ' ' + cls : '') }, label ? h('span', null, label) : null, h('b', null, value)); }
   function para(t, cls) { return t ? h('p', { class: cls || 'sh-text' }, t) : null; }
   function add(box) { for (var i = 1; i < arguments.length; i++) if (arguments[i]) box.appendChild(arguments[i]); }
-  // 選ばないまま時間がたつと既定の動きになる場面だけ、短く知らせる
-  var AUTO = { postSpin: 'このまま進みます', pay: 'このまま受け取ります', card: '受け取らずに進みます', invite: '見送りになります', insurance: '加入せずに進みます', stock: '取引せずに進みます', villa: '見送りになります', family: '見送りになります' };
-  function autoNote(ev) { return ev.timeoutMs ? para('しばらく選ばないと、' + (AUTO[ev.kind] || 'カードを使わずに進みます'), 'sh-auto') : null; }
 
   function renderSheet() {
     var ev = state && state.event;
@@ -466,7 +489,7 @@
     } else if (ev.kind === 'accident' && S.lines) {
       add(body, para(ev.text), h('div', { class: 'brk' }, U.facts(S.lines.map(function (l) { return [l.label, U.signed(l.amount), l.total ? 'strong down' : l.amount > 0 ? 'up' : '']; }))), S.loans ? para('足りない分は、約束手形' + S.loans + '枚で借りました', 'sh-note') : null);
     } else if (ev.kind === 'jobDone' && ev.detail) add(body, U.jobCard(ev.detail.job));
-    else if (ev.kind === 'appraisalDone' && ev.detail) add(body, para(U.SLOT[ev.detail.slot] + '：' + ev.text), U.appraisalView(ev.detail), U.appraisalTable(ev.detail.table, ev.detail.roll));
+    else if (ev.kind === 'appraisalDone' && ev.detail) add(body, para(U.SLOT[ev.detail.slot] + '：' + ev.text), U.appraisalView(ev.detail), ev.detail.after && ev.detail.after.length > 1 ? h('p', { class: 'sh-text mid' }, '順位：' + U.rankText(ev.detail, myId)) : null, U.appraisalTable(ev.detail.table, ev.detail.roll));
     else if (ev.kind === 'familyDone') add(body, h('div', { class: 'fam-i ' + ev.tone }, I.svg(ev.icon)), para(ev.text, 'sh-text mid'));
     else if (ev.kind === 'goal' && ev.detail && ev.detail.result) add(body, big('最終資産', U.yen(ev.detail.result.total)), h('div', { class: 'brk' }, U.facts(U.resultRows(ev.detail.result))));
     else if (ev.kind === 'card' && ev.tone === 'good' && me && me.hand.length) {
@@ -509,7 +532,6 @@
     // A：標準
     if (ev.kind === 'postSpin') { title.textContent = '今回の出目'; add(c.body, big('', state.spin.value + 'マス')); } else add(c.body, para(ev.text), para(ev.note, 'sh-note'));
     ev.options.forEach(function (o, i) { c.foot.appendChild(op(o.label, i ? 'alt' : 'main', function () { return choose(o.key, ev); }, null, o.disabled)); });
-    add(c.foot, autoNote(ev));
   }
   // C：カード。文言は、実際のカードの効果とサーバーが決めた数字から作る
   function paper(card, text, extra) {
@@ -524,7 +546,6 @@
       c.body.appendChild(paper(card, text, op(o.label.indexOf('「') === 0 ? '使って' + fx : '使って研修を受ける（' + U.yen(o.cost) + '）', 'main', function () { return choose(o.key, ev); })));
     });
     ev.options.forEach(function (o, i) { c.foot.appendChild(op(moving && o.key === 'go' ? 'カードを使わず' + o.label : o.label, 'alt', function () { return choose(o.key, ev); }, null, o.disabled)); });
-    add(c.foot, autoNote(ev));
   }
   function swapSheet(c, ev, title) {
     title.textContent = '手札がいっぱいです';
@@ -534,7 +555,6 @@
       c.body.appendChild(pickRow({ key: o.key, icon: card.iconKey, title: card.name, text: card.text, right: '入れ替え', disabled: !linked, go: function () { return choose(o.key, ev); } }));
     });
     ev.options.forEach(function (o) { c.foot.appendChild(op(o.label, 'alt', function () { return choose(o.key, ev); })); });
-    add(c.foot, autoNote(ev));
   }
   // B：2案の比較。押した方がそのまま選択になる
   function versus(list) { return h('div', { class: 'versus' }, list.map(function (o) { return h('button', { type: 'button', class: 'vs op', disabled: o.disabled || !linked, dataset: { key: o.key }, onclick: function (e) { sendOnce(e.currentTarget, o.go); } }, h('b', null, o.title), o.num ? h('strong', { class: o.cls || '' }, o.num) : null, o.rows || null, o.why ? h('span', { class: 'why' }, o.why) : null); })); }
@@ -544,7 +564,6 @@
       { key: 'keep', title: '受け取る', num: ev.text.replace(/^このままだと給料は\s*/, ''), go: function () { return choose('keep', ev); } },
       { key: 'retry', title: '回し直す', rows: h('span', null, retry.label.replace(/で回し直す$/, 'を使う')), go: function () { return choose('retry', ev); } }
     ]), para(ev.note, 'sh-note'));
-    add(c.foot, autoNote(ev));
   }
   // 分岐：道のりにあるマスの数を、盤面から数えて並べる
   var KINDS = [['moneyPlus', '収入'], ['moneyMinus', '出費'], ['pay', '給料'], ['card', 'カード'], ['chance', 'チャンス'], ['talk', 'トーク'], ['training', '研修']];
@@ -575,7 +594,6 @@
     add(c.body, h('div', { class: 'cmp' }, U.facts([['現金', U.yen(mine().money)], o ? ['加入したあと', o.disabled ? o.reason : U.yen(o.balance), o.disabled ? 'down' : 'strong'] : null])));
     c.foot.appendChild(op(o ? U.yen(o.cost) + ' で加入する' : '保険を選んでください', 'main', function () { return choose(o.key, ev); }, 'confirmBtn', !o || o.disabled));
     c.foot.appendChild(op('加入しない', 'alt', function () { return choose('no', ev); }));
-    add(c.foot, autoNote(ev));
   }
   function stockSheet(c, ev) {
     var d = ev.detail, a = (me && me.assets) || { shares: 0, stock: 0 };
@@ -583,7 +601,6 @@
       h('div', { class: 'cmp' }, U.facts([['持ち株', a.shares + '株（' + U.yen(a.stock) + '）'], ['現金', U.yen(mine().money)]])),
       versus(c.priv.map(function (o) { return { key: o.key, title: o.label, num: U.signed(-o.cost), rows: o.disabled ? null : h('span', null, '現金 ' + U.yen(o.balance), h('br'), '持ち株 ' + o.shares + '株'), why: o.disabled ? o.reason : '', disabled: o.disabled, go: function () { return choose(o.key, ev); } }; })));
     ev.options.forEach(function (o) { c.foot.appendChild(op('取引しない', 'alt', function () { return choose(o.key, ev); })); });
-    add(c.foot, autoNote(ev));
   }
 
   // 就職・転職：候補の一覧＋選んだカードの詳細
@@ -635,7 +652,6 @@
         var p = c.priv.filter(function (x) { return x.key === o.key; })[0], use = p || o, q = use.quote;
         body.appendChild(pickRow({ key: use.key, card: !!p, icon: { 'k:condo': 'condo', 'v:coast': 'villa', 'v:hill': 'villa' }[use.key] || 'house', title: use.label, text: (q ? (ev.kind === 'villa' ? use.text + '・' : '') + 'ゴールの査定 ' + U.yen(q.low) + '〜' + U.yen(q.high) : use.text) + (use.left ? '・あと' + use.left + '棟' : ''), why: use.disabled ? use.reason : '', disabled: use.disabled || !linked, go: function () { return choose(use.key, ev); } }));
       });
-      add(foot, autoNote(ev));
       return;
     }
     var q = d.quote, wall = def && d.wall && U.colorOf(def, 'wallColors', d.wall), roof = def && d.roof && U.colorOf(def, 'roofColors', d.roof), box = c.keepView || h('div', { class: 'house-view' });
@@ -647,14 +663,19 @@
     if (d.step === 'design' && def) colorPick(body, d, ev);
     if (d.units) body.appendChild(h('div', { class: 'sws two', role: 'group', 'aria-label': '建物' }, d.units.map(function (u) { return h('button', { type: 'button', class: 'sw op', 'aria-pressed': String(u.id === d.unit), disabled: !u.free || !linked, dataset: { unit: u.id }, onclick: function () { choose('u:' + u.id, ev); } }, u.name + (u.free ? '' : '（売り切れ）')); })));
     if (d.step !== 'design') body.appendChild(para(d.place + '・' + d.note + (d.step === 'condo' ? '。空いている部屋は残り' + d.left + '戸' : ''), 'sh-note'));
-    body.appendChild(h('div', { class: 'cmp' }, U.facts(U.termRows(q))));
+    body.appendChild(h('div', { class: 'cmp' }, U.facts(U.termRows(q).slice(2))));
+    foot.appendChild(priceLine(q));
     body.appendChild(h('div', { class: 'ability' }, h('b', null, 'ゴールで売値が変動'), U.appraisalTable(q.table)));
     c.priv.forEach(function (o) { foot.appendChild(op(o.label + '（残り ' + U.yen(o.balance) + '）', 'cardopt', function () { return choose(o.key, ev); })); });
     ev.options.forEach(function (o) {
       if (o.key.indexOf('u:') === 0) return;
       if (o.key === 'buy') foot.appendChild(op(o.disabled ? o.reason : o.label, 'main', function () { return choose('buy', ev); }, 'confirmBtn', o.disabled)); else skip(o);
     });
-    add(foot, autoNote(ev));
+  }
+  // 決めるボタンのすぐ上に、いくらで、いくら残るかを必ず見せる（小さい画面でもスクロールなしで見える）
+  function priceLine(q) {
+    var cell = function (t, v, bad) { return h('div', null, h('span', null, t), h('b', bad ? { class: 'minus' } : null, v)); };
+    return h('div', { class: 'sh-price' }, cell('購入額', U.yen(q.price)), cell('買ったあとの現金', q.balance < 0 ? 'あと ' + U.yen(-q.balance) : U.yen(q.balance), q.balance < 0));
   }
   function colorPick(body, d, ev) {
     [['外壁の色', 'wallColors', 'wall'], ['屋根の色', 'roofColors', 'roof']].forEach(function (g) {
@@ -667,7 +688,6 @@
   function familySheet(c, ev) {
     add(c.body, h('div', { class: 'fam-i' }, I.svg(ev.icon)), para(ev.text, 'sh-text mid'));
     ev.options.forEach(function (o, i) { c.foot.appendChild(op(o.label, i ? 'alt' : 'main', function () { return choose(o.key, ev); })); });
-    add(c.foot, autoNote(ev));
   }
 
   // 住宅：地域 → 等級 → 色と確認
@@ -696,7 +716,8 @@
         })));
       });
     }
-    body.appendChild(h('div', { class: 'cmp' }, U.facts([['購入額', U.yen(q.price), 'strong'], ['点検（2回分）', U.yen(q.maintenance * 2)], ['ゴールで売却', U.yen(q.resale)], ['差引の損益', U.signed(q.profit), q.profit >= 0 ? 'up' : 'down'], ['買ったあとの現金', U.yen(q.balance)]])));
+    body.appendChild(h('div', { class: 'cmp' }, U.facts([['点検（2回分）', U.yen(q.maintenance * 2)], ['ゴールで売却', U.yen(q.resale)], ['差引の損益', U.signed(q.profit), q.profit >= 0 ? 'up' : 'down']])));
+    foot.appendChild(priceLine(q));
     priv.forEach(function (o) { foot.appendChild(op(o.label + '（残り ' + U.yen(o.balance) + '）', 'cardopt', function () { return choose(o.key, ev); })); });
     ev.options.forEach(function (o) { foot.appendChild(op(o.key === 'buy' ? 'この家を ' + o.label : o.label, o.key === 'buy' ? 'main' : 'alt', function () { return choose(o.key, ev); }, o.key === 'buy' ? 'confirmBtn' : null, o.disabled)); });
   }

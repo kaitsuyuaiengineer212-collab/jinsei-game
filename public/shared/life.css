@@ -70,3 +70,16 @@
 .facts .up dd { color: #14713a; }
 .facts .down dd { color: #b3271c; }
 .house-svg { width: 100%; height: 100%; display: block; }
+
+/* 査定のたびの順位（大画面）。順位の数字は動かさず、人の行だけがすべって入れ替わる */
+.std { margin-top: 0.7em; text-align: left; }
+.std-h { display: flex; align-items: baseline; justify-content: center; gap: 0.6em; font-weight: 800; } .std-h b { font-size: 1.35em; } .std-h.up b { color: #14713a; } .std-h.down b { color: #b3271c; }
+.std-l { margin-top: 0.35em; }
+.std-w { display: flex; align-items: center; gap: 0.5em; height: 1.95em; } .std-w > i { font-style: normal; font-weight: 800; width: 1.3em; text-align: right; color: #55625a; }
+.std-r { flex: 1; min-width: 0; height: 1.75em; display: flex; align-items: center; gap: 0.45em; background: #fff; border: 1px solid #e3d8bf; border-radius: 0.5em; padding: 0 0.6em; animation: std-move 0.9s cubic-bezier(0.3, 0, 0.2, 1) 0.8s both; position: relative; }
+.std-r.me { background: #fdf0c4; border-color: #b98a12; z-index: 1; }
+.std-c { width: 0.8em; height: 0.8em; border-radius: 50%; flex: none; border: 1px solid rgba(0, 0, 0, 0.35); }
+.std-n { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 800; } .std-r small { font-size: 0.72em; font-weight: 700; color: #55625a; white-space: nowrap; } .std-r b { font-weight: 800; white-space: nowrap; }
+.std p { margin: 0.35em 0 0; font-size: 0.78em; font-weight: 700; color: #55625a; text-align: center; }
+@keyframes std-move { from { transform: translateY(calc(var(--dy) * 1.95em)); } to { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .std-r { animation: none; } }

@@ -21,6 +21,8 @@ function wire(g, seed) {
   g.later = (ms, fn) => { g.clearTimer(); g.job_ = fn; };
   const base = g.clearTimer.bind(g);
   g.clearTimer = () => { base(); g.job_ = null; };
+  // 時間切れ：つながっている間は数えない。切れてからだけ数え、過ぎたら既定の選択になる
+  g.timeout = () => { const a = g.prompt.actorId; assert(!g.job_ && !g.event.timeoutMs, 'つながっている間は待つ'); g.setConnected(a, false); assert(g.job_ && g.event.timeoutMs, '切れたら数え始める'); g.setConnected(a, true); assert(!g.job_ && !g.event.timeoutMs, '戻ったら数えるのをやめる'); g.setConnected(a, false); g.tick(); g.setConnected(a, true); };
   g.tick = () => { const f = g.job_; g.job_ = null; if (!f) return false; f(); return true; };
   g.run = (until) => { let k = 0; while (g.job_ && !(until && until(g))) { if (g.stage === 'choice') break; g.tick(); if (++k > 500) throw new Error('止まらない'); } };
   return g;
@@ -120,7 +122,7 @@ test('1画面で両方に加入でき、選んだあと残りの移動を続け�
 test('保険料は現金だけ。足りない組み合わせは選べず、借り入れもしない。時間切れは加入なし', () => {
   const g = make(['A']), p = g.P[0]; put(g, p, 'T12', { set: { money: 400 } }); go(g, p, 2);
   const o = g.me(p.id).options; assert.deepStrictEqual(o.map((x) => x.disabled), [false, false, true]); assert(!g.choose(p.id, false, 'ins:life+auto')); assert(!g.choose(p.id, false, 'ins:fire'));
-  assert(g.job_, '断られても時間切れの予約は残る'); g.tick(); g.run(); assert.deepStrictEqual(p.insurance, {}); assert.strictEqual(p.debts.length, 0); assert.strictEqual(p.money, 400); assert.strictEqual(p.tileId, 'T13');
+  g.timeout(); g.run(); assert.deepStrictEqual(p.insurance, {}); assert.strictEqual(p.debts.length, 0); assert.strictEqual(p.money, 400); assert.strictEqual(p.tileId, 'T13');
   const h = make(['A']), q = h.P[0]; put(h, q, 'T12', { set: { money: 100 } }); until(h, q, 2, [], (x) => x.event); assert.strictEqual(q.tileId, 'T13', '買えないときは止まらない');
 });
 test('火災保険は家がある人だけ', () => {

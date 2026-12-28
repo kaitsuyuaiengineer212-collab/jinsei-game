@@ -338,11 +338,21 @@ class EstateGame extends AssetGame {
     this.stage = 'await_spin';
     this.askId = this.nid();
     this.pending = { purpose: 'appraisal', rule: { slot, propertyId: x.id } };
-    this.event = this.makeEvent(p, this.tile(p.tileId), { kind: 'appraisal', icon: x.type, title: `${SLOT_NAME[slot]}の査定`, text: x.name, prompt: 'ルーレットを回して売値を決めよう！', detail: this.appraisalView(p, x) });
+    this.event = this.makeEvent(p, this.tile(p.tileId), { kind: 'appraisal', icon: x.type, title: `${SLOT_NAME[slot]}の査定`, text: x.name, prompt: 'ルーレットを回して売値を決めよう！', detail: Object.assign(this.appraisalView(p, x), { before: this.standings(p, slot) }) });
     this.guardOffline();
   }
   appraisalView(p, x) {
     return { propertyId: x.id, slot: x.slot, type: x.type, name: x.name, base: x.base, table: this.priceTable(x.type, x.base), order: p.arrival.order, index: p.arrival.queue.indexOf(x.slot) + 1, count: p.arrival.queue.length };
+  }
+  // いまの順位（見せるためだけのもの。結果には影響しない）。ほかの人の株・お宝・借金は本人だけの情報なので、ここでも使わない
+  //   ゴール済み … 最終資産 ／ 査定中の本人 … 精算の見込み（まだの物件は基準額） ／ 旅の途中 … 現金と、持っている家の基準額
+  standings(p, slot) {
+    const A = p.arrival, homes = (q, f) => this.unsold(q).reduce((s, x) => s + f(x), 0);
+    const list = this.order.map((id) => this.players.get(id)).map((q) => ({
+      id: q.id, order: q.finishOrder || 99,
+      v: q.goaled ? q.money : q === p ? A.cash + A.treasure + A.stock + A.bonus - A.debt + homes(q, (x) => (x.appraisal && x.slot !== slot ? x.appraisal.value : x.base)) : q.money + homes(q, (x) => x.base)
+    }));
+    return list.sort((a, b) => b.v - a.v || a.order - b.order).map((x) => ({ id: x.id, v: x.v }));
   }
   // 査定待ちのまま本人の回線が切れたら、しばらく待ってからサーバーが代わりに回す（同じ抽選を1回だけ）
   waitingAppraisal() { return this.phase === 'playing' && this.stage === 'await_spin' && this.pending && this.pending.purpose === 'appraisal'; }
@@ -364,13 +374,14 @@ class EstateGame extends AssetGame {
     this.event = ev; // 回っている間も、どの物件の査定かを出しておく
   }
   resolveSpin() {
+    if (this.spin && this.spin.purpose === 'move' && !this.spin.again) this.settleGuess(this.spin.value);
     if (!this.spin || this.spin.purpose !== 'appraisal') return super.resolveSpin();
     const p = this.current, slot = this.pending.rule.slot;
     if (!p || !p.arrival || p.arrival.settled) return;
-    const x = this.appraise(p, slot), a = x.appraisal, d = a.value - x.base;
+    const x = this.appraise(p, slot), a = x.appraisal, d = a.value - x.base, before = this.standings(p, slot), after = this.standings(p), at = (l) => l.findIndex((q) => q.id === p.id);
     this.effect('appraisal', p, { title: `${SLOT_NAME[slot]}の査定`, propertyId: x.id, pct: a.pct, amount: a.value });
     this.log(`${p.name}さんの${SLOT_NAME[slot]}：基準 ${this.cur.fmt(x.base)} → ${this.cur.fmt(a.value)}`);
-    this.show(p, { kind: 'appraisalDone', icon: x.type, title: d > 0 ? '査定アップ！' : d < 0 ? '査定ダウン' : '基準どおりの査定', text: x.name, tone: d > 0 ? 'good' : d < 0 ? 'bad' : 'neutral', detail: Object.assign(this.appraisalView(p, x), { roll: a.roll, pct: a.pct, value: a.value }) }, d > 0 ? MS.up : MS.down);
+    this.show(p, { kind: 'appraisalDone', icon: x.type, title: d > 0 ? '査定アップ！' : d < 0 ? '査定ダウン' : '基準どおりの査定', text: x.name, tone: d > 0 ? 'good' : d < 0 ? 'bad' : 'neutral', detail: Object.assign(this.appraisalView(p, x), { roll: a.roll, pct: a.pct, value: a.value, before, after }) }, d > 0 || at(before) !== at(after) ? MS.up : MS.down); // 順位が動いたときは、見届けられる長さにする
     this.emit();
   }
   appraise(p, slot) {
@@ -401,6 +412,38 @@ class EstateGame extends AssetGame {
     this.log(`${p.name}さんがゴール！（最終資産 ${this.cur.fmt(total)}）`);
   }
 
+  // ---------- 待っている人の予想（お金も順位も動かない） ----------
+  //   ほかの人が回す前に、数字が「1〜5」か「6〜10」かを選ぶ。何を選んだかは本人にだけ見せ、回し直しがあっても最初の数字で決める
+  initState() { super.initState(); this.guess = null; this.guessScore = {}; }
+  stateKeys() { return super.stateKeys().concat('guess', 'guessScore'); }
+  canGuess(pid) { return this.phase === 'playing' && !!this.currentId && pid !== this.currentId && this.players.has(pid) && !!this.pending && this.pending.purpose === 'move'; }
+  makeGuess(pid, key, askId) {
+    if ((key !== 'low' && key !== 'high') || this.stage !== 'await_spin' || askId !== this.askId || !this.canGuess(pid)) return false;
+    if (!this.guess || this.guess.ask !== askId) this.guess = { ask: askId, picks: {}, value: null };
+    if (this.guess.picks[pid] === key) return false;
+    this.guess.picks[pid] = key;
+    this.emit();
+    return true;
+  }
+  settleGuess(value) {
+    const G = this.guess;
+    if (!G || G.ask !== this.askId || G.value != null) return;
+    G.value = value;
+    for (const pid of Object.keys(G.picks)) { const s = this.guessScore[pid] = this.guessScore[pid] || { hit: 0, n: 0 }; s.n++; if (this.hitOf(G, pid)) s.hit++; }
+  }
+  hitOf(G, pid) { return (G.value <= 5 ? 'low' : 'high') === G.picks[pid]; }
+  guessView(pid) {
+    if (!this.canGuess(pid)) return null;
+    const G = this.guess && this.guess.ask === this.askId ? this.guess : null, pick = (G && G.picks[pid]) || null, s = this.guessScore[pid] || { hit: 0, n: 0 };
+    return { pick, ok: pick && G.value != null ? this.hitOf(G, pid) : null, hit: s.hit, n: s.n };
+  }
+  me(pid) { const m = super.me(pid); return m && Object.assign(m, { guess: this.guessView(pid) }); }
+  // 結果発表で名前を出す、いちばん多く当てた人（同じ数なら全員）
+  guessBest() {
+    const l = this.order.filter((id) => this.guessScore[id]).map((id) => Object.assign({ id }, this.guessScore[id])), top = Math.max(0, ...l.map((x) => x.hit));
+    return top ? l.filter((x) => x.hit === top) : [];
+  }
+
   // ---------- 見え方 ----------
   assetsOf(p) {
     const a = super.assetsOf(Object.assign({}, p, { house: { resale: 0 } })), U = this.unsold(p);
@@ -422,7 +465,7 @@ class EstateGame extends AssetGame {
   snapshot() {
     const left = {};
     for (const l of this.def.estate.listings) left[l.id] = this.freeUnits(l.id).length;
-    return Object.assign(super.snapshot(), { estate: { left } });
+    return Object.assign(super.snapshot(), { estate: { left } }, this.phase === 'over' ? { guessBest: this.guessBest() } : null);
   }
 
   // ---------- 復元 ----------

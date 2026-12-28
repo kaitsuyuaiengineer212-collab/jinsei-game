@@ -18,6 +18,8 @@ const { EstateGame } = require('./src/game/estateGame.js');
 const { loadBoards } = require('./src/game/graphBoard.js');
 const vault = require('./src/game/stateVault.js');
 const { RoomWire } = require('./src/game/roomWire.js');
+const { Limits, whoOf } = require('./src/game/limits.js');
+const journal = require('./src/game/journal.js');
 
 // 盤面レジストリ（起動時に検証。失敗した盤面は使わず、旧45マスのみで動く）
 const BOARDS = loadBoards();
@@ -35,6 +37,8 @@ const PORT = Number(process.env.PORT) || 3000;
 const VAULT_MS = process.env.FAST ? 30 : 1000;                                  // 大画面に預ける控えを送る間隔
 const HOLD = { beat: process.env.FAST ? 200 : 3000, late: process.env.FAST ? 600 : 7000, max: Number(process.env.HOLD_MS) || (process.env.FAST ? 1500 : 60000) }; // 大画面の確認の間隔・途切れたとみなす時間・待つ上限
 const ROOM_TTL_MS = 12 * 60 * 60 * 1000;
+const MAX_ROOMS = Number(process.env.MAX_ROOMS) || 300;                          // 部屋の総数の上限（メモリを守る）
+const STUCK_MS = Number(process.env.STUCK_MS) || 90000;                          // これだけ何も変わらなければ、記録に残す
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ'; // I と O を除く
 
 const app = express();
@@ -42,12 +46,14 @@ const server = http.createServer(app);
 const io = new Server(server, { pingInterval: 10000, pingTimeout: 15000 });
 
 app.disable('x-powered-by');
+// 他のサイトの枠に埋め込ませない（/preview は同じサイトなので使える）・種類の推測をさせない・ルームコード入りのURLを外部に伝えない
+app.use((req, res, next) => { res.set({ 'X-Frame-Options': 'SAMEORIGIN', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'same-origin' }); next(); });
 const PUB = path.join(__dirname, 'public');
 app.get('/host', (req, res) => res.sendFile(path.join(PUB, 'host.html')));
 app.get('/host3d', (req, res) => res.sendFile(path.join(PUB, 'host3d.html')));
 // スマホ画面はルームの盤面で出し分ける（第2版は play2。ルームが不明なら参加後に切り替える）
 app.get('/play', (req, res) => {
-  const room = rooms.get(normCode(req.query.room));
+  const room = findRoom(whoOf(req.headers, req.socket.remoteAddress), req.query.room).room;
   const life = (room && room.life) || req.query.ui === '2';
   res.set('Cache-Control', 'no-store').sendFile(path.join(PUB, life ? 'play2.html' : 'play.html'));
 });
@@ -86,6 +92,33 @@ app.get('/qr.svg', async (req, res) => {
 // ---------- ルーム ----------
 const rooms = new Map(); // code -> { code, hostKey, game, conns: Map<pid, Set<socketId>>, lastActive }
 
+const limits = new Limits();
+// コードから部屋を探す。違うコードを次々に試す相手には、しばらく答えない
+function findRoom(who, text) {
+  const code = normCode(text);
+  if (!/^[A-Z]{4}$/.test(code)) return { room: null };
+  if (limits.blocked('miss', who, code)) { journal.count('blocked_code'); return { room: null, wait: true }; }
+  const room = rooms.get(code) || null;
+  if (!room && limits.add('miss', who, code)) journal.note('code_guessing');
+  return { room };
+}
+const WAIT = 'コードの間違いが続いたため、少しお休みしています。1分ほどたってから、もう一度試してね';
+// 新しい部屋を作ってよいか。いっぱいのときは、だれもいない部屋を古い順に片づける
+function roomFor(who) {
+  if (limits.blocked('create', who, null)) { journal.count('blocked_create'); return false; }
+  if (limits.add('create', who, Symbol('room'))) journal.note('many_rooms');
+  if (rooms.size < MAX_ROOMS) return true;
+  const idle = [...rooms.values()].filter((r) => !r.conns.size && !io.sockets.adapter.rooms.has(r.code)).sort((a, b) => a.lastActive - b.lastActive)[0];
+  if (!idle) { journal.count('rooms_full'); return false; }
+  closeRoom(idle); journal.count('evicted');
+  return true;
+}
+function closeRoom(room) {
+  room.game.clearTimer(); room.wire.close();
+  io.in(room.code).disconnectSockets(true);
+  rooms.delete(room.code);
+}
+
 function newCode() {
   for (;;) {
     let c = '';
@@ -96,11 +129,12 @@ function newCode() {
 
 function createRoom(code, hostKey, boardId) {
   code = code || newCode();
-  const room = { code, hostKey: hostKey || crypto.randomBytes(16).toString('hex'), conns: new Map(), lastActive: Date.now(), wire: new RoomWire(VAULT_MS), hold: false, holdAt: 0 };
+  const room = { code, hostKey: hostKey || crypto.randomBytes(16).toString('hex'), conns: new Map(), lastActive: Date.now(), wire: new RoomWire(VAULT_MS), hold: false, holdAt: 0, movedAt: Date.now(), stuck: false };
   const board = BOARDS.get(boardId);
   room.life = !!board && board.def.ruleset === 'life';
   const send = (snap) => {
     if (room.hold) snap.hostAway = true;
+    room.movedAt = Date.now(); room.stuck = false;
     room.wire.state.push(snap, socketsIn(code));
     if (room.life) sendPrivate(room);
   };
@@ -142,10 +176,20 @@ function checkHost(room) {
   const seen = hosts.some((s) => !s.wire || now - s.beatAt < HOLD.late), playing = room.game.phase === 'playing';
   if (seen || !playing) room.holdAt = 0; else if (!room.holdAt) room.holdAt = now;
   const hold = !!room.holdAt && now - room.holdAt < HOLD.max;
-  if (hold !== room.hold) { room.hold = hold; room.game.emit(); }
+  if (hold !== room.hold) { room.hold = hold; if (hold) journal.count('host_away'); room.game.emit(); }
   if (playing) for (const s of hosts) if (s.wire) s.timeout(HOLD.late).emit('beat', (err) => { if (err) return; s.beatAt = Date.now(); if (room.hold) checkHost(room); });
 }
 setInterval(() => { for (const room of rooms.values()) checkHost(room); }, HOLD.beat).unref();
+// 進まなくなった部屋を記録に残す。待っている相手がいるなら（人の操作待ち）、その相手がつながっているかも分かるようにする
+setInterval(() => {
+  for (const room of rooms.values()) {
+    const g = room.game;
+    if (g.phase !== 'playing' || room.stuck || !room.conns.size || Date.now() - room.movedAt < STUCK_MS) continue;
+    room.stuck = true;
+    const who = g.players.get((g.event && g.event.actorId) || g.currentId);
+    journal.note('no_progress', { room: journal.tag(room.code), stage: g.stage, kind: (g.event && g.event.kind) || null, waitingFor: g.stage === 'await_spin' || g.stage === 'choice' ? 'person' : 'server', connected: !!(who && who.connected), players: g.players.size, board: room.boardId });
+  }
+}, Math.min(15000, STUCK_MS / 2)).unref();
 // 参加者の端末が持つ pid は「本人の証明」なので、第2版では公開しない。全員に見せるIDは別に作る
 const playerIdOf = (room, pid) => (room.life ? 'p' + crypto.createHmac('sha256', room.hostKey).update(pid).digest('hex').slice(0, 20) : pid);
 
@@ -153,13 +197,11 @@ function touch(room) { room.lastActive = Date.now(); }
 
 setInterval(() => {
   const now = Date.now();
-  for (const [code, room] of rooms) {
-    if (now - room.lastActive > ROOM_TTL_MS) {
-      room.game.clearTimer(); room.wire.close();
-      io.in(code).disconnectSockets(true);
-      rooms.delete(code);
-    }
+  for (const room of rooms.values()) {
+    if (now - room.lastActive > ROOM_TTL_MS) closeRoom(room);
   }
+  limits.sweep();
+  journal.summary({ rooms: rooms.size, sockets: io.sockets.sockets.size, mb: Math.round(process.memoryUsage().rss / 1048576) });
 }, 10 * 60 * 1000).unref();
 
 const normCode = (c) => (typeof c === 'string' ? c.trim().toUpperCase() : '');
@@ -187,6 +229,7 @@ io.on('connection', (socket) => {
   if (socket.handshake.auth && socket.handshake.auth.delta) socket.wire = new Map(); // 差だけを受け取れる画面。内容ごとに、最後に送った番号を持つ
   socket.beatAt = Date.now();
   socket.data = { role: null, code: null, pid: null };
+  const who = whoOf(socket.handshake.headers, socket.handshake.address);
 
   const hostRoom = () => {
     if (socket.data.role !== 'host') return null;
@@ -202,10 +245,21 @@ io.on('connection', (socket) => {
     return room;
   };
 
+  // 前にいた部屋から抜ける（1つの接続で部屋を作り直しても、前の部屋の状態が届き続けないように）
+  const leaveHost = (next) => {
+    const d = socket.data;
+    if (d.role !== 'host' || !d.code || d.code === next) return;
+    const old = rooms.get(d.code);
+    socket.leave(d.code); socket.leave(hostRoomName(d.code));
+    d.role = null;
+    if (old) checkHost(old);
+  };
+
   // ----- ホスト -----
   socket.on('host:create', (_d, ack) => {
     if (typeof _d === 'function') { ack = _d; _d = {}; }
-    detachPlayer(socket);
+    if (!roomFor(who)) return reply(ack, { ok: false, error: '新しい部屋を続けて作りすぎたか、サーバーがいっぱいです。1分ほどたってから、もう一度試してください' });
+    detachPlayer(socket); leaveHost(null);
     const room = createRoom(null, null, _d && typeof _d.board === 'string' ? _d.board : null);
     socket.data = { role: 'host', code: room.code, pid: null };
     socket.join([room.code, hostRoomName(room.code)]);
@@ -216,7 +270,9 @@ io.on('connection', (socket) => {
   socket.on('host:attach', (d, ack) => {
     d = d || {};
     const code = normCode(d.code);
-    let room = rooms.get(code);
+    const found = findRoom(who, code);
+    if (found.wait) return reply(ack, { ok: false, error: WAIT });
+    let room = found.room;
     let restored = false;
     if (!room && d.light) return reply(ack, { ok: false, need: true }); // 控えは、必要なときだけ送ってもらう
     if (!room) {
@@ -225,18 +281,21 @@ io.on('connection', (socket) => {
       if (!/^[A-HJ-NP-Z]{4}$/.test(code) || typeof d.hostKey !== 'string' || !/^[a-f0-9]{32}$/.test(d.hostKey)) {
         return reply(ack, { ok: false, error: 'ルームが見つかりません' });
       }
+      if (!roomFor(who)) return reply(ack, { ok: false, error: 'サーバーがいっぱいです。1分ほどたってから、もう一度試してください' });
       const snapBoard = d.snapshot && typeof d.snapshot.boardId === 'string' ? d.snapshot.boardId : (typeof d.board === 'string' ? d.board : null);
       room = createRoom(code, d.hostKey, snapBoard);
+      let from = 'none'; // full … 控えから全部 ／ partial … 公開してよい範囲だけ（手札は戻らない） ／ none … 戻せなかった
       try {
         const full = room.life ? vault.open(d.vault, d.hostKey) : null;
-        if (!(full && room.game.importState(full))) room.game.restore(d.snapshot);
-      } catch (e) { console.error('restore failed', e); }
+        if (full && room.game.importState(full)) from = 'full'; else if (room.game.restore(d.snapshot)) from = 'partial';
+      } catch (e) { journal.fail('restore_failed', e, { room: journal.tag(code) }); }
       restored = true;
-      console.log(`ルーム ${code} を復元しました（${room.game.players.size}人）`);
+      journal.note('restored', { room: journal.tag(code), from, players: room.game.players.size, board: room.boardId });
     } else if (typeof d.hostKey !== 'string' || d.hostKey !== room.hostKey) {
+      if (limits.add('miss', who, 'key|' + code)) journal.note('code_guessing');
       return reply(ack, { ok: false, error: 'ルームが見つかりません' });
     }
-    detachPlayer(socket);
+    detachPlayer(socket); leaveHost(room.code);
     touch(room);
     socket.data = { role: 'host', code: room.code, pid: null };
     socket.join([room.code, hostRoomName(room.code)]);
@@ -275,8 +334,10 @@ io.on('connection', (socket) => {
   // ----- プレイヤー -----
   socket.on('player:join', (d, ack) => {
     d = d || {};
-    const room = rooms.get(normCode(d.code));
+    const { room, wait } = findRoom(who, d.code);
+    if (wait) return reply(ack, { ok: false, reason: 'wait', error: WAIT });
     if (!room) return reply(ack, { ok: false, reason: 'no_room', error: 'ルームが見つかりません。コードを確認してね' });
+    leaveHost(null);
     if (!validPid(d.pid)) return reply(ack, { ok: false, error: '参加できませんでした。ページを読み込み直してね' });
     const name = cleanName(d.name);
     const id = playerIdOf(room, d.pid);
@@ -287,6 +348,7 @@ io.on('connection', (socket) => {
     if (!room.conns.has(id)) room.conns.set(id, new Set());
     room.conns.get(id).add(socket.id);
     room.game.setConnected(id, true);
+    journal.count(res.rejoined ? 'rejoin' : 'join');
     socket.data = { role: 'player', code: room.code, pid: id };
     socket.join(room.code);
     reply(ack, { ok: true, code: room.code, pid: d.pid, playerId: id, name: res.player.name, rejoined: res.rejoined, boardId: room.boardId });
@@ -294,6 +356,7 @@ io.on('connection', (socket) => {
   });
 
   socket.on('player:spin', (d) => { const r = playerRoom(); if (r && r.hold) sendAll(r, socket); else if (r) r.game.doSpin(socket.data.pid, false, askOf(d)); });
+  socket.on('player:guess', (d) => { const r = playerRoom(); if (r && r.game.makeGuess && d) r.game.makeGuess(socket.data.pid, d.key, askOf(d)); });
   socket.on('player:card', (d) => { const r = playerRoom(); if (r && r.life && d && typeof d.iid === 'string') r.game.useCard(socket.data.pid, d.iid, typeof d.target === 'string' ? d.target : null); });
   socket.on('player:ack', (d) => { const r = playerRoom(); if (r) r.game.ack(socket.data.pid, false, evId(d)); });
   socket.on('player:choose', (d) => { const r = playerRoom(); if (r && d) r.game.choose(socket.data.pid, false, d.key, evId(d)); });
@@ -313,6 +376,10 @@ server.listen(PORT, () => {
 });
 
 // 更新などで止められるときは、まだ送っていない控えを大画面に渡してから終わる
-process.on('SIGTERM', () => { for (const room of rooms.values()) room.wire.flush(); setTimeout(() => process.exit(0), 200); });
+function quit(code) { for (const room of rooms.values()) { try { room.wire.flush(); } catch (e) { /* 1つの部屋の失敗で、ほかの部屋の控えを失わない */ } } setTimeout(() => process.exit(code), 200); }
+process.on('SIGTERM', () => quit(0));
+// 予期しないエラー：内容を記録し、控えを渡してから終わる（Render が起動し直し、大画面が続きから戻す）
+let dying = false;
+process.on('uncaughtException', (e) => { journal.fail('crash', e, { rooms: rooms.size }); if (!dying) { dying = true; quit(1); } });
 
 module.exports = { app, server, rooms };

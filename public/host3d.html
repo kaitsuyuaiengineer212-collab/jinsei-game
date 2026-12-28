@@ -81,6 +81,21 @@
     </div>
   </div>
 
+  <div class="slow-box" id="slowBox" role="status" hidden>
+    <b>この端末では、3Dの動きが重いようです</b>
+    <button class="pink" id="slow2d">2D地図にする</button>
+    <button class="ghost" id="slowKeep">このまま</button>
+  </div>
+
+  <!-- 部屋を開けないとき・前のゲームが残っているとき（黙って別の部屋を作らない） -->
+  <div class="gate" id="gate" role="dialog" aria-modal="true" aria-labelledby="gateTitle" aria-describedby="gateText" hidden>
+    <div class="gate-inner">
+      <h1 id="gateTitle"></h1>
+      <p id="gateText"></p>
+      <div class="gate-btns" id="gateBtns"></div>
+    </div>
+  </div>
+
   <div class="lobby" id="lobby" hidden>
     <div class="lobby-inner">
       <div class="lobby-left">

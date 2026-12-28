@@ -15,7 +15,7 @@ module.exports = async ({ run, ok, wait }) => {
     const nav = await $(() => { const b = [...document.querySelectorAll('#nav button')].map((x) => { const r = x.getBoundingClientRect(), i = x.querySelector('.vi').getBoundingClientRect(), l = x.querySelector('.vl').getBoundingClientRect(); return { t: x.innerText.replace(/\s+/g, ''), w: Math.round(r.width), h: Math.round(r.height), i: i.width, iy: Math.round(i.top), ly: Math.round(l.bottom), lh: l.height }; }), n = document.querySelector('#nav').getBoundingClientRect(), s = document.querySelector('#spinBtn').getBoundingClientRect(); return { b, h: n.height, gap: n.top - s.bottom, end: n.bottom, H: innerHeight }; });
     ok(nav.b.length === 3 && nav.b.map((x) => x.t).join() === 'ステータス,手札0/3,マップ', T + 'ナビは3項目 ' + nav.b.map((x) => x.t));
     ok(nav.b.every((x) => Math.abs(x.w - nav.b[0].w) <= 1 && x.h === nav.b[0].h && x.i === nav.b[0].i && x.iy === nav.b[0].iy && Math.abs(x.ly - nav.b[0].ly) <= 1 && x.lh < 24), T + 'ナビの幅・高さ・アイコン・文字の位置がそろう ' + JSON.stringify(nav.b));
-    ok(nav.h >= 64 && nav.h <= 72 && nav.gap >= 8 && nav.gap <= 16 && nav.end <= nav.H, T + 'ナビの高さと位置 ' + JSON.stringify([nav.h, nav.gap, nav.end, nav.H]));
+    ok(nav.h >= 64 && nav.h <= 72 && nav.gap >= 8 && Math.abs(nav.end - nav.H) < 1, T + 'ナビは画面の下に固定され、「回す」に重ならない ' + JSON.stringify([nav.h, nav.gap, nav.end, nav.H]));
     g.beginTurn(other.id); g.emit(); await shot('就職前・相手の番');
     ok(await $(() => /次はあなた/.test(document.querySelector('#turnbox').innerText)), T + '相手の番の表示');
 
