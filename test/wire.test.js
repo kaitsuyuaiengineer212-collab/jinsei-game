@@ -28,7 +28,7 @@ async function open(url, delta) {
 }
 const act = (c) => { // 自分の番なら動く
   const s = c.state, m = c.me, ev = s && s.event; if (!s || !m || s.phase !== 'playing') return; const k = [s.stage, s.askId, ev && ev.id, ev && ev.detail && ev.detail.step].join(); if (c.last === k) return;
-  if (s.stage === 'await_spin' && s.currentId === c.id && !s.hostAway) { c.last = k; c.s.emit('player:spin', { askId: s.askId }); } else if (s.stage === 'event' && ev.actorId === c.id) { c.last = k; c.s.emit('player:ack', { eventId: ev.id }); } else if (s.stage === 'choice' && ev.actorId === c.id && m.eventId === ev.id) { const o = ev.options.concat(m.options).filter((x) => !x.disabled && x.key !== 'back' && !String(x.key).startsWith('c:')); if (o.length) { c.last = k; c.s.emit('player:choose', { key: o[Math.floor(Math.random() * o.length)].key, eventId: ev.id }); } }
+  if (s.stage === 'await_spin' && s.currentId === c.id && !s.hostAway) { c.last = k; c.s.emit('player:spin', { askId: s.askId }); } else if (s.stage === 'event' && ev.actorId === c.id) { c.last = k; c.s.emit('player:ack', { eventId: ev.id }); } else if (s.stage === 'choice' && ev.actorId === c.id && m.eventId === ev.id) { const o = ev.options.concat(m.options).filter((x) => !x.disabled && x.key !== 'back' && !/^[cu]:/.test(x.key)); if (o.length) { c.last = k; c.s.emit('player:choose', { key: o[Math.floor(Math.random() * o.length)].key, eventId: ev.id }); } }
 };
 (async () => {
   // 差の部品
