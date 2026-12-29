@@ -51,7 +51,7 @@ const freePort = () => new Promise((r) => { const s = net.createServer().listen(
     ok(!c.errs.length, T + 'エラーなし ' + c.errs); await p.context().close();
   }
   async function phone(w, h) {
-    const c = await host(chrome, 1280, 720, '?mode=2d'), T = `スマホ ${w}×${h} `, p = await (await webkit.newContext({ viewport: { width: w, height: h }, hasTouch: true, deviceScaleFactor: 2 })).newPage(), errs = []; p.on('pageerror', (e) => errs.push(String(e)));
+    const c = await host(chrome, 1280, 720, '?mode=2d&board=kamakura-86-v4'), T = `スマホ ${w}×${h} `, p = await (await webkit.newContext({ viewport: { width: w, height: h }, hasTouch: true, deviceScaleFactor: 2 })).newPage(), errs = []; p.on('pageerror', (e) => errs.push(String(e)));
     await p.goto(BASE + '/play?room=' + c.code); await p.fill('#nameInput', 'じぶんのなまえ'); await p.click('#joinBtn'); await p.waitForSelector('#game:not([hidden])'); for (let i = 1; i < N; i++) await join(c.code, i);
     const g = c.g; g.start(); g.clearTimer(); const me = [...g.players.values()].find((x) => x.name === 'じぶんのなまえ'); g.currentId = me.id; g.beginTurn(me.id); g.clearTimer(); g.emit(); await wait(500); const shot = (n) => p.screenshot({ path: path.join(OUT, `スマホ-${w}-${n}.png`) });
     const spin = await fit(p, '#spinBtn'); ok(spin.n === 1 && !spin.out, T + '「回す」が最初から見える'); await shot('自分の番');

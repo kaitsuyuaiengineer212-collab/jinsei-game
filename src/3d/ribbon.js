@@ -52,7 +52,7 @@ export function buildRibbon(L, renderer) {
   const roundR = new Map();
   for (const t of L.tiles) {
     const ni = L.prev.get(t.id).length, no = t.next.length, big = L.street || t.event.stop || !ni || !no;
-    if (ni !== 1 || no !== 1 || t.event.stop) roundR.set(t.id, big ? DISC_R : RIBBON_W * 0.62);
+    if (ni !== 1 || no !== 1 || t.event.stop) roundR.set(t.id, t.visualScale ? RIBBON_W / 2 * t.visualScale : big ? DISC_R : RIBBON_W * 0.62);
   }
   const style = (t) => TILE_STYLE[tileStyleKey(t.event)] || TILE_STYLE.moneyPlus;
 
@@ -92,11 +92,16 @@ export function buildRibbon(L, renderer) {
     }
     // 前後の半分の辺をつないだ1枚。隣が丸いマスなら、その縁まで
     const ei = L.edge(L.prev.get(t.id)[0], t.id), eo = L.edge(t.id, t.next[0]), rp = roundR.get(ei.from), rn = roundR.get(eo.to);
-    const a0 = rp ? Math.min(0.85 * ei.arc, rp + 0.045) : ei.arc / 2 + GAP, a1 = rn ? Math.max(0.15 * eo.arc, eo.arc - rn - 0.045) : eo.arc / 2 - GAP;
-    const len0 = ei.arc - a0, len = len0 + a1, g = L.slope.get(t.id);
+    let a0 = rp ? Math.min(0.85 * ei.arc, rp + 0.045) : ei.arc / 2 + GAP, a1 = rn ? Math.max(0.15 * eo.arc, eo.arc - rn - 0.045) : eo.arc / 2 - GAP;
+    // 大きな円へ斜めに入るマス：端を、円の縁に沿う向きに切る（角が円の上に乗らないように）
+    const skew = (e, f, id) => { if (!L.byId.get(id).visualScale) return 0; const p = e.atF(f), q = L.tilePos(id), D = e.dirF(f), ux = p.x - q.x, uz = p.z - q.z, k = -(-D.z * ux + D.x * uz) / (D.x * ux + D.z * uz); return Math.abs(k) < 0.02 ? 0 : k; };
+    const k0 = rp ? skew(ei, a0 / ei.arc, ei.from) : 0, k1 = rn ? skew(eo, a1 / eo.arc, eo.to) : 0;
+    if (k0) a0 += 0.06; if (k1) a1 -= 0.06; // 斜めに切った角が、円の縁に触れないだけのすき間
+    const len0 = ei.arc - a0, len = len0 + a1, g = L.slope.get(t.id), tan = g && !L.corners.has(t.id) ? L.tangent.get(t.id) : null; // 坂の板は、文字の面と同じ向きに傾ける
     const at = (s, o) => {
+      if (k0 || k1) s += o * (k0 * Math.max(0, 1 - s / 0.7) + k1 * Math.max(0, 1 - (len - s) / 0.7));
       const p = s <= len0 ? ei.atF((a0 + s) / ei.arc, o) : eo.atF((s - len0) / eo.arc, o);
-      if (L.street) p.y = c.y + g * (s - len0); // 坂でも1枚の平らな板
+      if (L.street) p.y = c.y + g * (tan ? (p.x - c.x) * tan.x + (p.z - c.z) * tan.z : s - len0); // 坂でも1枚の平らな板
       return p;
     };
     // 縁の輪：d だけ内側に縮めた角丸の形

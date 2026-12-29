@@ -260,7 +260,7 @@ class LifeGame extends GraphGame {
     const q = this.prompt, p = this.current;
     if (!q || !p) return false;
     const card = opt && opt.cardIid ? p.hand.find((c) => c.iid === opt.cardIid) : null;
-    if (opt && opt.cardIid && (!card || !this.canUseCard(p))) return false;
+    if (opt && opt.cardIid && (!card || !this.canUseCard(p, card))) return false;
     const h = 'on_' + q.name;
     this.clearTimer();
     const r = this[h](p, key, q.data, card, timedOut);
@@ -458,8 +458,8 @@ class LifeGame extends GraphGame {
     let steps = Math.max(1, raw + cut) + (this.mods.moveAdd || 0);
     if (j) {
       const a = j.ability;
-      p.jobTurns += 1;
-      const hit = this.abilityLeft(p) > 0 && ((a.on && a.trigger === 'move' && a.on.includes(raw)) || (a.turns && a.turns.includes(p.jobTurns)));
+      if (!this.mods.again) p.jobTurns += 1; // 同じ番の追加移動は、番の数に入れない
+      const hit = this.abilityLeft(p) > 0 && ((a.on && a.trigger === 'move' && !this.mods.fixed && a.on.includes(raw)) || (a.turns && !this.mods.again && a.turns.includes(p.jobTurns)));
       if (hit && a.id === 'bonus' && !p.bonusReady) {
         p.bonusReady = true; this.useAbility(p);
         this.fireAbility(p, a, '次の給料が2倍');
@@ -731,7 +731,7 @@ class LifeGame extends GraphGame {
     p.result = { cash, sale, bonus, total: p.money };
     this.effect('goal', p, { title: `${this.finishCount}着でゴール`, amount: bonus + sale });
     this.show(p, {
-      title: `${this.finishCount}着で鎌倉駅に到着！`, tone: 'good', delta: bonus + sale,
+      title: `${this.finishCount}着で${this.def.goalPlace || '鎌倉駅'}に到着！`, tone: 'good', delta: bonus + sale,
       text: '旅の終わりに、資産を精算しました', note: `着順ボーナス +${this.cur.fmt(bonus)}` + (sale ? ` ／ 住宅売却 +${this.cur.fmt(sale)}` : '')
     }, MS.goal);
     this.log(`${p.name}さんが${this.finishCount}着でゴール！（最終 ${this.cur.fmt(p.money)}）`);

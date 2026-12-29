@@ -13,10 +13,10 @@ const SECRET = 'wire-test';
 const serve = (port) => new Promise((r) => { const p = spawn(process.execPath, [path.join(__dirname, '..', 'server.js')], { env: { ...process.env, FAST: '1', PORT: String(port), STATE_SECRET: SECRET }, stdio: ['ignore', 'pipe', 'inherit'] }); p.stdout.on('data', (d) => { if (String(d).includes('起動')) r(p); }); });
 // 画面と同じ組み立て方をする相手
 async function open(url, delta) {
-  const s = io(url, { transports: ['websocket'], forceNew: true, reconnection: false, auth: delta ? { delta: 1 } : {} }), c = { s, state: null, me: null, bytes: 0, have: {}, full: 0, part: 0, syncs: 0, all: [], beat: true };
+  const s = io(url, { transports: ['websocket'], forceNew: true, reconnection: false, auth: delta ? { delta: 1 } : {} }), c = { s, state: null, me: null, bytes: 0, have: {}, full: 0, part: 0, syncs: 0, all: [], keep: true, beat: true };
   s.onAny((e, m) => { c.bytes += JSON.stringify([e, m]).length; });
   for (const ch of ['state', 'me']) {
-    const got = (v) => { c[ch] = v; if (ch === 'state') c.all.push(v); if (c.on) c.on(ch); };
+    const got = (v) => { c[ch] = v; if (ch === 'state' && c.keep) c.all.push(JSON.stringify(v)); if (ch === 'state' && v.hostAway) c.sawAway = true; if (c.on) c.on(ch); };
     s.on(ch, got);
     s.on(ch + '+', (m) => {
       if ('f' in m) { c.have[ch] = { s: m.s, v: m.f }; c.full++; } else if (!c.have[ch] || c.have[ch].s !== m.b) { c.syncs++; s.emit('sync'); return; } else { c.have[ch] = { s: m.s, v: apply(c.have[ch].v, m.p) }; c.part++; }
@@ -39,12 +39,12 @@ const act = (c) => { // 自分の番なら動く
   try {
     // 20人で最後まで：差で受け取る人と、全体で受け取る人を混ぜる
     const h = await open(url, true), R = await h.ask('host:create', { board: 'kamakura-86-v4' }), P = [];
-    for (let i = 0; i < 20; i++) { const c = await open(url, i !== 19); c.pid = crypto.randomBytes(12).toString('hex'); const r = await c.ask('player:join', { code: R.code, pid: c.pid, name: '人' + (i + 1) }); assert(r.ok); c.id = r.playerId; P.push(c); }
+    for (let i = 0; i < 20; i++) { const c = await open(url, i !== 19); c.pid = crypto.randomBytes(12).toString('hex'); const r = await c.ask('player:join', { code: R.code, pid: c.pid, name: '人' + (i + 1) }); assert(r.ok); c.id = r.playerId; c.keep = i === 0 || i === 19; P.push(c); } // 見比べる2人の分だけ溜める（全員分を溜めると、テスト自身がメモリの掃除で固まり、大画面の返事が遅れる）
     const x = await open(url, true); ok(!(await x.ask('player:join', { code: R.code, pid: crypto.randomBytes(12).toString('hex'), name: '21人目' })).ok, '20人まで参加でき、21人目は入れない'); x.s.close();
     ok(new Set(P[0].state.players.map((p) => p.color)).size === 20, '20人の車の色がすべて違う');
     const old = P[19], base = [h, ...P].map((c) => c.all.length); for (const c of P) c.on = () => act(c);
-    await wait(900); h.s.emit('host:start'); ok(await until(() => h.state.phase === 'over', 120000), '20人で最後まで遊べる'); ok(!h.all.some((v) => v.hostAway), 'ロビーで待ったあとに始めても、つながっている間は待機にならない');
-    await wait(150); const A = old.all.slice(base[20]).map((v) => JSON.stringify(sort(v))), B = P[0].all.slice(base[1]).map((v) => JSON.stringify(sort(v))), H = h.all.slice(base[0]).map((v) => JSON.stringify(sort(v)));
+    await wait(900); h.s.emit('host:start'); ok(await until(() => h.state.phase === 'over', 120000), '20人で最後まで遊べる'); ok(!h.sawAway, 'ロビーで待ったあとに始めても、つながっている間は待機にならない');
+    await wait(150); const A = old.all.slice(base[20]).map((v) => JSON.stringify(sort(JSON.parse(v)))), B = P[0].all.slice(base[1]).map((v) => JSON.stringify(sort(JSON.parse(v)))), H = h.all.slice(base[0]).map((v) => JSON.stringify(sort(JSON.parse(v))));
     ok(A.length > 500 && A.join() === B.join() && A.join() === H.join(), `差で組み立てた状態が、全体で送った状態と ${A.length} 回すべて一致する`);
     ok(P.every((c) => !c.syncs) && h.syncs === 0, '取り直しは一度も起きない');
     ok(P[0].bytes < old.bytes / 12, `スマホ1台の受信量 ${(old.bytes / 1e6).toFixed(1)}MB → ${(P[0].bytes / 1e6).toFixed(2)}MB`); console.log(`    大画面 ${(h.bytes / 1e6).toFixed(2)}MB（控え ${h.vaults} 通）`);

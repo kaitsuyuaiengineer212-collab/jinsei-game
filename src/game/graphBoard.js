@@ -8,6 +8,7 @@ const path = require('path');
 
 const EVENT_TYPES = ['start', 'money', 'talk', 'job', 'pay', 'fork', 'chance', 'training', 'house', 'maintenance', 'goal', 'card'];
 const ASSET_TYPES = ['treasure', 'insurance', 'accident', 'stock']; // def.assets がある盤面だけで使える
+const PARTY_TYPES = ['allowance', 'settle', 'duel', 'group', 'toast', 'groupToast', 'gift', 'insurance', 'stock', 'villa']; // def.party がある盤面（110マス版）だけ
 const FAMILY_STEPS = ['meet', 'love', 'marry', 'kids']; // 恋愛・家族のマス（def.family がある盤面だけ）
 const isInt = (v) => Number.isInteger(v);
 const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
@@ -26,7 +27,7 @@ function validateLife(def, E) {
     if (j.ability && j.ability.limit !== null && !(isInt(j.ability.limit) && j.ability.limit > 0)) E(`職業 ${j.id}: 能力の上限が不正`);
   }
   const C = def.cards || {};
-  for (const c of uniq(C.types, 12, 'cards')) if (!c.name || !c.timing || !c.text || !(c.weight > 0)) E(`カード ${c.id}: 項目が足りない`);
+  for (const c of uniq(C.types, def.party ? 14 : 12, 'cards')) if (!c.name || !c.timing || !c.text || !(c.weight > 0)) E(`カード ${c.id}: 項目が足りない`);
   if (C.handMax !== 3) E('手札の上限が3ではない');
   const ids = new Set(def.tiles.map((t) => t.id));
   for (const id of C.passGrantTiles || []) if (!ids.has(id)) E(`カード配布マス ${id} が存在しない`);
@@ -39,6 +40,7 @@ function validateLife(def, E) {
     const v = H.prices && H.prices[r.id] && H.prices[r.id][g.id];
     if (!v || !isInt(v.purchase) || !isInt(v.maintenance) || !isInt(v.resale)) E(`住宅 ${r.id}/${g.id}: 金額が不正`);
   }
+  if (def.party) return; // 給料日・見直しのマスはない（給料は番の数で支給）
   if (def.tiles.filter((t) => t.event && t.event.review).some((t) => !t.event.stop)) E('キャリア見直しマスが強制停止ではない');
   if (!def.tiles.some((t) => t.event && t.event.review)) E('キャリア見直しマスがない');
 }
@@ -68,7 +70,7 @@ function validateAssets(def, E) {
     if (ev.stop) E(`${t.id}: 資産マスは強制停止にできない`);
     if (ev.type === 'insurance' && !(Array.isArray(ev.offers) && ev.offers.length && ev.offers.every((x) => ins.has(x)))) E(`${t.id}: 保険の種類が不正`);
     if (ev.type === 'accident' && !ins.has(ev.insurance)) E(`${t.id}: 対応する保険がない`);
-    if (ev.type === 'stock' && typeof ev.update !== 'boolean') E(`${t.id}: update がない`);
+    if (ev.type === 'stock' && !def.party && typeof ev.update !== 'boolean') E(`${t.id}: update がない`);
   }
 }
 
@@ -87,14 +89,45 @@ function validateEstate(def, E) {
     if ((def.housing.regions || []).some((r) => r.id === x.id)) E(`物件 ${x.id}: 住宅地域のIDと重複`);
   }
   for (const sl of ['primary', 'villa']) if (!L.some((x) => x.slot === sl)) E(`${sl} の物件がない`);
+  if (def.party) return;
   const at = def.tiles.filter((t) => t.event && t.event.villaOffer);
   if (at.length !== 1 || at[0].event.type !== 'pay') E('別荘を買えるマスが、給料日に1つだけ設定されていない');
 }
 function validateFamily(def, E) {
   const F = def.family, t = def.tiles.filter((x) => x.event && x.event.type === 'family');
   if (!isInt(F.maxKids) || F.maxKids < 1 || !isInt(F.twinRoll) || !Array.isArray(F.partners) || !F.partners.length) E('家族の定義が不正');
+  if (def.party) return;
   if (FAMILY_STEPS.some((k) => t.filter((x) => x.event.step === k).length !== 1) || t.length !== FAMILY_STEPS.length) E('家族の4マスがそろっていない');
   for (const x of t) if (x.event.stop || x.event.timing !== 'pass') E(`${x.id}: 家族のマスは通過で起きる`);
+}
+
+// 110マス・対戦パーティー版の検証：件数・年代・並び・1本道・強制停止・参照
+const PARTY_COUNT = { normal: 45, duel: 12, group: 20, toast: 12, groupToast: 6, card: 10, settlement: 5 };
+const PARTY_AGES = { child: [1, 10], middle: [11, 20], high: [21, 30], university: [31, 50], adult: [51, 110] };
+function validateParty(def, E) {
+  const T = def.tiles, { GAMES } = require('./partyMini.js'), topics = require('./partyTopics.js'), P = def.party, n = (f) => T.filter(f).length;
+  if (T.length !== 110) E(`マスが110ではない：${T.length}`);
+  for (const [k, v] of Object.entries(PARTY_COUNT)) if (n((t) => t.category === k) !== v) E(`${k} が${v}マスではない：${n((t) => t.category === k)}`);
+  if (n((t) => t.normalPolarity === 'plus') !== 25 || n((t) => t.normalPolarity === 'minus') !== 20) E('ノーマルの内訳がプラス25・マイナス20ではない');
+  T.forEach((t, i) => {
+    if (t.sequenceNo !== i + 1) E(`${t.id}: 番号が連続していない`);
+    if (i < T.length - 1 ? t.next.length !== 1 || t.next[0] !== T[i + 1].id : t.next.length) E(`${t.id}: 次のマスが番号順ではない`);
+    const a = PARTY_AGES[t.agePhase]; if (!a || t.sequenceNo < a[0] || t.sequenceNo > a[1]) E(`${t.id}: 年代が合わない`);
+    const e = t.event, stop = [51, 80, 110].includes(t.sequenceNo);
+    if (!!e.stop !== stop) E(`${t.id}: 強制停止の指定が合わない`);
+    if ((t.category === 'settlement') !== [20, 40, 51, 80, 110].includes(t.sequenceNo)) E(`${t.id}: 決算の位置が合わない`);
+    if ((e.type === 'allowance') !== [8, 25, 42].includes(t.sequenceNo)) E(`${t.id}: お小遣いの位置が合わない`);
+    if (['duel', 'group'].includes(e.type) && e.game !== 'reversal' && !GAMES[e.game]) E(`${t.id}: 競技 ${e.game} がない`);
+    if (e.type === 'group' && e.game === 'talk' && !topics.talk[e.topic]) E(`${t.id}: 話題がない`);
+    if (['toast', 'groupToast'].includes(e.type) && !e.game && !topics.toast[e.theme]) E(`${t.id}: 乾杯のお題がない`);
+    if (['group', 'groupToast'].includes(e.type) !== (t.scope === 'roomOnce')) E(`${t.id}: 発動の範囲が合わない`);
+    if (!Array.isArray(e.short) || !e.short.length || e.short.length > 3 || e.short.some((x) => Array.from(x).length > 5)) E(`${t.id}: 盤面の文字が長すぎる`);
+  });
+  const R = P.reward || {}, K = P.rules || {};
+  for (const k of ['allowancePer', 'solo', 'shared', 'duel', 'gift', 'reversal', 'richTax', 'treat', 'settleBonus', 'comeback']) if (!isInt(R[k]) || R[k] <= 0) E(`賞金 ${k} が不正`);
+  if (!Array.isArray(R.talk) || R.talk.length !== 4) E('トークの評価が4段階ではない');
+  if (!Array.isArray(K.salaryTurns) || K.salaryTurns.length !== 3) E('給料が3回ではない');
+  if ((K.allowance || []).join() !== T.filter((t) => t.event.type === 'allowance').map((t) => t.id).join()) E('お小遣いのマスの一覧が合わない');
 }
 
 // 起動時バリデータ。問題があればエラー文字列の配列を返す（空なら合格）
@@ -119,7 +152,7 @@ function validateBoard(def) {
     for (const n of t.next) if (!byId.has(n)) E(`${t.id}: next ${n} が存在しない`);
     if (!Array.isArray(t.landmarkMotifs)) E(`${t.id}: landmarkMotifs が配列ではない`);
     const ev = t.event || {};
-    if (!EVENT_TYPES.includes(ev.type) && !(def.assets && ASSET_TYPES.includes(ev.type)) && !(def.family && ev.type === 'family')) E(`${t.id}: 不明なイベント種別 ${ev.type}`);
+    if (!EVENT_TYPES.includes(ev.type) && !(def.assets && ASSET_TYPES.includes(ev.type)) && !(def.family && ev.type === 'family') && !(def.party && PARTY_TYPES.includes(ev.type))) E(`${t.id}: 不明なイベント種別 ${ev.type}`);
     if (typeof ev.title !== 'string' || typeof ev.tileLabel !== 'string') E(`${t.id}: title/tileLabel がない`);
     if (ev.type === 'money' && !isInt(ev.delta)) E(`${t.id}: delta が整数ではない`);
     if (ev.type === 'chance') {
@@ -143,6 +176,7 @@ function validateBoard(def) {
   if (def.assets) validateAssets(def, E);
   if (def.estate) validateEstate(def, E);
   if (def.family) validateFamily(def, E);
+  if (def.party) validateParty(def, E);
   if (def.ruleset === 'life') validateLife(def, E);
   else if (!Array.isArray(def.jobs) || def.jobs.length !== 10) E('jobs が10件ではない');
   const H = def.housing || {};
@@ -270,7 +304,7 @@ class GraphBoard {
 const BOARD_DIR = path.join(__dirname, '..', '..', 'public', 'shared', 'boards');
 const registry = new Map();
 function loadBoards() {
-  for (const f of ['kamakura-72-v1.json', 'kamakura-72-v2.json', 'kamakura-82-v3.json', 'kamakura-86-v4.json']) {
+  for (const f of ['kamakura-72-v1.json', 'kamakura-72-v2.json', 'kamakura-82-v3.json', 'kamakura-86-v4.json', 'kamakura-110-party-v1.json']) {
     try {
       const def = JSON.parse(fs.readFileSync(path.join(BOARD_DIR, f), 'utf8'));
       const errs = validateBoard(def);

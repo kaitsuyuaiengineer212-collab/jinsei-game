@@ -8,6 +8,7 @@
  *   PHONES=2 …                      … 画面幅を 360px・430px にする
  *   PICK=1 …                         … 分岐・候補で2番目を選ぶ（別の経路を通す）
  */
+const on86 = (u) => (/[?&](board|room)=/.test(u) ? u : u + (u.includes('?') ? '&' : '?') + 'board=kamakura-86-v4'); // 86マス版の画面の確認（いまの既定は110マス版：party-ui.js）
 const { spawn } = require('child_process');
 const path = require('path');
 const fs = require('fs');
@@ -58,7 +59,7 @@ const emojiFn = () => {
     const host = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
     await host.addInitScript(emojiFn);
     watch(host, 'host');
-    await host.goto(BASE + '/host3d');
+    await host.goto(on86(BASE + '/host3d'));
     await host.waitForFunction(() => window.__jg && window.__jg.state && window.__jg.view, null, { timeout: 20000 });
     const code = await host.evaluate(() => window.__jg.state.code);
     const phones = [];

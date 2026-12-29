@@ -310,3 +310,46 @@ body.nolink .op { opacity: 0.45; }
 
 /* 長い名前の相手選びも、カードの中で折り返す */
 .play2 .hbtns button { max-width: 100%; min-width: 0; white-space: normal; overflow-wrap: anywhere; line-height: 1.25; }
+
+/* ===== 110マス版：対戦・全員参加・カード ===== */
+.mn-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 14px; min-height: 26px; }
+.mn-kind { font-size: 13px; font-weight: 800; background: var(--panel-2); border-radius: var(--r-tag); padding: 2px 10px; }
+.play2 .sh-scroll.mini { font-size: 15px; }
+.mn-warn { font-size: 14px; font-weight: 800; background: var(--gold-soft); color: #4a3300; border-radius: 10px; padding: 8px 12px; line-height: 1.45; }
+.mn-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.play2 .sheet .mn-h { background: #fff; color: var(--ink); border: 1.5px solid var(--g); border-radius: 14px; box-shadow: none; padding: 12px 4px; min-height: 104px; font-size: 16px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; }
+.mn-h .jgi { width: 52px; height: 52px; color: var(--g); }
+.mn-num { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
+.play2 .sheet .mn-num button { background: #fff; color: var(--ink); border: 1.5px solid var(--edge); border-radius: 10px; box-shadow: none; padding: 0; min-height: 46px; font-size: 18px; }
+.play2 .sheet .mn-num button[aria-pressed="true"] { background: var(--g); border-color: var(--g); color: #fff; }
+.mn-num.six { grid-template-columns: repeat(3, 1fr); gap: 10px; } .play2 .sheet .mn-num.six button { min-height: 62px; font-size: 26px; border-color: var(--g); }
+#miniText { width: 100%; height: 52px; font: 700 18px var(--font); color: var(--ink); background: #fff; border: 1.5px solid var(--line-2); border-radius: var(--r-btn); padding: 0 14px; }
+.play2 .sheet .mn-stop { width: min(58vw, 210px); aspect-ratio: 1; margin: 4px auto; border-radius: 50%; background: var(--accent); color: #fff; font-size: 28px; box-shadow: none; touch-action: none; }
+.mn-quiz { display: flex; flex-direction: column; align-items: center; gap: 4px; background: var(--cream); border-radius: 14px; padding: 12px; } .mn-quiz span:first-child { font-size: 13px; font-weight: 700; color: var(--ink-2); } .mn-quiz .pu-hand { width: 74px; height: 74px; } .mn-quiz b { font-size: 21px; }
+.mn-one { display: flex; justify-content: center; font-size: 25px; padding: 4px 0; }
+.mn-step { display: grid; grid-template-columns: 64px 1fr 64px; align-items: center; text-align: center; } .mn-step b { font-size: 38px; font-weight: 800; } .play2 .sheet .mn-step button { height: 60px; padding: 18px; background: #fff; color: var(--g); border: 1.5px solid var(--g); box-shadow: none; } .mn-step .jgi { width: 24px; height: 24px; margin: auto; }
+.mn-ok { display: flex; align-items: center; justify-content: center; gap: 10px; font-size: 20px; padding: 10px 0 0; } .mn-ok i { width: 34px; height: 34px; padding: 7px; border-radius: 50%; background: var(--g); color: #fff; }
+.mn-head { font-size: 21px; font-weight: 800; text-align: center; line-height: 1.4; overflow-wrap: anywhere; } .sh-num.mid { text-align: center; }
+.mn-rv { font-size: 14px; } .mn-rv .pu-list.three, .mn-rv .pu-list.two { grid-template-columns: minmax(0, 1fr); }
+.mn-rv .pu-hands > *, .mn-rv .pu-cards > *, .sheet .pu-cards > * { width: calc((100% - 1em) / 3); }
+.mn-use { display: flex; align-items: center; gap: 12px; } .mn-use i { width: 52px; height: 52px; padding: 7px; border-radius: 10px; background: var(--cream); color: #6b4a12; flex: none; } .mn-use b { font-size: 17px; line-height: 1.4; }
+.play2 .pick .pt b, .play2 .vs > b { overflow-wrap: anywhere; }
+.others-title span { float: right; }
+
+/* 退出する（主な操作より目立たせない） */
+.play2 .leave-btn { flex: none; min-height: 44px; padding: 0 12px; background: transparent; color: var(--down); box-shadow: inset 0 0 0 1.5px var(--down); font-size: 13.5px; white-space: nowrap; }
+.play2 .conn2 { min-width: 0; overflow: hidden; } .play2 .topbar .conn2 .jgi { flex: none; }
+.leave-back { position: fixed; inset: 0; z-index: 50; background: rgba(15, 30, 22, 0.55); display: flex; align-items: center; justify-content: center; padding: 20px max(20px, env(safe-area-inset-right)) 20px max(20px, env(safe-area-inset-left)); }
+.leave-box { width: min(400px, 100%); max-height: 100%; overflow: auto; background: var(--panel); color: var(--ink); border-radius: var(--r-card); padding: 22px 20px 18px; text-align: center; }
+.leave-box h2 { margin: 0; font-size: 19px; line-height: 1.45; } .leave-box p { margin: 8px 0 0; font-size: 15px; font-weight: 700; line-height: 1.6; } .lv-msg { color: var(--down); } .lv-msg:empty { display: none; }
+.leave-box > div { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 18px; } .play2 .leave-box button { min-height: 50px; padding: 6px; font-size: 16px; box-shadow: none; } .play2 .lv-no { background: var(--panel-2); } .play2 .lv-yes { background: var(--down); color: #fff; }
+@media (max-width: 374px) {
+  .play2 .topbar { flex-wrap: wrap; } .play2 .topbar .conn2:not(.wait):not(.off) { padding: 3px 7px; }
+  .play2 .leave-btn { padding: 0 9px; font-size: 13px; }
+  .play2 .topbar .conn2.wait, .play2 .topbar .conn2.off { order: 5; width: 100%; justify-content: center; } .play2 .topbar:has(.conn2.wait) .mini, .play2 .topbar:has(.conn2.off) .mini { margin-left: auto; }
+}
+@media (max-height: 640px) { .play2 .sheet .mn-num button { min-height: 44px; } .play2 .sheet .mn-h { min-height: 88px; } .mn-h .jgi { width: 42px; height: 42px; } .play2 .sheet .mn-stop { width: 150px; } }
+
+.mp-age { margin: 14px 4px 2px; font-size: 14px; font-weight: 800; color: var(--g); } .mp-age small { margin-left: 8px; font-size: 12.5px; font-weight: 700; color: var(--ink-2); }
+@media (max-width: 350px) { .mn-num:not(.six) { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
+.play2 .sheet .pair .vs { align-items: center; justify-content: center; min-height: 92px; } .pair .vs > b { font-size: 20px; text-align: center; }

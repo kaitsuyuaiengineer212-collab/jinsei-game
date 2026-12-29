@@ -326,7 +326,7 @@ class EstateGame extends AssetGame {
       order: this.finishCount, cash: p.money, shares, price, stock: shares * price, treasure: p.treasures.reduce((s, x) => s + this.treasureItem(x.id).price, 0),
       debt: this.debtOf(p), bonus: fb[Math.min(this.finishCount, fb.length) - 1], queue: this.unsold(p).map((x) => x.slot), rolls: {}, settled: false
     };
-    this.log(`${p.name}さんが${this.finishCount}着で鎌倉駅に到着！`);
+    this.log(`${p.name}さんが${this.finishCount}着で${this.def.goalPlace || '鎌倉駅'}に到着！`);
     this.nextAppraisal(p);
   }
   nextAppraisal(p) {
@@ -408,7 +408,7 @@ class EstateGame extends AssetGame {
     p.result = { cash: A.cash, sale, sales, treasure: A.treasure, stock: A.stock, bonus: A.bonus, debt: A.debt, total, shares: A.shares, price: A.price };
     this.pending = { purpose: 'move', rule: null };
     this.effect('goal', p, { title: `${A.order}着でゴール`, amount: total - A.cash });
-    this.show(p, { kind: 'goal', title: `${A.order}着で鎌倉駅に到着！`, tone: 'good', delta: total, text: '旅の終わりに、資産を精算しました', detail: { result: p.result } }, MS.goal);
+    this.show(p, { kind: 'goal', title: `${A.order}着で${this.def.goalPlace || '鎌倉駅'}に到着！`, tone: 'good', delta: total, text: '旅の終わりに、資産を精算しました', detail: { result: p.result } }, MS.goal);
     this.log(`${p.name}さんがゴール！（最終資産 ${this.cur.fmt(total)}）`);
   }
 

@@ -3,6 +3,7 @@
  * 大画面の場面ごとの確認と撮影（実ブラウザ＋本物のサーバー。約1分）
  *   1920×1080・1366×768・2D表示（1280×720）を同時に。4人（1人は切断）で、本物のルールから場面を作る。
  */
+const on86 = (u) => (/[?&](board|room)=/.test(u) ? u : u + (u.includes('?') ? '&' : '?') + 'board=kamakura-86-v4'); // 86マス版の画面の確認（いまの既定は110マス版：party-ui.js）
 const path = require('path'), fs = require('fs'), net = require('net'), crypto = require('crypto');
 const { chromium } = require('playwright');
 const OUT = path.join(__dirname, '..', 'screenshots', 'host'), wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -25,7 +26,7 @@ const inspect = () => {
   async function run(width, height, q, name) {
     const T = name + ' ', dir = path.join(OUT, name); fs.mkdirSync(dir);
     const p = await br.newPage({ viewport: { width, height } }), errs = []; p.on('pageerror', (e) => errs.push(String(e)));
-    await p.goto(BASE + '/host3d' + q); await p.waitForFunction(() => window.__jg && window.__jg.state && /^[A-Z0-9]{4}$/.test(document.querySelector('#roomCode').textContent), null, { timeout: 40000 }); await wait(1500);
+    await p.goto(on86(BASE + '/host3d' + q)); await p.waitForFunction(() => window.__jg && window.__jg.state && /^[A-Z0-9]{4}$/.test(document.querySelector('#roomCode').textContent), null, { timeout: 40000 }); await wait(1500);
     const code = await p.evaluate(() => document.querySelector('#roomCode').textContent), g = rooms.get(code).game, D = g.board.def, P = [], socks = [];
     for (const n of ['あおい', 'けんた', 'さくらさくら', 'ゆう']) { const s = io(BASE, { transports: ['websocket'], forceNew: true }); await new Promise((r) => s.on('connect', r)); const r = await new Promise((r) => s.emit('player:join', { code, pid: crypto.randomBytes(12).toString('hex'), name: n }, r)); P.push(g.players.get(r.playerId)); socks.push(s); }
     let k = 0; const shot = async (n, ms = 700) => { await wait(ms); await p.screenshot({ path: path.join(dir, String(++k).padStart(2, '0') + '-' + n + '.png') }); const b = await p.evaluate(inspect); ok(!b.length, T + n + '：' + [...new Set(b)].slice(0, 3).join(' ／ ')); };

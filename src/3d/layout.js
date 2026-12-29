@@ -68,16 +68,19 @@ export function coastZ(x) {
   return 10.2 + 0.06 * (x + 14) + 1.25 * Math.exp(-Math.pow((x + 3.5) / 1.3, 2));
 }
 
-export function rawHeight(x, z, extra) {
+// land … 土地を東へ広げる盤面だけが持つ設定（routes.js の land）。east：東の山が始まる x／coast：海岸の道の東の端／edge：地面の東の端／drop：使わない、もとの丘
+export function rawHeight(x, z, extra, land) {
+  const east = land ? land.east : 8.5;
   let h = 0.32 + 0.22 * vnoise(x * 0.42 + 11, z * 0.42 - 7) + 0.1 * vnoise(x * 1.1, z * 1.1);
   for (const [cx, cz, r, hh] of HILLS) {
+    if (land && land.drop(cx, cz)) continue;
     const d2 = ((x - cx) * (x - cx) + (z - cz) * (z - cz)) / (r * r);
     if (d2 < 9) h += hh * Math.exp(-d2);
   }
   if (extra) for (const [cx, cz, r, hh] of extra) h += hh * Math.exp(-((x - cx) ** 2 + (z - cz) ** 2) / (r * r));
   // 地図の外側を山で囲む（遠景）
   if (z < -18.5) h += (-18.5 - z) * 0.55;
-  if (x > 8.5) h += (x - 8.5) * 0.5;
+  if (x > east) h += (x - east) * 0.5;
   if (x < -18.5) h += (-18.5 - x) * 0.45;
   const s = z - coastZ(x);
   if (s > 0) return 0.06 - Math.min(s, 6) * 0.32;
@@ -137,8 +140,8 @@ function order(tiles, byId, prev) {
 }
 export function buildLayout(def) {
   const route = ROUTES[def.boardId] || null;
-  const raw = (x, z) => rawHeight(x, z, route && route.hills);
-  const own = (route && route.scenery) || {}, scenery = Object.assign({}, SCENERY, own, own.r304 ? { r304: smoothLine(own.r304) } : null), net = network(scenery);
+  const land = (route && route.land) || null, raw = (x, z) => rawHeight(x, z, route && route.hills, land);
+  const own = (route && route.scenery) || {}, scenery = Object.assign({}, SCENERY, own, own.r304 ? { r304: smoothLine(own.r304) } : null), net = network(scenery, land ? [COAST_X[0], land.coast] : COAST_X);
   const prev = new Map(def.tiles.map((t) => [t.id, []]));
   for (const t of def.tiles) for (const n of t.next) prev.get(n).push(t.id);
 
@@ -148,7 +151,8 @@ export function buildLayout(def) {
   if (route) {
     const g = (id) => { const [x, z] = route.tiles[id].at; return { x, z }; };
     const unit = (a, b) => { const dx = b.x - a.x, dz = b.z - a.z, l = Math.hypot(dx, dz) || 1; return { x: dx / l, z: dz / l }; };
-    for (const t of def.tiles) if (route.tiles[t.id].turn === 'corner') corners.set(t.id, makeCorner(g(t.id), unit(g(prev.get(t.id)[0]), g(t.id)), unit(g(t.id), g(t.next[0])), route.r));
+    const square = (d) => (Math.abs(d.x) < 0.05 ? { x: 0, z: Math.sign(d.z) } : Math.abs(d.z) < 0.05 ? { x: Math.sign(d.x), z: 0 } : d); // ほぼ縦・横の道の角は、きっちり直角に曲げる（わずかなずれは直線の側で吸収する）
+    for (const t of def.tiles) if (route.tiles[t.id].turn === 'corner') corners.set(t.id, makeCorner(g(t.id), square(unit(g(prev.get(t.id)[0]), g(t.id))), square(unit(g(t.id), g(t.next[0]))), route.r));
     tiles = def.tiles.map((t) => { const c = corners.get(t.id), p = c ? c.mid : g(t.id); return Object.assign({}, t, { anchor: { x: p.x, z: p.z } }); });
   }
   const byId = new Map(tiles.map((t) => [t.id, t]));
@@ -179,15 +183,15 @@ export function buildLayout(def) {
     let plan;
     if (!route || route.tiles[t.id].turn === 'curve' || route.tiles[n].turn === 'curve') plan = hermite(A, B, tangent.get(t.id), tangent.get(n));
     else {
-      const a = V(t.id), b = V(n), L = Math.hypot(b.x - a.x, b.z - a.z), d = { x: (b.x - a.x) / L, z: (b.z - a.z) / L }, r = right(d);
-      const h0 = cA ? cA.half : 0, h1 = cB ? cB.half : 0, s0 = cA ? CORNER_ZONE : 0, leg = L - s0 - (cB ? CORNER_ZONE : 0), arc = h0 + leg + h1;
+      const a = cA ? cA.at(2, 0) : V(t.id), b = cB ? cB.at(0, 0) : V(n), leg = Math.hypot(b.x - a.x, b.z - a.z), d = leg > 1e-6 ? { x: (b.x - a.x) / leg, z: (b.z - a.z) / leg } : cA.dir(2), r = right(d); // 角と角がぴったり隣り合うと、間の直線は長さ0
+      const h0 = cA ? cA.half : 0, h1 = cB ? cB.half : 0, arc = h0 + leg + h1;
       plan = {
         arc, uOf: (f) => f,
         at: (f, o = 0) => {
           const s = f * arc;
           if (s < h0) return cA.at(1 + s / h0, o);
           if (s > h0 + leg && h1) return cB.at((s - h0 - leg) / h1, o);
-          const k = s0 + s - h0;
+          const k = s - h0;
           return { x: a.x + d.x * k + r.x * o, z: a.z + d.z * k + r.z * o };
         },
         dir: (f) => { const s = f * arc; return s < h0 ? cA.dir(1 + s / h0) : s > h0 + leg && h1 ? cB.dir((s - h0 - leg) / h1) : d; }
@@ -335,8 +339,28 @@ export function buildLayout(def) {
   // 宅地：水平にならした四角い土地
   const flats = [];
 
+  // 大きな円のマス（帯の幅より外へはみ出す分）のまわりも、マスと同じ高さにならす
+  const discs = [];
+  if (route) for (const t of tiles) if (t.visualScale) {
+    const r = Math.max(RIBBON_W / 2 * t.visualScale + 0.14, (land && land.plaza[t.id]) || 0), near = []; // near：そばを通るほかの道。その帯の下は動かさない
+    for (const e of edges) if (e.from !== t.id && e.to !== t.id) for (let i = 0; i <= 24; i++) { const p = e.plan.at(i / 24, 0); if (Math.hypot(p.x - t.anchor.x, p.z - t.anchor.z) < r + 1.3) near.push(p); }
+    for (const [id, c] of corners) for (const k of [0, 0.2]) { const p = { x: c.V.x - c.inward.x * k, z: c.V.z - c.inward.z * k }; if (id !== t.id && Math.hypot(p.x - t.anchor.x, p.z - t.anchor.z) < r + 1.3) near.push(p); } // 角の外側
+    for (const q of net.roads.map((w) => w.pts).concat(net.rails)) for (const p of resample(q, 0.15)) if (Math.hypot(p.x - t.anchor.x, p.z - t.anchor.z) < r + 1.3) near.push(p); // 車道と線路の下も動かさない
+    discs.push({ x: t.anchor.x, z: t.anchor.z, r, near, y: tileY.get(t.id) - 0.02 });
+  }
+
   // 実際の地形の高さ（経路の帯を最優先、その次に道路）
   function height(x, z) {
+    const h = ground(x, z);
+    for (const c of discs) {
+      const r = Math.hypot(x - c.x, z - c.z);
+      if (r > c.r + 0.6) continue;
+      let d = 9; for (const p of c.near) d = Math.min(d, Math.hypot(p.x - x, p.z - z));
+      return lerp(h, c.y, (1 - smoothstep(c.r + 0.2, c.r + 0.6, r)) * smoothstep(0.54, 0.68, d));
+    }
+    return h;
+  }
+  function ground(x, z) {
     const sea = z - coastZ(x), h = sea > -0.15 && sea < 1.2 ? Math.max(roadHeight(x, z), 0.13 - 0.27 * Math.max(0, sea)) : roadHeight(x, z);
     let f = null, d = 0.45;
     for (const q of flats) { const k = q.hx ? Math.max(Math.abs(x - q.x) - q.hx, Math.abs(z - q.z) - q.hz) : Math.max(Math.abs(x - q.x), Math.abs(z - q.z)) - q.half; if (k < d) { d = k; f = q; } } // いちばん近い区画だけに合わせる（隣の区画の斜面が食い込まないように）
@@ -367,9 +391,10 @@ export function buildLayout(def) {
 
   const xs = tiles.map((t) => t.anchor.x), zs = tiles.map((t) => t.anchor.z);
   const bounds = { minX: Math.min(...xs), maxX: Math.max(...xs), minZ: Math.min(...zs), maxZ: Math.max(...zs) };
+  if (land) bounds.maxX += 1; // 大きなゴール広場の分
 
   return {
-    def, tiles, byId, prev, tileY, slope, tangent, corners, street: !!route, scenery, net, fences: (route && route.fences) || [], hills: route ? HILLS.concat(route.hills) : HILLS, edges, edgeMap, samples, nearestPath, height, nearestTile, bounds, flats,
+    def, tiles, byId, prev, tileY, slope, tangent, corners, street: !!route, scenery, net, fences: (route && route.fences) || [], hills: route ? HILLS.filter((q) => !land || !land.drop(q[0], q[1])).concat(route.hills) : HILLS, land, edges, edgeMap, samples, nearestPath, height, nearestTile, bounds, flats,
     edge: (a, b) => edgeMap.get(a + '>' + b) || null,
     tilePos: (id) => { const t = byId.get(id); return { x: t.anchor.x, y: tileY.get(id), z: t.anchor.z }; }
   };
@@ -413,8 +438,8 @@ export function coastRoad(offset, x0 = -19.2, x1 = 9.6, step = 0.3) {
  *   tunnels… 坑口 { x, z, 山へ入る向き dx,dz, 幅 w, 高さ h, 山の長さ len, holes:[[中心の点, 半幅]] }
  */
 const COAST_X = [-19.2, 9.6], COAST_ROAD = 0.62, COAST_RAIL = 1.32, COAST_MID = 0.95;
-function network(sc) {
-  const [cx0, cx1] = COAST_X, shore = (o, a = cx0, b = cx1) => { const n = Math.ceil((b - a) / 0.3), l = []; for (let i = 0; i <= n; i++) { const x = a + (b - a) * i / n; l.push([x, coastZ(x) - o]); } return l; };
+function network(sc, coastX) {
+  const [cx0, cx1] = coastX, shore = (o, a = cx0, b = cx1) => { const n = Math.ceil((b - a) / 0.3), l = []; for (let i = 0; i <= n; i++) { const x = a + (b - a) * i / n; l.push([x, coastZ(x) - o]); } return l; };
   const near = (poly, z) => poly.reduce((m, p) => (Math.abs(p[1] - z) < Math.abs(m[1] - z) ? p : m));
   // 県道：海岸の道から、大船駅前の広場まで
   const x0 = sc.r304[0][0], plaza = sc.plaza || [-6.25, -16.35];
@@ -430,7 +455,7 @@ function network(sc) {
   return {
     roads: [{ pts: sc.r304, w: 0.56, cut: [0.75, 0.9] }, { pts: sc.wakamiya, w: 0.6, cut: [0.75, 0] }, { pts: coast, w: 0.62, cut: [0, 0] }, { pts: loop, w: 0.46, cut: [0.6, 0.6] }],
     rails: [coastRail, main, kama], coast, coastRail, main, kama, loop, plaza, beds, tunnels,
-    coastX: COAST_X
+    coastX
   };
 }
 
@@ -475,6 +500,15 @@ export const TILE_STYLE = {
   accident: { fill: '#f08e74', ink: '#3a0c04', pill: '#7f1a0e' },
   stock: { fill: '#41609f', ink: '#ffffff', pill: '#1a2f5c' },
   family: { fill: '#ffe3d3', ink: '#5a1a2b', rim: '#e2738b', pill: '#b03a57' },
+  // 110マス・対戦パーティー版（既存の配色の続き。色だけでなく、アイコンと札の文字でも見分けられるようにする）
+  allowance: { fill: '#58bd80', ink: '#062d19', pill: '#0b4a2a' },
+  duel: { fill: '#bda2ea', ink: '#2a1056', pill: '#4a2391' },
+  group: { fill: '#64aee2', ink: '#05263f', pill: '#0d4470' },
+  toast: { fill: '#c3d0da', ink: '#1f2e3b', pill: '#3b4650' },
+  groupToast: { fill: '#8cc7ec', ink: '#05263f', rim: '#0d4470', pill: '#0d4470' },
+  settle: { fill: '#fff3c4', ink: '#173d26', border: '#1f6b3a', pill: '#1f6b3a' },
+  villa: { fill: '#d0a06a', ink: '#331d07', border: '#7a4a1c' },
+  gift: { fill: '#ffe3d3', ink: '#5a1a2b', rim: '#e2738b', pill: '#14693a' },
 };
 export function tileStyleKey(ev) {
   if (ev.type === 'money') return ev.delta >= 0 ? 'moneyPlus' : 'moneyMinus';
@@ -482,8 +516,8 @@ export function tileStyleKey(ev) {
 }
 // 独自アイコン（public/shared/icons.js）の名前
 export const FAMILY_ICON = { meet: 'handshake', love: 'heart', marry: 'ring', kids: 'family' }, FAMILY_NAME = { meet: '出会い', love: '恋愛', marry: '結婚', kids: '家族' };
-export const tileIcon = (ev) => (ev.type === 'family' ? FAMILY_ICON[ev.step] : TILE_ICON[ev.type]) || 'star';
-export const TILE_ICON = { start: 'station', goal: 'flag', money: 'coin', talk: 'talk', pay: 'pay', chance: 'dice', job: 'job', fork: 'fork', house: 'house', training: 'study', maintenance: 'wrench', card: 'card', treasure: 'chest', insurance: 'shield', accident: 'alert', stock: 'stock', family: 'family' };
+export const tileIcon = (ev) => (ev.type === 'settle' ? { job: 'job', marry: 'ring' }[ev.step] || 'receipt' : ev.type === 'family' ? FAMILY_ICON[ev.step] : TILE_ICON[ev.type]) || 'star';
+export const TILE_ICON = { allowance: 'envelope', duel: 'versus', group: 'users', toast: 'cheers', groupToast: 'party', settle: 'receipt', villa: 'villa', gift: 'family', start: 'station', goal: 'flag', money: 'coin', talk: 'talk', pay: 'pay', chance: 'dice', job: 'job', fork: 'fork', house: 'house', training: 'study', maintenance: 'wrench', card: 'card', treasure: 'chest', insurance: 'shield', accident: 'alert', stock: 'stock', family: 'family' };
 // マスに書く短い札。cur は盤面の通貨（省略時は従来の「万」）
 const MAN = { fmt: (n) => n + '万', signed: (n) => (n > 0 ? '+' : '−') + Math.abs(n) + '万' };
 export const currencyOf = (def) => (def && def.currency === 'USD' ? Money.usd : MAN);
@@ -496,7 +530,8 @@ export function tileAmount(ev, cur = MAN) {
     case 'maintenance': return '維持費';
     case 'card': return 'カード';
     case 'talk': return 'トーク';
-    case 'job': case 'fork': case 'house': return 'STOP';
+    case 'house': if (ev.timing === 'pass') return '自宅'; // falls through
+    case 'job': case 'fork': return 'STOP';
     case 'goal': return 'GOAL';
     case 'start': return 'START';
     case 'treasure': return 'お宝';
@@ -504,14 +539,22 @@ export function tileAmount(ev, cur = MAN) {
     case 'accident': return '備え確認';
     case 'stock': return '株取引';
     case 'family': return FAMILY_NAME[ev.step];
+    case 'allowance': return '出目×' + cur.fmt(2000);
+    case 'duel': return '対戦';
+    case 'group': return '全員参加';
+    case 'toast': return '乾杯';
+    case 'groupToast': return ev.game ? '全員・乾杯' : '全員で乾杯';
+    case 'settle': return ev.stop ? 'STOP' : '決算';
+    case 'villa': return '別荘';
+    case 'gift': return '祝い金';
   }
   return '';
 }
 export const ZONE_COLOR = {
   west: '#1f8a80', tebiro: '#3b73b0', ofuna: '#7660ad', kitakamakura: '#a8693f',
-  yama: '#4d8f4f', coastwest: '#c4664a', shichiri: '#25809a', central: '#946238'
+  yama: '#4d8f4f', coastwest: '#c4664a', shichiri: '#25809a', central: '#946238', zushi: '#2f7fb5'
 };
 export const ZONE_SEASON_GRASS = {
   west: '#8cc35a', tebiro: '#74b552', ofuna: '#7fb257', kitakamakura: '#a7ad57',
-  yama: '#86c05a', coastwest: '#80b955', shichiri: '#86bc58', central: '#a3ab5a'
+  yama: '#86c05a', coastwest: '#80b955', shichiri: '#86bc58', central: '#a3ab5a', zushi: '#86c062'
 };

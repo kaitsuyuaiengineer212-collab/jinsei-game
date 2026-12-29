@@ -85,3 +85,18 @@
 @media (prefers-reduced-motion: reduce) { .std-r { animation: none; } }
 
 .std.part .std-l { overflow: hidden; } /* 11人以上：範囲の外から入ってくる行を、枠の外に見せない */
+
+/* ===== 対戦・全員参加の部品（110マス版。大画面・スマホで共通） ===== */
+.pu-clock { white-space: nowrap; font-weight: 700; } .pu-clock b { margin-left: 0.4em; font-weight: 800; font-variant-numeric: tabular-nums; }
+.pu-who { display: inline-flex; align-items: center; gap: 0.4em; min-width: 0; max-width: 100%; font-weight: 800; }
+.pu-who i { width: 0.75em; height: 0.75em; border-radius: 50%; flex: none; border: 1px solid rgba(0, 0, 0, 0.35); } .pu-who span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pu-topic { background: #fdeebf; color: #20302a; border-radius: 0.6em; padding: 0.55em 0.9em; text-align: center; } .pu-topic small { display: block; font-size: 0.68em; font-weight: 700; color: #55625a; } .pu-topic b { display: block; font-size: 1.25em; font-weight: 800; line-height: 1.35; text-wrap: balance; overflow-wrap: anywhere; }
+.pu-two { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6em; text-align: center; } .pu-two > * { background: #fff; border: 1.5px solid #c4b99f; border-radius: 0.6em; padding: 0.6em 0.4em; font-size: 1.15em; } .pu-two.res strong { display: block; font-size: 1.5em; line-height: 1.2; } .pu-two .ok { background: #fdf0c4; border-color: #b98a12; }
+.pu-card { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; width: 2.7em; height: 3.7em; background: #fff; color: #20302a; border: 1.5px solid #8d8b7c; border-radius: 0.35em; line-height: 1; flex: none; } .pu-card b { font-size: 1.45em; font-weight: 800; } .pu-card svg { width: 1.2em; height: 1.2em; margin-top: 0.15em; } .pu-card.red { color: #b3271c; }
+.pu-card.back { background: #245d40; border-color: #1a4530; box-shadow: inset 0 0 0 0.25em #245d40, inset 0 0 0 0.35em #f6efdd; }
+.pu-hand { display: inline-block; width: 2.4em; height: 2.4em; color: #245d40; flex: none; }
+.pu-r { min-width: 0; } .pu-r.out { opacity: 0.5; } .pu-r.ok { background: #fdf0c4 !important; border-color: #b98a12 !important; } .pu-r.me .pu-who { text-decoration: underline; text-underline-offset: 0.2em; }
+.pu-hands, .pu-cards { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.5em; } .pu-hands > *, .pu-cards > * { display: flex; flex-direction: column; align-items: center; gap: 0.25em; width: 6.4em; background: #fff; border: 1.5px solid #e3d8bf; border-radius: 0.6em; padding: 0.45em 0.35em; }
+.pu-cards small { font-size: 0.8em; font-weight: 700; } .pu-tables.many { display: grid; grid-template-columns: repeat(auto-fit, minmax(13.5em, 1fr)); gap: 0.6em; } .pu-tables.many .pu-hands { background: rgba(255, 255, 255, 0.55); border: 1px solid #e3d8bf; border-radius: 0.6em; padding: 0.4em; }
+.pu-list { display: grid; gap: 0.3em; } .pu-list.two { grid-template-columns: repeat(2, minmax(0, 1fr)); } .pu-list > * { display: flex; align-items: center; justify-content: space-between; gap: 0.6em; background: #fff; border: 1.5px solid #e3d8bf; border-radius: 0.5em; padding: 0.25em 0.7em; } .pu-list > * > b { font-weight: 800; text-align: right; overflow-wrap: anywhere; }
+.pu-flow { display: flex; align-items: center; justify-content: center; gap: 0.8em; margin-bottom: 0.6em; font-weight: 800; }

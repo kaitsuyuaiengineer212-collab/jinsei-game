@@ -93,6 +93,7 @@
         return me ? 'あなたの番！' : who + 'の番！スマホで回してね';
       case 'spinning': return 'ルーレット回転中…';
       case 'moving': return who + 'が移動中…';
+      case 'mini': return state.mini ? state.mini.title : '';
       case 'choice':
         if (state.event && state.event.actorId && state.event.actorId !== p.id) { // 共同企画のおさそい
           var act = findPlayer(state, state.event.actorId);
@@ -143,7 +144,11 @@
   // つながらなければ通常の方式と交互に、少しずつ待ち時間を延ばして繰り返す
   function relink(socket) {
     var mgr = socket.io, usual = 'usual' in relink ? relink.usual : (relink.usual = mgr.opts.transports), i = 0;
-    (function go() {
+    // 切断の知らせの途中で呼ばれることがある。その場でつなぎ直すと通信部品の後始末とぶつかり、
+    // 次に切れたとき自動で戻らなくなるので、後始末が終わってから始める
+    clearTimeout(relink.timer);
+    relink.timer = setTimeout(go, 0);
+    function go() {
       clearTimeout(relink.timer);
       mgr.opts.transports = i % 2 ? usual : ['websocket'];
       socket.disconnect(); socket.connect();
@@ -151,7 +156,7 @@
         if (!socket.connected && document.visibilityState === 'visible' && navigator.onLine !== false && ++i < 8) return go();
         mgr.opts.transports = usual;
       }, 3000 + i * 1500);
-    })();
+    }
   }
   // 「つながっている」表示のまま実は切れていることがあるので、返事が来るかを確かめ、来なければすぐつなぎ直す
   function revive(socket, probe) {

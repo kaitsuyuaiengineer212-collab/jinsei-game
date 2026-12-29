@@ -107,6 +107,7 @@ class AssetGame extends LifeGame {
     p.done['pass:' + t.id] = true;
     return true;
   }
+  spot(p) { return p.tileId; } // いま処理しているマス（二重に確定しないための印に使う）
   hasHome(p) { return !!p.house && !p.house.sold; }
 
   // お宝
@@ -157,7 +158,7 @@ class AssetGame extends LifeGame {
     if (key !== 'no') {
       const s = key.slice(4).split('+').map((id) => this.insType(id)), cost = s.reduce((a, x) => a + x.premium, 0);
       if (s.some((x) => !d.ids.includes(x.id) || p.insurance[x.id]) || p.money < cost) return false; // 保険料は現金だけ。借り入れはしない
-      this.tx(p, -cost, 'ins:' + p.tileId);
+      this.tx(p, -cost, 'ins:' + this.spot(p));
       for (const x of s) { p.insurance[x.id] = 'active'; if (this.onInsure) this.onInsure(p, x, 'buy'); }
       f.sum -= cost;
       this.note(p, 'insurance', `${s.map((x) => x.name).join('・')}に加入`, this.cur.signed(-cost), -cost);
@@ -238,12 +239,12 @@ class AssetGame extends LifeGame {
     if (price !== d.price) return false;
     if (key === 'buy') {
       if (k.shares >= S.maxShares || p.money < price) return false; // 借り入れでは買えない
-      this.tx(p, -price, 'trade:' + p.tileId);
+      this.tx(p, -price, 'trade:' + this.spot(p));
       k.shares += 1; k.cost += price; f.sum -= price;
     } else if (key === 'sell') {
       if (k.shares < 1) return false;
       const base = Math.round(k.cost / k.shares);
-      this.tx(p, price, 'trade:' + p.tileId);
+      this.tx(p, price, 'trade:' + this.spot(p));
       k.shares -= 1; k.cost -= base; k.realized += price - base; f.sum += price;
     }
     if (key !== 'no') { k.trades += 1; this.note(p, 'stock', key === 'buy' ? '株を1株買った' : '株を1株売った', `${this.cur.signed(key === 'buy' ? -price : price)} ／ 持ち株 ${k.shares}株`, key === 'buy' ? -price : price); }
@@ -288,7 +289,7 @@ class AssetGame extends LifeGame {
     p.money = total;
     p.result = { cash, sale, treasure, stock, bonus, debt, total, shares, price };
     this.effect('goal', p, { title: `${this.finishCount}着でゴール`, amount: total - cash });
-    this.show(p, { kind: 'goal', title: `${this.finishCount}着で鎌倉駅に到着！`, tone: 'good', delta: total, text: '旅の終わりに、資産を精算しました', detail: { result: p.result } }, MS.goal);
+    this.show(p, { kind: 'goal', title: `${this.finishCount}着で${this.def.goalPlace || '鎌倉駅'}に到着！`, tone: 'good', delta: total, text: '旅の終わりに、資産を精算しました', detail: { result: p.result } }, MS.goal);
     this.log(`${p.name}さんが${this.finishCount}着でゴール！（最終資産 ${this.cur.fmt(total)}）`);
   }
 

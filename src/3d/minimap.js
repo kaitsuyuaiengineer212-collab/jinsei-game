@@ -2,7 +2,7 @@
  * 2D全体地図（ミニマップ／ポップアップ／WebGLなしの退避表示）。
  * 3Dと同じ盤面データ（アンカー・辺の曲線）から描く。北が上（Z+＝南＝下）。
  */
-import { coastZ, ZONE_COLOR, TILE_STYLE, tileStyleKey } from './layout.js';
+import { RIBBON_W, coastZ, ZONE_COLOR, TILE_STYLE, tileStyleKey } from './layout.js';
 
 // 陸・丘・海・道路の下地（スマホの全体マップと共用）
 export function drawLand(g, L, P, s, w, h, W) {
@@ -51,9 +51,39 @@ export class MiniMap {
     this.dpr = dpr;
     const W = this.world;
     const sx = (this.w - this.pad * 2) / (W.x1 - W.x0), sz = (this.h - this.pad * 2) / (W.z1 - W.z0);
-    this.s = Math.min(sx, sz);
-    this.ox = (this.w - (W.x1 - W.x0) * this.s) / 2 - W.x0 * this.s;
-    this.oz = (this.h - (W.z1 - W.z0) * this.s) / 2 - W.z0 * this.s;
+    this.fit = Math.min(sx, sz);
+    this.place();
+  }
+  // 全体（zoom 1）を基準に、見ている中心と倍率から位置を決める
+  place() {
+    const W = this.world, c = this.look, mx = (W.x0 + W.x1) / 2, mz = (W.z0 + W.z1) / 2;
+    if (c) {
+      c.k = Math.max(1, Math.min(8, c.k));
+      const free = (len, view) => Math.max(0, (len - view) / 2 + (c.k > 1 ? view * 0.25 : 0)); // 端のマスも画面の中ほどまで寄せられる
+      const rx = free(W.x1 - W.x0, this.w / (this.fit * c.k)), rz = free(W.z1 - W.z0, this.h / (this.fit * c.k));
+      c.x = Math.max(mx - rx, Math.min(mx + rx, c.x)); c.z = Math.max(mz - rz, Math.min(mz + rz, c.z));
+    }
+    this.s = this.fit * (c ? c.k : 1);
+    this.ox = this.w / 2 - (c ? c.x : mx) * this.s; this.oz = this.h / 2 - (c ? c.z : mz) * this.s;
+  }
+  // つかんで動かす・拡大縮小（2D地図の自由閲覧）。変わったら onChange(見回しているか) を呼ぶ
+  enablePan(onChange) {
+    const cv = this.cv, ptr = new Map(), W = this.world;
+    let last = null;
+    const start = () => { if (!this.look) this.look = { k: 1, x: (W.x0 + W.x1) / 2, z: (W.z0 + W.z1) / 2 }; };
+    const mid = () => { const l = [...ptr.values()]; return l.length > 1 ? { x: (l[0].x + l[1].x) / 2, y: (l[0].y + l[1].y) / 2, d: Math.hypot(l[0].x - l[1].x, l[0].y - l[1].y) || 1 } : l.length ? { x: l[0].x, y: l[0].y, d: 0 } : null; };
+    this.zoomAt = (k, sx, sy) => { start(); const c = this.look, x = (sx - this.ox) / this.s, z = (sy - this.oz) / this.s; c.k = Math.max(1, Math.min(8, c.k * k)); const s = this.fit * c.k; c.x = x + (this.w / 2 - sx) / s; c.z = z + (this.h / 2 - sy) / s; this.place(); onChange(true); };
+    this.panBy = (dx, dy) => { start(); this.look.x -= dx / this.s; this.look.z -= dy / this.s; this.place(); onChange(true); };
+    this.home = () => { this.look = null; this.place(); onChange(false); };
+    const pos = (e) => { const r = cv.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+    const ev = {
+      pointerdown: (e) => { cv.setPointerCapture(e.pointerId); ptr.set(e.pointerId, pos(e)); last = mid(); },
+      pointermove: (e) => { if (!ptr.has(e.pointerId)) return; ptr.set(e.pointerId, pos(e)); const q = mid(); if (last && q) { if (q.d && last.d) this.zoomAt(q.d / last.d, q.x, q.y); if (q.x !== last.x || q.y !== last.y) this.panBy(q.x - last.x, q.y - last.y); } last = q; },
+      pointerup: (e) => { ptr.delete(e.pointerId); last = mid(); }, pointercancel: (e) => { ptr.delete(e.pointerId); last = mid(); },
+      wheel: (e) => { e.preventDefault(); const p = pos(e); this.zoomAt(Math.exp(-Math.max(-60, Math.min(60, e.deltaY)) * (e.ctrlKey ? 0.01 : 0.004)), p.x, p.y); }
+    };
+    for (const k in ev) cv.addEventListener(k, ev[k], { passive: false });
+    this.offPan = () => { for (const k in ev) cv.removeEventListener(k, ev[k]); };
   }
   P(x, z) { return [this.ox + x * this.s, this.oz + z * this.s]; }
 
@@ -96,7 +126,7 @@ export class MiniMap {
       const [px, pz] = this.P(t.anchor.x, t.anchor.z);
       const ev = t.event;
       const special = ev.stop || ev.type === 'start', st = TILE_STYLE[tileStyleKey(ev)] || TILE_STYLE.moneyPlus;
-      const r = special ? Math.max(4, s * 0.42) : Math.max(2, s * (this.big ? 0.3 : 0.2));
+      const r = t.visualScale ? Math.max(4, s * RIBBON_W / 2 * t.visualScale * 0.9) : special ? Math.max(4, s * 0.42) : Math.max(2, s * (this.big ? 0.3 : 0.2));
       g.fillStyle = this.big || special ? st.fill : '#ffffff'; // 大きい地図は、盤面と同じ色で種類がわかる
       g.strokeStyle = special ? st.border || '#1f4d2b' : this.big ? '#4b4030' : ZONE_COLOR[t.zone];
       g.lineWidth = special ? 2 : 1.2;

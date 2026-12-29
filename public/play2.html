@@ -4,12 +4,12 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#f4eee0">
-  <title>人生ゲーム</title>
+  <title>鎌倉人生ゲーム</title>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-title" content="人生ゲーム">
+  <meta name="apple-mobile-web-app-title" content="鎌倉人生ゲーム">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -23,7 +23,7 @@
   <!-- 参加画面 -->
   <section id="join" class="screen join">
     <img class="join-mark" src="/favicon.svg" alt="">
-    <h1>人生ゲーム</h1>
+    <h1>鎌倉人生ゲーム</h1>
     <p class="sub" id="joinSub">ニックネームを入れて参加しよう</p>
     <form id="joinForm" class="join-form" autocomplete="off">
       <label id="roomField">ルームコード
@@ -49,6 +49,7 @@
       <span class="room-tag">ROOM <b id="roomTag"></b></span>
       <span id="conn" class="conn2" role="status"></span>
       <button class="ghost mini" id="btnSound"></button>
+      <button class="leave-btn" id="btnLeave" hidden>退出する</button>
     </div>
 
     <button class="me" id="me" aria-label="マイステータスを開く">
@@ -85,7 +86,7 @@
     </nav>
 
     <div class="live" id="live" hidden></div>
-    <div class="others-title">みんな</div>
+    <div class="others-title">みんな<span id="remain"></span></div>
     <div class="others" id="others"></div>
   </section>
 
@@ -108,6 +109,15 @@
     <div class="vw-map" id="vwMap" hidden></div>
   </div>
 
+  <div class="leave-back" id="leaveBox" hidden>
+    <div class="leave-box" role="alertdialog" aria-modal="true" aria-labelledby="lvTitle" aria-describedby="lvText">
+      <h2 id="lvTitle">このゲームから退出しますか？</h2>
+      <p id="lvText">退出すると現在のゲームに復帰できません。</p>
+      <p class="lv-msg" id="lvMsg" role="alert"></p>
+      <div><button type="button" class="lv-no" id="lvNo">キャンセル</button><button type="button" class="lv-yes" id="lvYes">退出する</button></div>
+    </div>
+  </div>
+
   <div class="ptoast" id="ptoast" role="status" aria-live="polite" hidden></div>
   <section id="result" class="result" hidden></section>
 
@@ -118,6 +128,7 @@
   <script src="/shared/delta.js"></script>
   <script src="/shared/common.js"></script>
   <script src="/shared/lifeui.js"></script>
+  <script src="/shared/partyui.js"></script>
   <script src="/play2.js"></script>
 </body>
 </html>

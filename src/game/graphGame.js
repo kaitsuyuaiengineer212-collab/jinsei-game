@@ -107,6 +107,7 @@ class GraphGame {
   }
 
   // ---------- 参加者 ----------
+  seats() { return this.players.size; }
   addPlayer(pid, name) {
     const existing = this.players.get(pid);
     if (existing) {
@@ -114,7 +115,7 @@ class GraphGame {
       return { ok: true, player: existing, rejoined: true };
     }
     if (!name) return { ok: false, error: 'ニックネームを入れてね' };
-    if (this.players.size >= CONFIG.maxPlayers) return { ok: false, error: `満員です（最大${CONFIG.maxPlayers}人）` };
+    if (this.seats() >= CONFIG.maxPlayers) return { ok: false, error: `満員です（最大${CONFIG.maxPlayers}人）` };
     const used = new Set([...this.players.values()].map((p) => p.color));
     const color = CONFIG.playerColors.find((c) => !used.has(c)) || CONFIG.playerColors[this.players.size % CONFIG.playerColors.length];
     const p = { id: pid, name, color, connected: false, joinedAt: Date.now() };
@@ -544,7 +545,7 @@ class GraphGame {
         }
         p.money += bonus + sale;
         this.event = E({
-          title: `${this.finishCount}着で鎌倉駅に到着！`, tone: 'good', delta: bonus + sale,
+          title: `${this.finishCount}着で${this.def.goalPlace || '鎌倉駅'}に到着！`, tone: 'good', delta: bonus + sale,
           note: `着順ボーナス +${bonus}万円` + (sale ? ` ／ 住宅売却 +${sale}万円` : '')
         });
         this.log(`${p.name}さんが${this.finishCount}着でゴール！`);

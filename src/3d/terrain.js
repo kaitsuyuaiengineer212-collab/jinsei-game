@@ -2,7 +2,7 @@
  * 地形と海。海岸の格子は海岸線に沿わせ、岬の崖がのこぎり状に崩れないようにする
  */
 import * as THREE from 'three';
-import { coastZ, ZONE_SEASON_GRASS, smoothstep } from './layout.js';
+import { coastZ, resample, ZONE_SEASON_GRASS, smoothstep } from './layout.js';
 
 const C = (hex) => new THREE.Color(hex);
 const AUTUMN_FOREST = C('#9c7a3c');
@@ -14,7 +14,7 @@ const PAVE = C('#c9c6bb');
 export const TERRAIN_BOUNDS = { x0: -30, x1: 20, z0: -32, z1: 26 };
 
 export function buildTerrain(L, opts = {}) {
-  const { x0, x1, z0, z1 } = TERRAIN_BOUNDS, step = opts.step || 0.3, nx = Math.ceil((x1 - x0) / step);
+  const { x0, z0, z1 } = TERRAIN_BOUNDS, x1 = L.land ? L.land.edge : TERRAIN_BOUNDS.x1, step = opts.step || 0.3, nx = Math.ceil((x1 - x0) / step);
   // 南北の刻み：海岸の近くだけ細かくする
   const rows = []; for (let z = z0; z < z1 + 0.01;) { rows.push(z); z += z > 7.8 && z < 12 ? step / 2 : step; }
   const nz = rows.length - 1, W = nx + 1, bend = (x, z) => (coastZ(x) - 10.2) * Math.exp(-(((z - 10.2) / 2.8) ** 2));
@@ -31,6 +31,11 @@ export function buildTerrain(L, opts = {}) {
   };
   const pos = new Float32Array(W * (nz + 1) * 3), col = new Float32Array(pos.length), full = [];
   for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) { const k = (j * W + i) * 3, x = x0 + i * step, z = rows[j] + bend(x, rows[j]); pos[k] = x; pos[k + 1] = L.height(x, z); pos[k + 2] = z; }
+  // 広げた盤面：車道の真下の点だけ少し下げる（網目の粗さで、草地が道の上へ出ないように。道の板に隠れて見えない）
+  if (L.land) {
+    const low = new Set(); for (const q of L.net.roads) for (const p of resample(q.pts, 0.1)) for (let i = Math.floor((p.x - 0.5 - x0) / step), i1 = Math.ceil((p.x + 0.5 - x0) / step); i <= i1; i++) for (let j = 0; j <= nz; j++) { if (i < 0 || i > nx || Math.abs(rows[j] - p.z) > 2) continue; const k = (j * W + i) * 3; if (Math.hypot(pos[k] - p.x, pos[k + 2] - p.z) < q.w / 2 + 0.04) low.add(k); }
+    for (const k of low) pos[k + 1] -= 0.03;
+  }
   for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const a = j * W + i, b = a + 1, c = a + W, d = c + 1; full.push(a, c, b, b, c, d); }
   const all = new THREE.BufferGeometry(); all.setAttribute('position', new THREE.BufferAttribute(pos, 3)); all.setIndex(full); all.computeVertexNormals();
   const nor = all.attributes.normal, tmp = new THREE.Color(), forest = new THREE.Color(), q = new THREE.Color();
@@ -105,8 +110,8 @@ function noise(x, z) {
  *   光 … 細かなうねりの法線で太陽の反射を散らす。遠くでは細かい成分を消して、ちらつきを防ぐ
  */
 const SHORE = 0.48; // 海岸線（coastZ）から、水ぎわまでの距離
-export function buildSea() {
-  const { x0, x1 } = TERRAIN_BOUNDS, w = x1 - x0 + 40, d = 34, geo = new THREE.PlaneGeometry(w, d, 120, 60).rotateX(-Math.PI / 2), P = geo.attributes.position;
+export function buildSea(L) {
+  const { x0 } = TERRAIN_BOUNDS, x1 = L.land ? L.land.edge : TERRAIN_BOUNDS.x1, w = x1 - x0 + 40, d = 34, geo = new THREE.PlaneGeometry(w, d, 120, 60).rotateX(-Math.PI / 2), P = geo.attributes.position;
   geo.translate((x0 + x1) / 2, 0, d / 2);
   for (let i = 0; i < P.count; i++) { const x = P.getX(i), u = P.getZ(i) / d, off = -0.5 + (d + 0.5) * u * u; P.setZ(i, coastZ(Math.max(x0 - 4, Math.min(x1 + 4, x))) + off); } // 岸に沿わせ、岸の近くを細かく
   const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, transparent: true, roughness: 0.4, metalness: 0, depthWrite: false }), uT = { value: 0 };

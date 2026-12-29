@@ -300,3 +300,36 @@ body.k3d .lobby.crowd .chips { margin-bottom: 1.8vh; }
 .rank-list.x20 .nm { line-height: 1.1; } .rank-list.x20 .bd { line-height: 1.2; }
 body.k3d .lobby.full .chips.many { gap: 0.6vh; } body.k3d .lobby.full .chips.many .chip { padding: 0.15vh 0.6vh; font-size: 1.75vh; }
 .k3d-overlay.crowd .k3d-tag.pack:not(.active) { max-width: 3.7vh; padding: 0.1vh 0.35vh; text-overflow: clip; border-width: 0.15vh; }
+
+/* ===== 110マス版 ===== */
+.view-ctl { display: flex; gap: 0.8vh; } .hud-follow { min-height: 44px; border: 1px solid var(--line); box-shadow: var(--shadow); white-space: nowrap; }
+.hud-follow[aria-pressed="true"] { background: var(--deep); color: #fff; } .hud-follow.news { background: var(--gold-soft); border-color: #b98a12; }
+.free-help { font-size: 1.6vh; font-weight: 700; color: var(--ink); background: var(--ivory); border-radius: 0.8vh; padding: 0.5vh 1.2vh; white-space: nowrap; }
+.remain { font-size: 2vh; font-weight: 800; color: var(--ink); white-space: nowrap; padding: 0 0.6vh; }
+.limit { display: flex; align-items: stretch; flex-wrap: wrap; gap: 0.8vh; margin-bottom: 1.8vh; } .limit > span { align-self: center; font-size: 2.1vh; font-weight: 800; margin-right: 0.6vh; }
+.limit button { min-width: 10vh; min-height: 44px; padding: 0.7vh 1.4vh; font-size: 2.2vh; line-height: 1.15; background: #fff; color: var(--ink); border: 1.5px solid var(--line-2); box-shadow: none; } .limit button[aria-pressed="true"] { background: var(--deep); border-color: var(--deep); color: #fff; } .limit small { display: block; font-size: max(11px, 1.3vh); font-weight: 700; }
+.ev-late { font-size: 1.6vh; font-weight: 700; color: var(--ink-2); margin-top: 0.6vh; line-height: 1.4; text-align: left; } .ev-tall .ev-late { font-size: 1.45vh; margin-top: 0.3vh; }
+.res-note { margin: 0.9vh 0 0; font-size: 1.8vh; font-weight: 700; } .result .again.new { margin-left: 1.2vw; } .result:has(.again.new) .again { display: inline-block; }
+
+.mini-layer { position: fixed; left: 0; right: 0; top: 13.5vh; bottom: 2vh; z-index: 16; display: flex; align-items: center; justify-content: center; pointer-events: none; }
+.mini-box { pointer-events: auto; width: min(66vw, 128vh); max-height: 100%; overflow: auto; background: var(--ivory); color: var(--ink); border: 1px solid var(--line); border-radius: 1.8vh; box-shadow: var(--shadow-up); padding: 2.2vh 2.4vw 1.8vh; font-size: 2.3vh; }
+.mini-box header { display: flex; align-items: center; gap: 1.4vh; flex-wrap: wrap; } .mini-box h2 { margin: 0; flex: 1; font-size: 3.7vh; line-height: 1.25; min-width: 8em; } .mini-box .mn-kind { font-size: 1.8vh; font-weight: 800; background: var(--panel-2); border-radius: var(--r-tag); padding: 0.3vh 1.2vh; } .mn-prize { font-weight: 800; color: var(--deep); } .mini-box .pu-clock b { font-size: 1.3em; }
+.mn-body { display: flex; flex-direction: column; gap: 1.5vh; margin-top: 1.6vh; text-align: center; } .mn-body > p { margin: 0; }
+.mn-line { font-size: 2.2vh; font-weight: 700; line-height: 1.5; text-wrap: balance; } .mn-big { font-size: 3vh; font-weight: 800; line-height: 1.4; } .mn-win { font-size: 4.6vh; font-weight: 800; line-height: 1.25; overflow-wrap: anywhere; } .mn-count { font-size: 2.6vh; font-weight: 800; color: var(--deep); } .mn-warn { font-size: 2.1vh; font-weight: 800; background: var(--gold-soft); border-radius: 1vh; padding: 0.8vh 1.4vh; }
+.mini-box .pu-topic { font-size: 3vh; } .mini-box .pu-two { font-size: 2.8vh; }
+.mn-people { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.8vh; } .mn-people > span { background: #fff; border: 1.5px solid var(--line-2); border-radius: 0.9vh; padding: 0.4vh 1.2vh; font-size: 2.1vh; max-width: 22vh; display: inline-flex; gap: 0.8vh; align-items: center; } .mn-people.many > span { font-size: 1.8vh; } .mn-people .out { opacity: 0.4; text-decoration: line-through; } .mn-people.score > span { max-width: 32vh; } .mn-people.won > span { background: var(--gold-soft); }
+.mn-pays { display: flex; flex-wrap: wrap; justify-content: center; gap: 1vh 3vh; font-size: 2.6vh; } .mn-pays > span { display: inline-flex; align-items: center; gap: 1vh; } .mn-pays b { font-size: 1.35em; font-weight: 800; } .mn-pays .plus { color: var(--up); } .mn-pays .minus { color: var(--down); }
+.mn-vs { display: flex; align-items: center; justify-content: center; gap: 2.4vh; font-size: 3vh; } .mn-vs > span > span { display: flex; align-items: center; gap: 1vh; } .mn-vs small { font-size: 0.65em; font-weight: 700; color: var(--ink-2); white-space: nowrap; }
+.mn-card { display: flex; align-items: center; justify-content: center; gap: 2.4vh; font-size: 3.2vh; }
+.mn-tables { display: grid; grid-template-columns: repeat(auto-fit, minmax(20vh, 1fr)); gap: 1vh; } .mn-tables > div { background: #fff; border: 1.5px solid var(--line-2); border-radius: 1vh; padding: 0.8vh 1.2vh; display: flex; flex-direction: column; gap: 0.4vh; align-items: flex-start; font-size: 1.9vh; }
+.mini-box .pu-tables.many, .mini-box .pu-cards.many { font-size: 1.65vh; } .mini-box .pu-list { font-size: 2.1vh; } .mini-box .pu-list.three { grid-template-columns: repeat(3, minmax(0, 1fr)); font-size: 1.8vh; }
+.mn-foot { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 1vh; margin-top: 2vh; } .mn-foot button.ghost { min-height: 44px; font-size: max(13px, 1.8vh); padding: 0 1.6vh; } .mn-judge { width: 100%; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0.8vh; } .mn-judge small { font-size: 1.8vh; font-weight: 700; margin-right: 0.6vh; }
+.mn-on .minimap { visibility: hidden; }
+@media (max-aspect-ratio: 3/2) { .mini-box { width: 88vw; } }
+@media (max-aspect-ratio: 1/1) { .mini-layer { top: 21vh; } .limit { justify-content: center; } }
+/* 遊ぶ時間の1行が増えたぶん、名札が多いときは説明文をたたむ（全員の名札とボタンを優先） */
+@media (max-aspect-ratio: 3/2) { body.k3d .lobby.full .lobby-right > .muted { display: none; } body.k3d .lobby.full .limit { margin-bottom: 1.2vh; } }
+@media (max-aspect-ratio: 1/1) {
+  body.k3d .lobby:has(.chips.many) .lobby-right { width: 88vw; } body.k3d .lobby:not(.crowd) .chips.many { grid-template-columns: repeat(2, minmax(0, 1fr)); } body.k3d .lobby .chips.many .cn { white-space: normal; overflow-wrap: anywhere; line-height: 1.15; text-align: left; }
+  body.k3d .lobby:has(.chips.many) .lobby-right > .muted { display: none; } body.k3d .lobby .limit { margin-bottom: 1.2vh; gap: 0.6vh; }
+}

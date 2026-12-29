@@ -43,7 +43,7 @@
       h('div', { class: 'hc-body' }, h('div', { class: 'hc-head' }, h('b', null, c.name), h('span', { class: 'hc-kind' }, c.kind)),
         h('p', null, c.text), h('p', { class: 'hc-when' }, '使えるとき：' + c.when), extra || null));
   }
-  var KIND = { '移動': 'move', '防御': 'guard', '住宅': 'home', 'キャリア': 'career', '収入': 'income', '交流': 'social', 'チャンス': 'chance', '探索': 'local' };
+  var KIND = { '移動': 'move', '防御': 'guard', '住宅': 'home', 'キャリア': 'career', '収入': 'income', '予約': 'income', '対戦': 'chance', '攻撃': 'guard', '交流': 'social', 'チャンス': 'chance', '探索': 'local' };
 
   // 見出しと値の表
   function facts(rows) {
@@ -88,7 +88,7 @@
       h('tbody', null, rows.map(function (r) { return h('tr', { class: (r.pct > 100 ? 'up' : r.pct < 100 ? 'down' : '') + (roll >= r.from && roll <= r.to ? ' hit' : '') }, h('th', { scope: 'row' }, rollRange(r)), h('td', null, pct(r.pct)), h('td', null, yen(r.value))); })));
   }
   function termRows(q) {
-    return [['購入額', yen(q.price), 'strong'], ['買ったあとの現金', q.balance < 0 ? 'あと ' + yen(-q.balance) : yen(q.balance), q.balance < 0 ? 'down' : ''], ['点検費', q.checks ? yen(q.maintenance) + ' × ' + q.checks + '回' : 'なし'], ['基準査定額', yen(q.base)], ['ゴールの査定', yen(q.low) + '〜' + yen(q.high)]];
+    return [['購入額', yen(q.price), 'strong'], ['買ったあとの現金', q.balance < 0 ? 'あと ' + yen(-q.balance) : yen(q.balance), q.balance < 0 ? 'down' : ''], q.maintenance ? ['点検費', q.checks ? yen(q.maintenance) + ' × ' + q.checks + '回' : 'なし'] : null, ['基準査定額', yen(q.base)], ['ゴールの査定', yen(q.low) + '〜' + yen(q.high)]];
   }
   var SLOT = { primary: '自宅', villa: '別荘' };
   // 査定の結果：基準 → 変化 → 売値
@@ -132,5 +132,5 @@
   }
   function colorOf(def, kind, id) { var l = def.housing[kind]; return (l.filter(function (c) { return c.id === id; })[0] || l[0]); }
 
-  window.LifeUI = { yen: yen, short: short, spark: spark, move: move, resultRows: resultRows, signed: signed, salary: salary, payType: payType, payTable: payTable, appraisalTable: appraisalTable, appraisalView: appraisalView, standings: standings, rankText: rankText, termRows: termRows, estateSvg: estateSvg, pct: pct, SLOT: SLOT, limitText: limitText, jobCard: jobCard, handCard: handCard, facts: facts, houseSvg: houseSvg, colorOf: colorOf };
+  window.LifeUI = { LATE: 'ゴールの前に時間が終わると、家や株は順位に入りません（現金だけで決まります）', yen: yen, short: short, spark: spark, move: move, resultRows: resultRows, signed: signed, salary: salary, payType: payType, payTable: payTable, appraisalTable: appraisalTable, appraisalView: appraisalView, standings: standings, rankText: rankText, termRows: termRows, estateSvg: estateSvg, pct: pct, SLOT: SLOT, limitText: limitText, jobCard: jobCard, handCard: handCard, facts: facts, houseSvg: houseSvg, colorOf: colorOf };
 })();

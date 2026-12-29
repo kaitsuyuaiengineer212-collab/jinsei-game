@@ -3,13 +3,14 @@
  *   ・道の形は 3D 盤面と同じ buildLayout() の XZ をそのまま使う（別のルートの写しは持たない）。北が上。
  *   ・描画と当たり判定は、同じ変換（this.k, this.ox, this.oz）だけを通す。単位は CSS px
  */
-import { buildLayout, TILE_STYLE, TILE_ICON, tileIcon, tileStyleKey, tileAmount, currencyOf } from './layout.js';
+import { RIBBON_W, buildLayout, TILE_STYLE, TILE_ICON, tileIcon, tileStyleKey, tileAmount, currencyOf } from './layout.js';
 import { drawLand } from './minimap.js';
 import Money from '../../public/shared/money.js';
 
 export const LEGEND = [
   ['moneyPlus', '収入'], ['moneyMinus', '出費'], ['pay', '給料'], ['card', 'カード'], ['job', '仕事'], ['fork', '分岐'], ['house', '住宅'], ['maintenance', '点検'],
-  ['chance', 'チャンス'], ['treasure', 'お宝'], ['insurance', '保険'], ['accident', '備え確認'], ['stock', '株'], ['training', '研修'], ['talk', 'トーク'], ['family', '家族'], ['goal', 'ゴール']
+  ['chance', 'チャンス'], ['treasure', 'お宝'], ['insurance', '保険'], ['accident', '備え確認'], ['stock', '株'], ['training', '研修'], ['talk', 'トーク'], ['family', '家族'],
+  ['allowance', 'お小遣い'], ['duel', '対戦'], ['group', '全員参加'], ['toast', '乾杯'], ['groupToast', '全員・乾杯'], ['settle', '決算'], ['villa', '別荘'], ['gift', 'お祝い'], ['goal', 'ゴール']
 ];
 const NAME = Object.assign({ start: 'スタート' }, Object.fromEntries(LEGEND));
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -39,6 +40,8 @@ export function timing(def, t) {
   const ev = t.event;
   if (ev.stop) return '必ず止まる';
   if (ev.type === 'start') return '';
+  if (t.scope === 'roomOnce') return '最初に止まった人のときだけ';
+  if (ev.type === 'allowance' || ev.type === 'settle') return '通るだけでも発生';
   return ev.timing === 'pass' || ev.type === 'pay' || ev.type === 'maintenance' || ((def.cards && def.cards.passGrantTiles) || []).includes(t.id) ? '通るだけでも発生' : '止まったら発生';
 }
 // マスの中身の説明。決まっていないこと（出目・株価の先行き・他人の持ち物）は書かない
@@ -48,7 +51,20 @@ export function detail(def, t, S) {
   let text = ev.tileLabel || '', amount = '';
   switch (ev.type) {
     case 'start': text = 'ここから出発'; break;
-    case 'money': amount = cur.signed(ev.delta); break;
+    case 'money': {
+      amount = cur.signed(ev.delta);
+      const x = ev.insurance && A && A.insurance.types.find((y) => y.id === ev.insurance), st = x && me && me.assets && me.assets.insurance && me.assets.insurance.find((y) => y.id === x.id);
+      if (x) rows.push(['使える保険', x.name + (st ? '（' + { active: '契約中', used: '使用済み', none: '未加入' }[st.state] + '）' : '')]); break;
+    }
+    case 'allowance': text = `出目 × ${cur.fmt(def.party.reward.allowancePer)} を受け取る`; break;
+    case 'settle': text = ev.step === 'job' ? '必ず止まり、3つの候補から仕事を選ぶ' : ev.step === 'marry' ? '必ず止まり、これからの生き方を選ぶ' : '所持金と順位を確認する'; break;
+    case 'duel': text = ev.three ? '2人を指名して、3人で対戦' : '1人を指名して対戦'; rows.push(['勝つと', '相手から ' + cur.fmt(def.party.reward.duel)]); break;
+    case 'group': case 'groupToast': text = ev.type === 'groupToast' && !ev.game ? '全員で乾杯。飲み物は自由' : ev.game === 'talk' ? '止まった人の話を、みんなで評価する' : '全員で遊ぶ';
+      if (ev.game) rows.push(['賞金', ev.game === 'reversal' ? cur.fmt(def.party.reward.reversal) : ev.game === 'talk' ? range(def.party.reward.talk.map((x) => x.amount)) : ['unique', 'minority', 'majority'].includes(ev.game) ? '勝った人全員に ' + cur.fmt(def.party.reward.shared) : cur.fmt(def.party.reward.solo)]);
+      rows.push(['開催', { ACTIVE: 'いま開催中', RESOLVED: '開催済み', SKIPPED: '開催済み' }[(S.held || {})[t.id]] || 'まだ']); break;
+    case 'toast': text = '乾杯のお題。飲み物は自由。パスもOK'; rows.push(['お金の増減', 'なし']); break;
+    case 'gift': text = `家族を迎えるか、友人と祝う。ほかの人から ${cur.fmt(def.party.reward.gift)} ずつ受け取る`; break;
+    case 'villa': text = '別荘を買うか、見送るかを選ぶ'; rows.push(...def.estate.listings.filter((x) => x.slot === 'villa').map((x) => [x.name, cur.fmt(x.price) + '（' + x.units.length + '棟）'])); break;
     case 'pay': {
       const s = p && p.job && p.job.salary; text = '職業の給料を受け取る' + (ev.review ? '。続けてキャリアの見直しができる' : '');
       if (s) rows.push(['あなたの給料', s.type === 'fixed' ? cur.fmt(s.amount) : def.estate ? cur.fmt(s.bands[0]) + '〜' + cur.fmt(s.bands[2]) : cur.list(s.bands)]);
@@ -76,7 +92,9 @@ export function detail(def, t, S) {
   return { text, amount, rows, when: timing(def, t) };
 }
 
+const ageOf = (def, t) => def.party && t.sequenceNo ? def.party.ages.find((a) => t.sequenceNo >= a.from && t.sequenceNo <= a.to) : null;
 export function create(root, { def, h, icons }) {
+  const ages = def.party ? def.party.ages.map((a) => ({ id: def.tiles.find((t) => t.sequenceNo === a.from).id, label: a.label })) : [];
   const L = buildLayout(def), cur = currencyOf(def), order = inOrder(def), used = new Set(def.tiles.map((t) => tileStyleKey(t.event)));
   const b = L.bounds, W = { x0: b.minX - 1.4, x1: b.maxX + 1.4, z0: b.minZ - 1.6, z1: b.maxZ + 1.6 };
   const M = { k: 0, ox: 0, oz: 0, w: 0, h: 0, fit: 1, S: { players: [] }, sel: null, near: [], filter: null, listOpen: false, rel: null, raf: 0 };
@@ -98,12 +116,14 @@ export function create(root, { def, h, icons }) {
   const P = (x, z) => [M.ox + x * M.k, M.oz + z * M.k];
   const maxK = () => Math.max(64, M.fit * 5);
   function resize() {
-    const r = stage.getBoundingClientRect(); if (r.width < 10 || r.height < 10) return;
+    const r = stage.getBoundingClientRect(); if (r.width < 10 || r.height < 10) { M.shown = false; return; }
     const first = !M.w, whole = M.k <= M.fit * 1.01, cx = first ? 0 : (M.w / 2 - M.ox) / M.k, cz = first ? 0 : (M.h / 2 - M.oz) / M.k;
     M.w = r.width; M.h = r.height; M.dpr = Math.min(3, window.devicePixelRatio || 1);
     cv.width = Math.round(M.w * M.dpr); cv.height = Math.round(M.h * M.dpr);
     M.fit = Math.min((M.w - 56) / (W.x1 - W.x0), M.h / (W.z1 - W.z0)); // 右はボタンの分をあける
     if (first || whole) fitAll(); else { M.ox = M.w / 2 - cx * M.k; M.oz = M.h / 2 - cz * M.k; settle(); }
+    if (!M.shown && M.begun) { const [x, y] = P(L.byId.get(M.rel.at).anchor.x, L.byId.get(M.rel.at).anchor.z); if (x < 10 || y < 10 || x > M.w - 56 || y > M.h - 10) startHere(); } // 開き直したとき、自分が画面の外なら寄せ直す
+    M.shown = true;
   }
   function settle() { // 地図を画面の外へ見失わない
     const m = Math.min(M.w, M.h) * 0.4;
@@ -111,6 +131,11 @@ export function create(root, { def, h, icons }) {
     draw();
   }
   function fitAll() { M.k = M.fit; M.ox = (M.w - 48 - (W.x0 + W.x1) * M.k) / 2; M.oz = (M.h - (W.z0 + W.z1) * M.k) / 2; draw(); }
+  // 横に広い盤面を縦長の画面で開いたとき：全体を収めるとマスの絵が消えるので、絵が見える大きさで、自分のいる所から始める（「全体を表示」で全体に戻せる）
+  function startHere() {
+    M.begun = true; const k = Math.min(17.4, M.h / (W.z1 - W.z0)); if (!L.land || M.fit * 0.46 >= 7.5 || k <= M.fit) return;
+    const a = L.byId.get(M.rel.at).anchor; M.k = k; M.ox = clamp(M.w / 2 - a.x * k, M.w - 48 - W.x1 * k, -W.x0 * k); M.oz = (M.h - (W.z0 + W.z1) * k) / 2; draw();
+  }
   function zoomBy(f, x = M.w / 2, y = M.h / 2) { const k = clamp(M.k * f, M.fit * 0.9, maxK()), r = k / M.k; M.ox = x - (x - M.ox) * r; M.oz = y - (y - M.oz) * r; M.k = k; settle(); }
   function center(id, k) { const a = L.byId.get(id).anchor; M.k = Math.max(M.k, k || 0); M.ox = M.w / 2 - a.x * M.k; M.oz = M.h * (M.sel ? 0.3 : 0.5) - a.z * M.k; settle(); }
   function goHere() { if (M.rel) center(M.rel.at, Math.max(38, M.fit * 2)); }
@@ -119,7 +144,7 @@ export function create(root, { def, h, icons }) {
   function draw() { if (!M.raf) M.raf = requestAnimationFrame(() => { M.raf = 0; paint(); }); }
   const line = (g, e) => { g.beginPath(); for (let i = 0; i <= 12; i++) { const p = e.at(i / 12), q = P(p.x, p.z); i ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1]); } g.stroke(); };
   const font = (px, w = 800) => `${w} ${px}px "M PLUS Rounded 1c", "Hiragino Sans", sans-serif`;
-  function tileR(t) { return clamp(M.k * (t.event.stop ? 0.56 : 0.46), 4, 40); }
+  function tileR(t) { if (t.visualScale) return clamp(M.k * RIBBON_W / 2 * t.visualScale * 0.9, 6, 90); return clamp(M.k * (t.event.stop ? 0.56 : 0.46), 4, 40); }
   function paint() {
     if (!M.w || !M.k) return;
     const g = cv.getContext('2d'), k = M.k, R = M.rel;
@@ -147,6 +172,11 @@ export function create(root, { def, h, icons }) {
       if (M.sel === t.id) { g.globalAlpha = 1; g.strokeStyle = '#ffffff'; g.lineWidth = 6; g.beginPath(); g.arc(x, y, r * 1.42 + 3, 0, 7); g.stroke(); g.strokeStyle = '#20302a'; g.lineWidth = 3; g.stroke(); }
       g.globalAlpha = 1;
     }
+    // 全員参加：開催済みの印
+    for (const t of L.tiles) if (['RESOLVED', 'SKIPPED'].includes((M.S.held || {})[t.id])) {
+      const [x, y] = P(t.anchor.x, t.anchor.z), rr = tileR(t); g.fillStyle = 'rgba(255,253,247,.72)'; g.fillRect(x - rr, y - rr, rr * 2, rr * 2);
+      if (rr >= 7.5) icons.draw(g, 'check', x, y, rr * 1.3, '#1f6b3a');
+    }
     if (k > 40) { // 近づいたら、マスの札も出す
       g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = font(12);
       for (const t of L.tiles) {
@@ -156,6 +186,14 @@ export function create(root, { def, h, icons }) {
         g.fillStyle = '#fffdf7'; g.strokeStyle = 'rgba(32,48,42,.45)'; g.lineWidth = 1; g.beginPath(); if (g.roundRect) g.roundRect(x - w / 2, y - 8.5, w, 17, 5); else g.rect(x - w / 2, y - 8.5, w, 17); g.fill(); g.stroke();
         g.fillStyle = '#20302a'; g.fillText(s, x, y + 0.5);
       }
+    }
+    // 年代の区切り：その年代の最初のマスに札を立てる
+    g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = font(11.5);
+    for (const a of ages) {
+      const q = L.byId.get(a.id).anchor, [x, y0] = P(q.x, q.z), w = g.measureText(a.label).width + 12, up = !L.byId.get(a.id).event.stop, y = y0 + (tileR(L.byId.get(a.id)) + 12) * (up ? -1 : 1), /* 強制ストップは上に道が続くので、札を下に置く */ x1 = clamp(x, w / 2 + 3, Math.max(w / 2 + 3, M.w - w / 2 - 3));
+      if (x < -20 || y0 < -20 || x > M.w + 20 || y0 > M.h + 20) continue;
+      g.fillStyle = '#245d40'; g.beginPath(); if (g.roundRect) g.roundRect(x1 - w / 2, y - 9, w, 18, 5); else g.rect(x1 - w / 2, y - 9, w, 18); g.fill(); g.fillRect(x - 1, up ? y + 8 : y - 14, 2, 6);
+      g.fillStyle = '#fff'; g.fillText(a.label, x1, y + 0.5);
     }
     paintPlayers(g);
     // 方位（北が上）
@@ -206,10 +244,10 @@ export function create(root, { def, h, icons }) {
     tools.hidden = M.listOpen;
     panel.hidden = !M.sel; list.hidden = !M.listOpen;
     if (M.sel) {
-      const t = L.byId.get(M.sel), S = { me: M.S.me, mine: M.mine, market: M.S.market, chosen: M.mine && M.mine.forkChoices && M.mine.forkChoices[t.id] }, d = detail(def, t, S), here = (M.S.players || []).filter((p) => p.tileId === t.id), top = panel.scrollTop;
+      const t = L.byId.get(M.sel), S = { me: M.S.me, mine: M.mine, market: M.S.market, held: M.S.held, chosen: M.mine && M.mine.forkChoices && M.mine.forkChoices[t.id] }, d = detail(def, t, S), here = (M.S.players || []).filter((p) => p.tileId === t.id), top = panel.scrollTop;
       panel.textContent = '';
       if (M.near.length > 1) panel.appendChild(h('div', { class: 'mp-near', role: 'group', 'aria-label': '近くのマス' }, M.near.map((id) => { const q = L.byId.get(id); return h('button', { type: 'button', 'aria-pressed': String(id === t.id), onclick: () => open(id, M.near) }, face(q, 'mp-f s'), h('span', null, q.event.title)); })));
-      panel.appendChild(h('header', null, face(t, 'mp-f'), h('div', null, h('h3', null, t.event.title), h('small', null, [NAME[tileStyleKey(t.event)], d.when].filter(Boolean).join('・'))), h('button', { type: 'button', class: 'mp-x', 'aria-label': '詳細を閉じる', onclick: close }, icons.svg('close'))));
+      panel.appendChild(h('header', null, face(t, 'mp-f'), h('div', null, h('h3', null, t.event.title), h('small', null, [t.sequenceNo ? t.sequenceNo + 'マス目' : '', ageOf(def, t) ? ageOf(def, t).label : '', NAME[tileStyleKey(t.event)], d.when].filter(Boolean).join('・'))), h('button', { type: 'button', class: 'mp-x', 'aria-label': '詳細を閉じる', onclick: close }, icons.svg('close'))));
       if (d.amount) panel.appendChild(h('b', { class: 'mp-am ' + (/^[−-]/.test(d.amount) ? 'minus' : 'plus') }, d.amount));
       panel.appendChild(h('p', null, d.text));
       if (d.rows.length) panel.appendChild(h('dl', { class: 'facts' }, d.rows.map((r) => h('div', { class: r[2] || '' }, h('dt', null, r[0]), h('dd', null, r[1])))));
@@ -218,7 +256,7 @@ export function create(root, { def, h, icons }) {
     }
     if (M.listOpen) {
       const top = list.scrollTop; list.textContent = '';
-      order.filter((t) => !M.filter || M.filter === tileStyleKey(t.event)).forEach((t) => list.appendChild(h('button', { type: 'button', class: 'mp-row' + (t.id === M.rel.at ? ' here' : ''), dataset: { tile: t.id }, onclick: () => open(t.id, null, true) }, face(t, 'mp-f s'), h('span', null, h('b', null, t.event.title), h('small', null, relText(t.id))), h('em', null, tileAmount(t.event, cur)))));
+      order.filter((t) => !M.filter || M.filter === tileStyleKey(t.event)).forEach((t, i, all) => { const A = ageOf(def, t); if (A && (!i || ageOf(def, all[i - 1]) !== A)) list.appendChild(h('h4', { class: 'mp-age' }, A.label, h('small', null, A.from + '〜' + A.to + 'マス目'))); list.appendChild(h('button', { type: 'button', class: 'mp-row' + (t.id === M.rel.at ? ' here' : ''), dataset: { tile: t.id }, onclick: () => open(t.id, null, true) }, face(t, 'mp-f s'), h('span', null, h('b', null, t.event.title), h('small', null, relText(t.id) + (['RESOLVED', 'SKIPPED'].includes((M.S.held || {})[t.id]) ? '・開催済み' : ''))), h('em', null, tileAmount(t.event, cur)))); });
       list.scrollTop = top;
       if (!M.listed && M.rel) { M.listed = true; const e = list.querySelector('.here'); if (e) list.scrollTop = Math.max(0, e.offsetTop - 80); }
     } else M.listed = false;
@@ -255,11 +293,11 @@ export function create(root, { def, h, icons }) {
     update({ state, me, myId, linked }) {
       badge.hidden = linked;
       const mine = state.players.find((p) => p.id === myId) || null;
-      const key = JSON.stringify([state.players.map((p) => [p.id, p.tileId, p.color, p.name]), mine && [mine.forkChoices, mine.job && mine.job.salary, mine.house], me && me.assets, state.market && state.market.price]);
+      const key = JSON.stringify([state.players.map((p) => [p.id, p.tileId, p.color, p.name]), mine && [mine.forkChoices, mine.job && mine.job.salary, mine.house], me && me.assets, state.market && state.market.price, state.held]);
       if (key === last) return;
       last = key;
-      M.S = { players: state.players, me, myId, market: state.market }; M.mine = mine; M.rel = relations(def, mine);
-      paintPanels(); draw();
+      M.S = { players: state.players, me, myId, market: state.market, held: state.held }; M.mine = mine; M.rel = relations(def, mine);
+      paintPanels(); draw(); if (!M.begun && M.w) startHere();
     },
     dispose() { ro.disconnect(); cancelAnimationFrame(M.raf); root.textContent = ''; }
   };

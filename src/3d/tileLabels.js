@@ -53,8 +53,11 @@ function drawLabel(ctx, ox, oy, tile, cur) {
   const ev = tile.event, st = TILE_STYLE[tileStyleKey(ev)] || TILE_STYLE.moneyPlus, S = CELL, cx = ox + S / 2;
   // 増える額と減る額の両方があるマスは、札を上下2枚に分けて、ほかのマスと同じ文字の大きさにする
   const amt = amountText(ev, cur), pair = ev.type === 'chance' && amt.includes(' / ') ? amt.split(' / ') : null;
-  const lines = titleLines(ev.title), lh = LABEL.title * LABEL.line * PX * (lines.length > 2 || pair ? 0.95 : 1), th = lines.length * lh, pill = LABEL.pillH * PX * (pair ? 0.93 : 1), icon = LABEL.icon * PX * (pair ? 0.76 : 1);
+  const lines = ev.short || titleLines(ev.title), lh = LABEL.title * LABEL.line * PX * (lines.length > 2 || pair ? 0.95 : 1), th = lines.length * lh, pill = LABEL.pillH * PX * (pair ? 0.93 : 1), icon = LABEL.icon * PX * (pair ? 0.76 : 1);
   const gap = lines.length > 2 || pair ? 0.006 * PX : 0.026 * PX, body = icon + th + (pair ? pill * 2 + gap : pill) + gap * 2;
+  // 3行の名前は枠より背が高くなるので、隣のラベルへはみ出さないよう全体を少しだけ縮める
+  const fit = Math.min(1, (S * 0.97) / body);
+  ctx.save(); ctx.translate(cx, oy + S / 2); ctx.scale(fit, fit); ctx.translate(-cx, -(oy + S / 2));
   let y = oy + (S - body) / 2;
   ctx.textBaseline = 'middle';
   ctx.fillStyle = st.ink;
@@ -79,6 +82,7 @@ function drawLabel(ctx, ox, oy, tile, cur) {
     return tw + pad;
   };
   const w = pair ? Math.max(plate(pair[0], '#14693a', y), plate(pair[1], '#b0301c', y + pill + gap)) : plate(amt, ev.stop ? pillColor(ev) : st.pill || pillColor(ev), y);
+  ctx.restore();
   return Math.max(over, w - S);
 }
 
@@ -103,7 +107,7 @@ export function buildLabels(spots, renderer, cur) {
   tex.premultiplyAlpha = true;
   let alive = true;
   if (document.fonts && document.fonts.load) {
-    const text = [...new Set(spots.map((s) => s.tile.event.title + titleLines(s.tile.event.title).join('') + amountText(s.tile.event, cur)).join(''))].join('');
+    const text = [...new Set(spots.map((s) => s.tile.event.title + (s.tile.event.short || titleLines(s.tile.event.title)).join('') + amountText(s.tile.event, cur)).join(''))].join('');
     document.fonts.load(font(LABEL.title, 800), text)
       .then((r) => { if (alive && r.length) { info.webfont = true; paint(); tex.needsUpdate = true; } }).catch(() => {});
   }
@@ -118,7 +122,7 @@ export function buildLabels(spots, renderer, cur) {
     return { s, F: [s.fwd.x * c, t, s.fwd.z * c], R: [-s.fwd.z, 0, s.fwd.x], yaw: Math.atan2(s.fwd.x, s.fwd.z), k: 0, a: null };
   });
   const place = (m, i) => { // 板の上で a だけ回した正方形（せん断なし）
-    const h = LABEL.size / 2, c = Math.cos(m.a), t = Math.sin(m.a), { F, R, s } = m;
+    const h = LABEL.size / 2 * Math.max(1, (m.s.tile.visualScale || 1) / 1.5), c = Math.cos(m.a), t = Math.sin(m.a), { F, R, s } = m;
     [[-h, -h], [h, -h], [h, h], [-h, h]].forEach(([x, y], k) => {
       const r = x * c + y * t, f = y * c - x * t, o = i * 12 + k * 3;
       pos[o] = s.pos.x + R[0] * r + F[0] * f; pos[o + 1] = s.pos.y + R[1] * r + F[1] * f; pos[o + 2] = s.pos.z + R[2] * r + F[2] * f;

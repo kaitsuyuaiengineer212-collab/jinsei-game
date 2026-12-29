@@ -32,10 +32,10 @@
   function game(d) { try { return d.frame.contentWindow.__jg || null; } catch (e) { return null; } }
 
   var host = device('jgpv-host', '大画面');
-  function openHost() {
+  function openHost(fresh) {
     startedAt = Date.now();
     var old = ls.get('jgpv:room');
-    host.frame.src = '/host3d' + (/^[A-Z]{4}$/.test(old || '') ? '?room=' + old : '');
+    host.frame.src = '/host3d' + (fresh ? '?new=1' : /^[A-Z]{4}$/.test(old || '') ? '?room=' + old : '');
   }
 
   // ---------- スマホ ----------
@@ -107,7 +107,7 @@
       : Date.now() - startedAt > 90000 ? 'サーバーにつながりません。ページを読み込み直してください' : '部屋を準備しています…';
     phones.forEach(function (d) {
       var g = game(d), s = g && g.state, now = false;
-      if (s && s.phase === 'playing' && g.myId) now = s.stage === 'await_spin' ? s.currentId === g.myId : !!(s.event && !s.event.auto && s.event.actorId === g.myId && (s.stage === 'choice' || s.stage === 'event'));
+      if (s && s.phase === 'playing' && g.myId) now = s.stage === 'mini' ? !!(d.frame.contentWindow.PartyUI && d.frame.contentWindow.PartyUI.needs(s, g.me, g.myId)) : s.stage === 'await_spin' ? s.currentId === g.myId : !!(s.event && !s.event.auto && s.event.actorId === g.myId && (s.stage === 'choice' || s.stage === 'event'));
       d.el.classList.toggle('now', now);
       d.turn.hidden = !now;
     });
@@ -126,7 +126,7 @@
     // 古い枠は捨てて作り直す（前の部屋の状態を拾わないため）
     host.el.remove();
     host = device('jgpv-host', '大画面');
-    openHost(); layout(); tick();
+    openHost(true); layout(); tick();
   });
   window.addEventListener('resize', layout);
   openHost(); layout();

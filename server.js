@@ -15,6 +15,7 @@ const { GraphGame } = require('./src/game/graphGame.js');
 const { LifeGame } = require('./src/game/lifeGame.js');
 const { AssetGame } = require('./src/game/assetGame.js');
 const { EstateGame } = require('./src/game/estateGame.js');
+const { PartyGame } = require('./src/game/partyGame.js');
 const { loadBoards } = require('./src/game/graphBoard.js');
 const vault = require('./src/game/stateVault.js');
 const { RoomWire } = require('./src/game/roomWire.js');
@@ -113,17 +114,37 @@ function roomFor(who) {
   closeRoom(idle); journal.count('evicted');
   return true;
 }
+/*
+ * 大画面1つにつき、部屋は1つ。大画面が持つ乱数の印（session）と用途（play / preview）ごとに、いまの部屋を覚えておく。
+ *   ・同じ印で作り直しを頼まれても、部屋が残っていれば同じ部屋を返す（連打・送り直し・複数のタブ・枠の作り直し）
+ *   ・「新しく始める」（fresh）のときだけ、前の部屋を終わらせてから新しい番号で作る。同じ依頼番号（reqId）なら1回分
+ *   ・終わらせた部屋の番号は ended に残し、古いリンクや控えから戻せないようにする。しばらく再利用もしない
+ */
+const owners = new Map(); // `${session}|${ns}` -> { code, reqId }
+const ended = new Map();  // code -> いつまで断るか
+const ownerKey = (d) => (d && typeof d.session === 'string' && /^[a-f0-9]{32}$/.test(d.session) ? `${d.session}|${d.ns === 'preview' ? 'preview' : 'play'}` : null);
+const reqOf = (d) => (d && typeof d.reqId === 'string' && /^[A-Za-z0-9_-]{8,64}$/.test(d.reqId) ? d.reqId : null);
+const isEnded = (code) => ended.has(code) && ended.get(code) > Date.now();
+// 新しく始めるために、前の部屋を終わらせる。つながっている人には、終わったことを伝えてから席を外す
+function endRoom(room) {
+  ended.set(room.code, Date.now() + ROOM_TTL_MS);
+  io.in(room.code).emit('room:ended', { code: room.code });
+  for (const s of socketsIn(room.code)) { s.leave(room.code); s.leave(hostRoomName(room.code)); s.data = { role: null, code: null, pid: null }; }
+  closeRoom(room);
+}
 function closeRoom(room) {
+  if (room.game.dispose) room.game.dispose();
   room.game.clearTimer(); room.wire.close();
   io.in(room.code).disconnectSockets(true);
   rooms.delete(room.code);
+  for (const [k, v] of owners) if (v.code === room.code) owners.delete(k);
 }
 
 function newCode() {
   for (;;) {
     let c = '';
     for (let i = 0; i < 4; i++) c += CODE_CHARS[crypto.randomInt(CODE_CHARS.length)];
-    if (!rooms.has(c)) return c;
+    if (!rooms.has(c) && !isEnded(c)) return c;
   }
 }
 
@@ -138,7 +159,7 @@ function createRoom(code, hostKey, boardId) {
     room.wire.state.push(snap, socketsIn(code));
     if (room.life) sendPrivate(room);
   };
-  room.game = !board ? new Game(code, send) : room.life ? new (board.def.estate ? EstateGame : board.def.assets ? AssetGame : LifeGame)(code, board, send) : new GraphGame(code, board, send);
+  room.game = !board ? new Game(code, send) : room.life ? new (board.def.party ? PartyGame : board.def.estate ? EstateGame : board.def.assets ? AssetGame : LifeGame)(code, board, send) : new GraphGame(code, board, send);
   room.boardId = board ? board.id : CLASSIC;
   rooms.set(code, room);
   return room;
@@ -187,7 +208,7 @@ setInterval(() => {
     if (g.phase !== 'playing' || room.stuck || !room.conns.size || Date.now() - room.movedAt < STUCK_MS) continue;
     room.stuck = true;
     const who = g.players.get((g.event && g.event.actorId) || g.currentId);
-    journal.note('no_progress', { room: journal.tag(room.code), stage: g.stage, kind: (g.event && g.event.kind) || null, waitingFor: g.stage === 'await_spin' || g.stage === 'choice' ? 'person' : 'server', connected: !!(who && who.connected), players: g.players.size, board: room.boardId });
+    journal.note('no_progress', { room: journal.tag(room.code), stage: g.stage, kind: (g.event && g.event.kind) || null, waitingFor: g.stage === 'await_spin' || g.stage === 'choice' || g.stage === 'mini' ? 'person' : 'server', connected: !!(who && who.connected), players: g.players.size, board: room.boardId });
   }
 }, Math.min(15000, STUCK_MS / 2)).unref();
 // 参加者の端末が持つ pid は「本人の証明」なので、第2版では公開しない。全員に見せるIDは別に作る
@@ -200,6 +221,7 @@ setInterval(() => {
   for (const room of rooms.values()) {
     if (now - room.lastActive > ROOM_TTL_MS) closeRoom(room);
   }
+  for (const [c, t] of ended) if (t <= now) ended.delete(c);
   limits.sweep();
   journal.summary({ rooms: rooms.size, sockets: io.sockets.sockets.size, mb: Math.round(process.memoryUsage().rss / 1048576) });
 }, 10 * 60 * 1000).unref();
@@ -258,9 +280,20 @@ io.on('connection', (socket) => {
   // ----- ホスト -----
   socket.on('host:create', (_d, ack) => {
     if (typeof _d === 'function') { ack = _d; _d = {}; }
+    const key = ownerKey(_d), own = key && owners.get(key), now = own && rooms.get(own.code), req = reqOf(_d);
+    if (now && (!_d.fresh || (req && req === own.reqId))) { // もう部屋がある：作らずに、その部屋へ戻す
+      detachPlayer(socket); leaveHost(now.code); touch(now);
+      socket.data = { role: 'host', code: now.code, pid: null };
+      socket.join([now.code, hostRoomName(now.code)]); socket.beatAt = Date.now();
+      reply(ack, { ok: true, code: now.code, hostKey: now.hostKey, boardId: now.boardId, resumed: true });
+      sendAll(now, socket); checkHost(now);
+      return;
+    }
     if (!roomFor(who)) return reply(ack, { ok: false, error: '新しい部屋を続けて作りすぎたか、サーバーがいっぱいです。1分ほどたってから、もう一度試してください' });
     detachPlayer(socket); leaveHost(null);
+    if (now) endRoom(now);
     const room = createRoom(null, null, _d && typeof _d.board === 'string' ? _d.board : null);
+    if (key) owners.set(key, { code: room.code, reqId: req });
     socket.data = { role: 'host', code: room.code, pid: null };
     socket.join([room.code, hostRoomName(room.code)]);
     reply(ack, { ok: true, code: room.code, hostKey: room.hostKey, boardId: room.boardId });
@@ -273,7 +306,8 @@ io.on('connection', (socket) => {
     const found = findRoom(who, code);
     if (found.wait) return reply(ack, { ok: false, error: WAIT });
     let room = found.room;
-    let restored = false;
+    let restored = false, lost = false;
+    if (!room && isEnded(code)) return reply(ack, { ok: false, ended: true, error: 'この部屋は終わりました。新しい部屋で始めてください' });
     if (!room && d.light) return reply(ack, { ok: false, need: true }); // 控えは、必要なときだけ送ってもらう
     if (!room) {
       // サーバーが再起動してルームが消えた場合：同じコード・同じ hostKey でルームを作り直し、
@@ -290,6 +324,7 @@ io.on('connection', (socket) => {
         if (full && room.game.importState(full)) from = 'full'; else if (room.game.restore(d.snapshot)) from = 'partial';
       } catch (e) { journal.fail('restore_failed', e, { room: journal.tag(code) }); }
       restored = true;
+      lost = from === 'none' && !!(d.snapshot && d.snapshot.phase && d.snapshot.phase !== 'lobby');
       journal.note('restored', { room: journal.tag(code), from, players: room.game.players.size, board: room.boardId });
     } else if (typeof d.hostKey !== 'string' || d.hostKey !== room.hostKey) {
       if (limits.add('miss', who, 'key|' + code)) journal.note('code_guessing');
@@ -297,15 +332,18 @@ io.on('connection', (socket) => {
     }
     detachPlayer(socket); leaveHost(room.code);
     touch(room);
+    const key = ownerKey(d);
+    if (key && !owners.has(key)) owners.set(key, { code: room.code, reqId: null }); // サーバーが再起動したあとも、同じ大画面の部屋として覚え直す
     socket.data = { role: 'host', code: room.code, pid: null };
     socket.join([room.code, hostRoomName(room.code)]);
-    reply(ack, { ok: true, code: room.code, restored, boardId: room.boardId });
+    reply(ack, { ok: true, code: room.code, restored, lost, boardId: room.boardId });
     socket.beatAt = Date.now();
     sendAll(room, socket);
     checkHost(room);
   });
 
-  socket.on('host:start', () => { const r = hostRoom(); if (r) r.game.start(); });
+  socket.on('host:start', (d) => { const r = hostRoom(); if (r) r.game.start({ minutes: d && d.minutes, testMs: process.env.JG_TEST === '1' ? Number(process.env.JG_LIMIT_MS) || 0 : 0 }); });
+  socket.on('host:mini', (d) => { const r = hostRoom(); if (r && r.game.miniHost) r.game.miniHost(d); });
   socket.on('host:reset', () => { const r = hostRoom(); if (r) r.game.reset(); });
   const evId = (d) => (d && Number.isInteger(d.eventId) ? d.eventId : undefined);
   socket.on('host:next', (d) => { const r = hostRoom(); if (r) r.game.ack(null, true, evId(d)); });
@@ -345,7 +383,7 @@ io.on('connection', (socket) => {
     const id = playerIdOf(room, d.pid);
     if (socket.data.role === 'player' && (socket.data.code !== room.code || socket.data.pid !== id)) detachPlayer(socket);
     const res = room.game.addPlayer(id, name);
-    if (!res.ok) return reply(ack, { ok: false, error: res.error });
+    if (!res.ok) return reply(ack, { ok: false, reason: res.reason, error: res.error });
     touch(room);
     if (!room.conns.has(id)) room.conns.set(id, new Set());
     room.conns.get(id).add(socket.id);
@@ -362,6 +400,20 @@ io.on('connection', (socket) => {
   socket.on('player:card', (d) => { const r = playerRoom(); if (r && r.life && d && typeof d.iid === 'string') r.game.useCard(socket.data.pid, d.iid, typeof d.target === 'string' ? d.target : null); });
   socket.on('player:ack', (d) => { const r = playerRoom(); if (r) r.game.ack(socket.data.pid, false, evId(d)); });
   socket.on('player:choose', (d) => { const r = playerRoom(); if (r && d) r.game.choose(socket.data.pid, false, d.key, evId(d)); });
+
+  socket.on('player:mini', (d) => { const r = playerRoom(); if (r && r.game.miniInput) r.game.miniInput(socket.data.pid, d); });
+  // 本人の退出。返事が届かずに送り直しても1回分（本人の印 pid で確かめる）
+  socket.on('player:leave', (d, ack) => {
+    d = d || {};
+    const { room } = findRoom(who, d.code);
+    if (!room || !validPid(d.pid)) return reply(ack, { ok: false, gone: !room, error: 'ルームが見つかりません' });
+    if (!room.game.leave || (d.gameId && room.game.gameId && d.gameId !== room.game.gameId)) return reply(ack, { ok: false, error: 'いまは退出できません' });
+    const id = playerIdOf(room, d.pid), out = room.game.leave(id);
+    for (const sid of room.conns.get(id) || []) { const s = io.sockets.sockets.get(sid); if (!s) continue; if (s !== socket) s.emit('left', { code: room.code }); s.leave(room.code); s.data = { role: null, code: null, pid: null }; }
+    room.conns.delete(id); room.wire.forget(id); touch(room);
+    if (!out.already) journal.count('leave');
+    reply(ack, { ok: true, already: !!out.already });
+  });
 
   // 番号がつながらなかったときの取り直し
   socket.on('sync', () => { const r = socket.data.role && rooms.get(socket.data.code); if (r && (socket.data.role === 'host' || r.game.players.has(socket.data.pid))) sendAll(r, socket); });

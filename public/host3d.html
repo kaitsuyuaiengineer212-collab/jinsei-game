@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>人生ゲーム 大画面</title>
+  <title>鎌倉人生ゲーム 大画面</title>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -37,6 +37,7 @@
     <div class="hud hud-room">
       <button class="qr-mini" id="qrMiniBtn" title="参加用QRを大きく表示"><img id="qrSmall" alt="参加用QRコード"></button>
       <div class="room-code">ROOM<b id="roomCode">----</b></div>
+      <div class="remain" id="remain" hidden></div>
       <button class="hud-btn txt" id="btnQuality" title="画質の切り替え" hidden>標準</button>
       <button class="hud-btn" id="btnSound" title="効果音ON/OFF">🔊</button>
       <button class="hud-btn" id="btnFull" title="全画面">⛶</button>
@@ -47,7 +48,11 @@
   <!-- 左下：操作・全員・ログ -->
   <div class="hud-left-col">
     <button class="hud-proxy" id="proxySpin" hidden>🎡 代わりに回す</button>
-    <button class="hud-follow" id="btnFollow" hidden>📍 自動追従に戻す</button>
+    <div class="view-ctl">
+      <button class="hud-follow" id="btnFree" aria-pressed="false" title="ドラッグで自由に見て回る">自由閲覧</button>
+      <button class="hud-follow" id="btnFollow" hidden>現在の手番へ戻る</button>
+    </div>
+    <div class="free-help" id="freeHelp" hidden>ドラッグ：移動　右ドラッグ：回転　ホイール：拡大・縮小　Esc：戻る</div>
     <div class="hud hud-players" id="hudPlayers">
       <button class="hud-toggle" id="btnPlayers">👥 全員・ログ ▾</button>
       <div class="plist" id="players"></div>
@@ -65,6 +70,9 @@
   <div class="k3d-event" id="eventLayer" hidden>
     <div class="event-card" id="eventCard"></div>
   </div>
+
+  <!-- 中央：対戦・全員参加・乾杯 -->
+  <div class="mini-layer" id="mini" hidden><section class="mini-box" id="miniBox" aria-live="polite"></section></div>
 
   <div class="map-pop" id="mapPop" hidden>
     <div class="map-pop-inner">
@@ -103,11 +111,12 @@
         <div class="url big-url" id="joinUrlBig"></div>
       </div>
       <div class="lobby-right">
-        <div class="lobby-kicker" id="boardSize">人生ゲーム・鎌倉</div>
+        <div class="lobby-kicker" id="boardSize">鎌倉人生ゲーム</div>
         <h1>スマホでQRを読み込んで参加！</h1>
-        <p class="muted">西鎌倉駅から鎌倉駅まで。仕事を選び、好きな街に住まいを持とう。家族、お宝、株。最後の査定まで、だれが勝つかわからない。1〜20人。</p>
+        <p class="muted" id="lobbyText">西鎌倉駅から鎌倉駅まで。仕事を選び、好きな街に住まいを持とう。家族、お宝、株。最後の査定まで、だれが勝つかわからない。1〜20人。</p>
         <div class="lobby-code">ルームコード <b id="lobbyCode">----</b></div>
         <div class="chips" id="chips"></div>
+        <div class="limit" id="limit" role="group" aria-label="時間制限" hidden></div>
         <button class="pink start-btn" id="btnStart" disabled>ゲームスタート！</button>
       </div>
     </div>
@@ -133,6 +142,7 @@
   <script src="/shared/common.js"></script>
   <script>JGIcons.autoReplace(document.body);</script>
   <script src="/shared/lifeui.js"></script>
+  <script src="/shared/partyui.js"></script>
   <script src="/dist/board3d.js"></script>
   <script src="/host3d.js"></script>
 </body>

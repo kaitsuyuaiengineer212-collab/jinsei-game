@@ -16,6 +16,13 @@ const _look = new THREE.Vector3(), _tag = new THREE.Vector3(), ZERO = { x: 0, z:
 const v3 = (p) => new THREE.Vector3(p.x, p.y, p.z);
 
 const MAX_PIXELS = 5000000;
+// 大きな円のマスに並べる車の、段ごとの台数。4段のときは上下の段を短くする
+const roundRows = (n) => {
+  if (n <= 15) return Array.from({ length: Math.ceil(n / 5) }, (_, r) => Math.min(5, n - r * 5));
+  const c = [4, 6, 6, 4]; for (let d = 20 - n, i = 0; d > 0; d--, i++) c[[2, 1, 3, 0][i % 4]]--;
+  return c;
+};
+
 export class BoardView3D {
   constructor() {
     this.cars = new Map();
@@ -71,7 +78,7 @@ export class BoardView3D {
     const urban = [[-7.0, -17.0, 2.6], [L.scenery.kamakura[0] + 0.7, L.scenery.kamakura[1], 1.6], [-11.6, 1.2, 1.1]];
     const land = buildTerrain(L, { urban });
     scene.add(land);
-    this.sea = buildSea();
+    this.sea = buildSea(L);
     scene.add(this.sea);
     const rib = this.rib = buildRibbon(L, renderer);
     scene.add(rib.group);
@@ -100,24 +107,64 @@ export class BoardView3D {
       return el;
     });
 
-    // 手動の回転・ズーム（待機中の見回し用）
-    const cv = renderer.domElement;
-    let drag = null;
-    cv.addEventListener('pointerdown', (e) => { drag = { x: e.clientX, y: e.clientY }; cv.setPointerCapture(e.pointerId); });
-    cv.addEventListener('pointermove', (e) => {
-      if (!drag || !this.manualAllowed()) return;
-      const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
-      drag = { x: e.clientX, y: e.clientY };
-      this.cam.manualRotate(-dx * 0.006, dy * 0.06);
-      this.fire('manual', true);
+    // 手動の回転・ズーム（待機中の見回し用）と、自由閲覧
+    //   ふだん：左・右ドラッグ＝回転、ホイール＝拡大縮小、中ボタン／Space＋ドラッグ＝自由閲覧に入って平行移動
+    //   自由閲覧：左ドラッグ・1本指＝平行移動、右ドラッグ／Shift＋ドラッグ＝回転、ホイール・2本指＝拡大縮小、矢印キー＝移動、Esc＝手番へ戻る
+    { const b = L.bounds, m = 1.6, tall = Math.max((b.maxZ - b.minZ) / 2 + 2.5, L.land ? ((b.maxX - b.minX) / 2 + 2.5) / 1.6 : 0); // 横に広い盤面は、横幅も入る距離まで引ける
+      this.cam.area = { x0: b.minX - m, x1: b.maxX + m, z0: b.minZ - m, z1: b.maxZ + m, max: Math.min(60, tall / Math.tan(this.cam.fov * Math.PI / 360) * 1.05), ground: (x, z) => L.height(x, z) }; }
+    const cv = renderer.domElement, ptr = new Map(), keys = this.keys = new Set();
+    let drag = null, pinch = null, space = false;
+    const spread = () => { const [a, b] = [...ptr.values()]; return { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; };
+    const busy = (e) => /^(INPUT|TEXTAREA|SELECT)$/.test(e.target && e.target.tagName) || !!document.querySelector('[role="dialog"]:not([hidden])');
+    cv.addEventListener('contextmenu', (e) => e.preventDefault());
+    cv.addEventListener('pointerdown', (e) => {
+      ptr.set(e.pointerId, { x: e.clientX, y: e.clientY }); cv.setPointerCapture(e.pointerId);
+      if (e.button === 1) e.preventDefault();
+      if (ptr.size === 2) { drag = null; pinch = spread(); return; }
+      if (ptr.size > 2) return;
+      const pan = e.button === 1 || space || (this.cam.free && e.button === 0 && !e.shiftKey);
+      if (pan) this.setFree(true);
+      drag = { x: e.clientX, y: e.clientY, pan };
     });
-    cv.addEventListener('pointerup', () => { drag = null; });
+    cv.addEventListener('pointermove', (e) => {
+      if (!ptr.has(e.pointerId)) return;
+      ptr.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (pinch && ptr.size === 2) {
+        const q = spread(), k = pinch.d / q.d;
+        if (this.cam.free) { this.cam.freeZoom(k); this.cam.pan(q.x - pinch.x, q.y - pinch.y, this.vh); }
+        else if (this.manualAllowed()) { this.cam.manualZoom(this.cam.distNow * (k - 1)); this.fire('manual', true); }
+        pinch = q;
+        return;
+      }
+      if (!drag) return;
+      const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+      drag.x = e.clientX; drag.y = e.clientY;
+      if (drag.pan) this.cam.pan(dx, dy, this.vh);
+      else if (this.cam.free) this.cam.freeRotate(-dx * 0.006, dy * 0.12);
+      else if (this.manualAllowed()) { this.cam.manualRotate(-dx * 0.006, dy * 0.06); this.fire('manual', true); }
+    });
+    const up = (e) => { ptr.delete(e.pointerId); pinch = null; const l = [...ptr.values()][0]; drag = l && this.cam.free ? { x: l.x, y: l.y, pan: true } : null; };
+    cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
     cv.addEventListener('wheel', (e) => {
+      const d = e.deltaY * (e.deltaMode ? 16 : 1);
+      if (this.cam.free) { e.preventDefault(); this.cam.freeZoom(Math.exp(Math.max(-0.4, Math.min(0.4, d * (e.ctrlKey ? 0.01 : 0.0014))))); return; }
       if (!this.manualAllowed()) return;
       e.preventDefault();
-      this.cam.manualZoom(e.deltaY * 0.01);
+      this.cam.manualZoom(d * (e.ctrlKey ? 0.06 : 0.01));
       this.fire('manual', true);
     }, { passive: false });
+    const ARROW = { ArrowUp: 1, ArrowDown: 1, ArrowLeft: 1, ArrowRight: 1 };
+    this.offKeys = (() => {
+      const dn = (e) => {
+        if (busy(e)) return;
+        if (e.code === 'Space' && !/^(BUTTON|A)$/.test(e.target.tagName)) { space = true; e.preventDefault(); }
+        else if (this.cam.free && ARROW[e.key]) { keys.add(e.key); e.preventDefault(); }
+        else if (this.cam.free && e.key === 'Escape') this.setFree(false);
+      };
+      const ku = (e) => { if (e.code === 'Space') space = false; keys.delete(e.key); }, off = () => { space = false; keys.clear(); };
+      window.addEventListener('keydown', dn); window.addEventListener('keyup', ku); window.addEventListener('blur', off);
+      return () => { window.removeEventListener('keydown', dn); window.removeEventListener('keyup', ku); window.removeEventListener('blur', off); };
+    })();
 
     this.ro = new ResizeObserver(() => this.resize());
     this.ro.observe(mount);
@@ -159,6 +206,14 @@ export class BoardView3D {
     return !s || s.phase !== 'playing' || s.stage === 'await_spin' || s.stage === 'event';
   }
   resetView() { this.cam.resetManual(); this.fire('manual', false); }
+  // 自由閲覧の出入り。入っている間は、手番が変わっても画面は動かない
+  get free() { return !!this.cam.free; }
+  setFree(on) {
+    if (!!on === this.free) return;
+    if (on) { this.cam.enterFree(); this.fire('manual', false); }
+    else { this.keys.clear(); this.cam.leaveFree(); }
+    this.fire('free', !!on);
+  }
 
   resize() {
     const r = this.mount.getBoundingClientRect();
@@ -297,7 +352,9 @@ export class BoardView3D {
       ids.forEach((id, k) => {
         const c = this.cars.get(id);
         let a = 0, b = 0, s = 1;
+        const wide = (this.L.byId.get(tid).visualScale || 0) / 2.6; // 大きな円のマスは、20台を4・6・6・4台の4段でゆったり並べる（四隅を空けて、円からはみ出さない）
         if (n === 1) { /* 1台だけならマスの中央 */ }
+        else if (wide > 0.7 && n > 4) { const c = roundRows(n), rows = c.length; let row = 0, i = k; while (i >= c[row]) i -= c[row++]; a = (i - (c[row] - 1) / 2) * 0.4 * wide; b = ((rows - 1) / 2 - row) * 0.56 * wide; s = 0.78 * wide; }
         else if (n === 2) { a = k ? 0.21 : -0.21; }
         else if (n <= 4) { a = (k % 2 ? 0.21 : -0.21); b = (k < 2 ? 0.3 : -0.3); s = 0.92; }
         else if (n > 15) { const row = Math.floor(k / 4), last = Math.min(4, n - row * 4); a = (k % 4 - (last - 1) / 2) * 0.24; b = 0.7 - row * 0.35; s = 0.43; } // 16〜20台：4列×5段
@@ -686,15 +743,17 @@ export class BoardView3D {
         this.cam.setTarget(new THREE.Vector3(p.x, p.y, p.z), { x: Math.sin(this.lobbyYaw), z: Math.cos(this.lobbyYaw) });
       }
     }
+    if (this.cam.free && this.keys.size) { const k = this.keys, v = this.vh * 0.75 * Math.min(dt, 0.05); this.cam.pan(((k.has('ArrowLeft') ? 1 : 0) - (k.has('ArrowRight') ? 1 : 0)) * v, ((k.has('ArrowUp') ? 1 : 0) - (k.has('ArrowDown') ? 1 : 0)) * v, this.vh); }
     this.cam.update(dt);
+    { const k = Math.max(1, this.cam.distNow / 18); if (this.fogK !== k) { this.fogK = k; this.scene.fog.near = 30 * k; this.scene.fog.far = 66 * k; } } // 引いて見るときも、盤面が霧に隠れない
     { const f = this.cam.yaw; this.rib.orient(Math.sin(f), Math.cos(f)); }
     // イベントカードぶん画面の中心をずらす（カメラ自体は動かさない）
-    const it = (this.insetTarget || 0) * 0.32;
+    const it = this.cam.free ? 0 : (this.insetTarget || 0) * 0.32;
     this.inset = (this.inset || 0) + (it - (this.inset || 0)) * (1 - Math.exp(-6 * dt));
     if (Math.abs(this.inset) > 0.5) this.camera.setViewOffset(this.vw, this.vh, this.inset, 0, this.vw, this.vh);
     else if (this.camera.view && this.camera.view.enabled) this.camera.clearViewOffset();
     // カメラと注目の車の間の装飾を透かす
-    OCCLUDE.uOn.value = cc ? 1 : 0;
+    OCCLUDE.uOn.value = cc && !this.cam.free ? 1 : 0;
     if (cc) { OCCLUDE.uCam.value.copy(this.camera.position); OCCLUDE.uCar.value.copy(cc.pos); }
     // 影のカメラを注視点に合わせる
     const aim = this.cam.smoothAim;
@@ -849,6 +908,7 @@ export class BoardView3D {
   }
 
   dispose() {
+    if (this.offKeys) this.offKeys();
     cancelAnimationFrame(this.raf);
     this.ro.disconnect();
     if (this.io) this.io.disconnect();
