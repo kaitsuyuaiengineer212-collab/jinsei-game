@@ -1,6 +1,6 @@
 'use strict';
 /* 110マス版の通信：部屋が重複しない・退出・古い部屋へ戻れない・入力の二重送信（手元のサーバーを自分で立てて止める） */
-const { spawn } = require('child_process'), assert = require('assert/strict'), crypto = require('crypto'), { io } = require('socket.io-client');
+const { spawn } = require('child_process'), assert = require('assert/strict'), crypto = require('crypto'), { io } = require('socket.io-client'), { open: openVault } = require('../src/game/stateVault.js');
 const PORT = 4300 + Math.floor(Math.random() * 500), URL = 'http://localhost:' + PORT, BOARD = 'kamakura-110-party-v1', hex = () => crypto.randomBytes(16).toString('hex'), wait = (ms) => new Promise((r) => setTimeout(r, ms));
 let srv; const socks = [];
 const boot = async () => { srv = spawn(process.execPath, ['server.js'], { cwd: __dirname + '/..', env: { ...process.env, PORT, FAST: '1', JG_TEST: '1' }, stdio: ['ignore', 'pipe', 'inherit'] }); await new Promise((r) => srv.stdout.on('data', (b) => String(b).includes('起動') && r())); };
@@ -24,7 +24,8 @@ let n = 0; const ok = (m) => { n++; console.log('  ✔ ' + m); };
   const [l1, l2] = await Promise.all([ask(P[2], 'player:leave', { code, pid: pids[2], gameId: a.st.gameId }), ask(P[2], 'player:leave', { code, pid: pids[2], gameId: a.st.gameId })]); assert.ok(l1.ok && l2.ok); await until(() => a.st.players.length === 2 && tab.left, '退出'); ok('対戦中の退出：二重に送っても1回。もう1つのタブにも伝わる');
   const back = await ask(P[2], 'player:join', { code, pid: pids[2], name: 'P3' }); assert.equal(back.ok, false); assert.equal(back.reason, 'left'); tab.emit('player:spin', {}); ok('退出した人は、同じゲームに戻れず、古いタブからも操作できない');
   assert.equal((await ask(P[0], 'player:leave', { code, pid: 'zzzzzz9' + hex() })).ok, true); assert.equal(a.st.players.length, 2); ok('知らない印での退出は、だれも抜けない');
-  await until(() => a.vault && a.st.phase === 'playing', '控え'); const snap = a.st, vault = a.vault, money = snap.players.map((p) => p.money);
+  // 控えは間隔をあけて届く。退出が入った控えを受け取ってから止める
+  await until(() => { const v = a.vault && openVault(a.vault, hostKey); return v && v.players.filter((p) => !p.left).length === 2; }, '退出が入った控え'); const snap = a.st, vault = a.vault, money = snap.players.map((p) => p.money);
   srv.kill('SIGKILL'); await wait(300); await boot();
   const c = await conn(), r = await ask(c, 'host:attach', { code, hostKey, session, ns: 'play', snapshot: snap, vault }); assert.ok(r.ok && r.restored && !r.lost); await until(() => c.st, '復元'); assert.equal(c.st.gameId, snap.gameId); assert.equal(c.st.endsAt, snap.endsAt); assert.deepEqual(c.st.players.map((p) => p.money), money);
   assert.equal((await ask(await conn(), 'host:create', { ...base, reqId: hex() })).code, code); ok('サーバーが再起動しても、同じ番号・同じゲーム・同じ終わる時刻。作り直しも同じ部屋');
