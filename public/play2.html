@@ -18,6 +18,15 @@
   <link rel="stylesheet" href="/play.css">
   <link rel="stylesheet" href="/shared/life.css">
   <link rel="stylesheet" href="/play2.css">
+  <link rel="preload" as="script" href="/socket.io/socket.io.js">
+  <link rel="preload" as="script" href="/shared/board.js">
+  <link rel="preload" as="script" href="/shared/money.js">
+  <link rel="preload" as="script" href="/shared/icons.js">
+  <link rel="preload" as="script" href="/shared/delta.js">
+  <link rel="preload" as="script" href="/shared/common.js">
+  <link rel="preload" as="script" href="/shared/lifeui.js">
+  <link rel="preload" as="script" href="/shared/partyui.js">
+  <link rel="preload" as="script" href="/play2.js">
 </head>
 <body class="play play2">
   <!-- 参加画面 -->
@@ -36,6 +45,55 @@
       <div id="joinError" class="error" role="alert" hidden></div>
       <button type="submit" class="pink big" id="joinBtn">参加する！</button>
     </form>
+    <script>
+    /* 参加画面の見張り役。部品が読めないときに動くので、別ファイルにせず play.html と play2.html に同じものを入れる（test/join-load.js で確認）
+       部品を順番に読み、失敗したら読み直す。読み終わる前に「参加する」を押されたら覚えておき、読めしだい参加する */
+    window.JGBoot = (function () {
+      var $ = function (id) { return document.getElementById(id); }, btn = $('joinBtn'), label = btn.textContent;
+      var WAITS = [500, 1000, 2000, 4000, 6000], RETRY = 'もう一度押してね';
+      var list = [], at = 0, tries = 0, count = 0, ready = false, pressed = false, state = 'loading', timer = null, slow = null;
+      var room = (/[?&]room=([A-Za-z]{4})(?:&|$)/.exec(location.search) || [])[1];
+      if (room) { $('roomField').hidden = true; $('roomShow').hidden = false; $('roomShowCode').textContent = room.toUpperCase(); }
+      try { $('nameInput').value = sessionStorage.getItem('jg_typed') || $('nameInput').value; sessionStorage.removeItem('jg_typed'); } catch (x) { /* noop */ }
+      function say(msg) { $('joinError').textContent = msg; $('joinError').hidden = !msg; }
+      function release() { clearTimeout(slow); pressed = false; btn.disabled = false; btn.textContent = label; }
+      function load() {
+        clearTimeout(timer); timer = null; state = 'loading';
+        while (typeof list[at] === 'function') list[at++]();
+        if (at >= list.length) return done();
+        var el = document.createElement('script');
+        el.src = list[at] + (count ? '?retry=' + count : '');
+        el.onload = function () { at++; tries = 0; load(); };
+        el.onerror = function () {
+          el.remove(); count++;
+          if (tries < WAITS.length) { state = 'waiting'; timer = setTimeout(load, WAITS[tries++]); return; }
+          state = 'failed'; tries = 0; release();
+          say('読み込めませんでした。電波を確認して、' + RETRY);
+        };
+        document.body.appendChild(el);
+      }
+      function done() {
+        var go = pressed;
+        ready = true; release();
+        if (go) say('');
+        if (go && !$('joinForm').hidden && !$('join').hidden) $('joinForm').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+      }
+      $('joinForm').addEventListener('submit', function (e) {
+        if (ready) return; // ここから先は play.js / play2.js が受け持つ
+        e.preventDefault(); e.stopImmediatePropagation();
+        if (state === 'stuck') { // 返事が来ないまま止まっている。名前を残して、ページごと読み直す
+          try { sessionStorage.setItem('jg_typed', $('nameInput').value); } catch (x) { /* 保存できなくても続ける */ }
+          location.reload(); return;
+        }
+        pressed = true; say(''); btn.disabled = true; btn.textContent = 'つないでいます…';
+        clearTimeout(slow);
+        slow = setTimeout(function () { if (state === 'loading') state = 'stuck'; release(); say('まだ読み込めていません。電波を確認して、' + RETRY); }, 20000);
+        if (state === 'failed') load();
+      });
+      window.addEventListener('online', function () { if (!ready && (state === 'waiting' || state === 'failed')) load(); });
+      return function (scripts) { list = scripts; load(); };
+    })();
+    </script>
     <div id="seat" class="join-form" hidden>
       <p class="seat-name" id="seatName"></p>
       <button type="button" class="pink big" id="seatBack">続きに戻る</button>
@@ -121,14 +179,6 @@
   <div class="ptoast" id="ptoast" role="status" aria-live="polite" hidden></div>
   <section id="result" class="result" hidden></section>
 
-  <script src="/socket.io/socket.io.js"></script>
-  <script src="/shared/board.js"></script>
-  <script src="/shared/money.js"></script>
-  <script src="/shared/icons.js"></script>
-  <script src="/shared/delta.js"></script>
-  <script src="/shared/common.js"></script>
-  <script src="/shared/lifeui.js"></script>
-  <script src="/shared/partyui.js"></script>
-  <script src="/play2.js"></script>
+  <script>JGBoot(['/socket.io/socket.io.js', '/shared/board.js', '/shared/money.js', '/shared/icons.js', '/shared/delta.js', '/shared/common.js', '/shared/lifeui.js', '/shared/partyui.js', '/play2.js']);</script>
 </body>
 </html>

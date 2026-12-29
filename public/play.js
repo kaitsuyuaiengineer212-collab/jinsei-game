@@ -26,7 +26,7 @@
     $('#roomShow').hidden = false;
     $('#roomShowCode').textContent = urlRoom;
   }
-  $('#nameInput').value = J.store.get('jg_name') || '';
+  if (!$('#nameInput').value) $('#nameInput').value = J.store.get('jg_name') || ''; // 読み込み中に書いた名前は消さない
 
   function showError(msg) {
     var e = $('#joinError');
