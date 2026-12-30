@@ -372,7 +372,7 @@ class EstateGame extends AssetGame {
     const A = p.arrival, homes = (q, f) => this.unsold(q).reduce((s, x) => s + f(x), 0);
     const list = this.order.map((id) => this.players.get(id)).map((q) => ({
       id: q.id, order: q.finishOrder || 99,
-      v: q.goaled ? q.money : q === p ? A.cash + A.treasure + A.stock + A.bonus - A.debt + homes(q, (x) => (x.appraisal && x.slot !== slot ? x.appraisal.value : x.base)) : q.money + homes(q, (x) => x.base)
+      v: q.goaled ? q.money : q === p ? A.cash + (this.blind ? 0 : A.treasure) + A.stock + A.bonus - A.debt + homes(q, (x) => (x.appraisal && x.slot !== slot ? x.appraisal.value : x.base)) : q.money + homes(q, (x) => x.base)
     }));
     return list.sort((a, b) => b.v - a.v || a.order - b.order).map((x) => ({ id: x.id, v: x.v }));
   }
@@ -428,6 +428,7 @@ class EstateGame extends AssetGame {
     p.money = total;
     p.goaled = true;
     p.result = { cash: A.cash, sale, sales, treasure: A.treasure, stock: A.stock, bonus: A.bonus, debt: A.debt, total, shares: A.shares, price: A.price };
+    if (this.blind && p.treasures.length) p.result.appraised = p.treasures.map((x) => { const i = this.treasureItem(x.id); return { name: i.name, price: i.price, iconKey: i.iconKey }; }); // ここではじめて値段を発表する
     this.pending = { purpose: 'move', rule: null };
     this.effect('goal', p, { title: `${A.order}着でゴール`, amount: total - A.cash });
     this.show(p, { kind: 'goal', title: `${A.order}着で${this.def.goalPlace || '鎌倉駅'}に到着！`, tone: 'good', delta: total, text: '旅の終わりに、資産を精算しました', detail: { result: p.result } }, MS.goal);

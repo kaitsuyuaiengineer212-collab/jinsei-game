@@ -22,7 +22,7 @@ const card = (g, p, type) => { const c = { iid: 'x' + g.nid(), type }; p.hand.pu
 const pickKey = (g, f) => { const o = (g.event.options || []).concat(g.prompt.priv).find(f); assert.ok(o, '選択肢がない'); assert.ok(g.choose(g.prompt.actorId, false, o.key)); };
 
 test('盤面：内訳・年代・並びが設計書どおり。書き出し元と一致する', async () => {
-  assert.deepEqual(tool.tally(def), { total: 110, normal: 45, plus: 25, minus: 20, duel: 12, group: 20, toast: 12, groupToast: 6, card: 10, settlement: 5 });
+  assert.deepEqual(tool.tally(def), { total: 110, normal: 45, plus: 25, minus: 20, duel: 12, group: 20, toast: 12, groupToast: 6, card: 10, treasure: 0, settlement: 5 });
   assert.deepEqual(validateBoard(def), []);
   assert.deepEqual(JSON.parse(JSON.stringify(await tool.finish(tool.build(1)))), def);
   const old = require('../public/shared/boards/kamakura-86-v4.json');

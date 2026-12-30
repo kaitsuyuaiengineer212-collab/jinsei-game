@@ -132,9 +132,15 @@
   }
   // ゴールの精算の内訳（0円の項目は出さない）
   function resultRows(r) {
-    return [['現金', yen(r.cash)]].concat(r.sales ? r.sales.map(function (x) { return [SLOT[x.slot] + '（' + pct(x.pct) + '）', signed(x.value)]; }) : [r.sale ? ['住宅', signed(r.sale)] : null], [ r.treasure ? ['お宝', signed(r.treasure)] : null, r.stock ? ['株', signed(r.stock)] : null, r.bonus ? ['着順ボーナス', signed(r.bonus)] : null, r.debt ? ['約束手形の返済', signed(-r.debt), 'down'] : null]);
+    return [['現金', yen(r.cash)]].concat(r.sales ? r.sales.map(function (x) { return [SLOT[x.slot] + '（' + pct(x.pct) + '）', signed(x.value)]; }) : [r.sale ? ['住宅', signed(r.sale)] : null], [ r.treasure ? [r.appraised ? 'お宝の鑑定額（' + r.appraised.length + '個）' : 'お宝', signed(r.treasure)] : null, r.stock ? ['株', signed(r.stock)] : null, r.bonus ? ['着順ボーナス', signed(r.bonus)] : null, r.debt ? ['約束手形の返済', signed(-r.debt), 'down'] : null]);
+  }
+  // ゴールの精算で、はじめて値段を発表するお宝（同じものはまとめる）
+  function treasures(list) {
+    var by = {}, l = [];
+    list.forEach(function (t) { if (by[t.name]) by[t.name].n++; else l.push(by[t.name] = { t: t, n: 1 }); });
+    return h('ul', { class: 'trs' }, l.map(function (x) { return h('li', null, h('i', null, I.svg(x.t.iconKey)), h('span', null, x.t.name + (x.n > 1 ? '×' + x.n : '')), h('b', null, yen(x.t.price * x.n))); }));
   }
   function colorOf(def, kind, id) { var l = def.housing[kind]; return (l.filter(function (c) { return c.id === id; })[0] || l[0]); }
 
-  window.LifeUI = { LATE: 'ゴールの前に時間が終わると、家や株は順位に入りません（現金だけで決まります）', yen: yen, short: short, spark: spark, move: move, resultRows: resultRows, signed: signed, salary: salary, payType: payType, payTable: payTable, appraisalTable: appraisalTable, appraisalView: appraisalView, standings: standings, rankText: rankText, termRows: termRows, estateSvg: estateSvg, pct: pct, SLOT: SLOT, limitText: limitText, jobCard: jobCard, handCard: handCard, facts: facts, houseSvg: houseSvg, colorOf: colorOf };
+  window.LifeUI = { LATE: 'ゴールの前に時間が終わると、家や株は順位に入りません（現金だけで決まります）', yen: yen, short: short, spark: spark, move: move, resultRows: resultRows, treasures: treasures, signed: signed, salary: salary, payType: payType, payTable: payTable, appraisalTable: appraisalTable, appraisalView: appraisalView, standings: standings, rankText: rankText, termRows: termRows, estateSvg: estateSvg, pct: pct, SLOT: SLOT, limitText: limitText, jobCard: jobCard, handCard: handCard, facts: facts, houseSvg: houseSvg, colorOf: colorOf };
 })();

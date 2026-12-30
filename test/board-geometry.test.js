@@ -5,8 +5,8 @@ const load = (f) => { const r = esbuild.buildSync({ entryPoints: [path.join(__di
 const { buildLayout, RIBBON_W, PLATE_TOP, PLATE_T, TILE_STYLE, TILE_ICON, tileStyleKey, currencyOf } = load('layout.js'), { titleLines, LABEL, amountText } = load('tileLabels.js');
 const { planPlots } = load('props.js'), { coastZ } = load('layout.js');
 const def = (n) => JSON.parse(fs.readFileSync(path.join(__dirname, '../public/shared/boards', n + '.json')));
-const D2 = def('kamakura-72-v2'), D1 = def('kamakura-72-v1'), D3 = def('kamakura-82-v3'), D4 = def('kamakura-86-v4'), D5 = def('kamakura-110-party-v1'), D6 = def('kamakura-110-party-v2'), O = buildLayout(D1);
-const USD = currencyOf(D3), BOARDS = [[D2, 72, 62], [D3, 82, 72], [D4, 86, 76], [D5, 110, 109, true], [D6, 110, 109, true]]; // 4つ目 … 分岐のない1本道
+const D2 = def('kamakura-72-v2'), D1 = def('kamakura-72-v1'), D3 = def('kamakura-82-v3'), D4 = def('kamakura-86-v4'), D5 = def('kamakura-110-party-v1'), D6 = def('kamakura-110-party-v2'), D7 = def('kamakura-110-party-v3'), O = buildLayout(D1);
+const USD = currencyOf(D3), BOARDS = [[D2, 72, 62], [D3, 82, 72], [D4, 86, 76], [D5, 110, 109, true], [D6, 110, 109, true], [D7, 110, 109, true]]; // 4つ目 … 分岐のない1本道
 let L;
 let n = 0;
 const ok = (name, f) => { f(); n++; console.log('  ok', name); };
@@ -47,8 +47,8 @@ ok('トンネルの上に山があり、坑口の手前は平ら', () => { for (
 ok('道路と線路の幅のなかで、地面が盛り上がって道を隠さない', () => { for (const [l, hw] of L.net.roads.map((r) => [r.pts, r.w / 2]).concat(L.net.rails.map((r) => [r, 0.17]))) for (let i = 1; i + 1 < l.length; i++) { const [x, z] = l[i], dx = l[i + 1][0] - l[i - 1][0], dz = l[i + 1][1] - l[i - 1][1], q = Math.hypot(dx, dz) || 1; if (L.nearestPath(x, z).d < 1.6) continue; const c = L.height(x, z); for (const o of [-hw, hw]) assert(Math.abs(L.height(x - dz / q * o, z + dx / q * o) - c) < 0.09, `${x.toFixed(2)},${z.toFixed(2)}`); } });
 ok('板の下で地形が浮いたり突き抜けたりしない', () => { for (const e of L.edges) for (let i = 0; i <= 20; i++) for (const o of [-0.45, 0, 0.45]) { const p = e.atF(i / 20, o), g = L.height(p.x, p.z); assert(g < p.y + 0.055 && g > p.y - 0.13, `${e.from}>${e.to} ${i / 20} ${o}: ${(g - p.y).toFixed(3)}`); } });
 }
-for (const DX of [D4, D5, D6]) ok('マンションと別荘は（第2版は別荘8棟）すべて地図にあり、道・線路・マスの帯・宅地・お互いと重ならず、土地は平ら', () => {
-  const M = buildLayout(DX); planPlots(M); assert.deepEqual(M.estates.map((e) => e.id), ['condo', 'coast-0', 'coast-1', 'hill-0', 'hill-1'].concat(DX === D6 ? ['coast-2', 'coast-3', 'hill-2', 'hill-3'] : [])); for (const r of ['west', 'tebiro', 'yama']) assert.equal(M.plots[r].length, 8, r);
+for (const DX of [D4, D5, D6, D7]) ok('マンションと別荘は（第2版は別荘8棟）すべて地図にあり、道・線路・マスの帯・宅地・お互いと重ならず、土地は平ら', () => {
+  const M = buildLayout(DX); planPlots(M); assert.deepEqual(M.estates.map((e) => e.id), ['condo', 'coast-0', 'coast-1', 'hill-0', 'hill-1'].concat(DX === D6 || DX === D7 ? ['coast-2', 'coast-3', 'hill-2', 'hill-3'] : [])); for (const r of ['west', 'tebiro', 'yama']) assert.equal(M.plots[r].length, 8, r);
   const inside = (e, x, z, m) => Math.abs(x - e.x) < e.hx + m && Math.abs(z - e.z) < e.hz + m;
   const walk = (l, hw, f) => { for (let i = 1; i < l.length; i++) { const [ax, az] = l[i - 1], [bx, bz] = l[i], n = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / 0.05)); for (let k = 0; k <= n; k++) f(ax + (bx - ax) * k / n, az + (bz - az) * k / n, hw); } };
   for (const e of M.estates) {
@@ -93,7 +93,7 @@ ok('第2版：マスの場所・高さ・道・線路・宅地・もとの5棟�
 });
 ok('東へ広げる設定は110マス版だけ。ほかの盤面は地面の範囲も丘も変わらない', () => { for (const q of [D1, D2, D3, D4]) assert.strictEqual(buildLayout(q).land, null); });
 ok('110マス版：スタートはゴールと同じ大きさ、強制ストップは道幅の2倍。どの円も、道・線路・宅地・別荘・建物・ほかのマスに重ならない', () => {
-  for (const DX of [D5, D6]) { const M = buildLayout(DX), R = (t) => RIBBON_W / 2 * t.visualScale; planPlots(M); const big = M.tiles.filter((t) => t.visualScale), by = (n) => M.tiles.find((t) => t.sequenceNo === n);
+  for (const DX of [D5, D6, D7]) { const M = buildLayout(DX), R = (t) => RIBBON_W / 2 * t.visualScale; planPlots(M); const big = M.tiles.filter((t) => t.visualScale), by = (n) => M.tiles.find((t) => t.sequenceNo === n);
   assert.deepEqual(big.map((t) => t.sequenceNo).sort((a, b) => a - b), [1, 51, 80, 110]); assert.strictEqual(by(1).visualScale, by(110).visualScale); assert(by(51).visualScale >= 2 && by(80).visualScale >= 2);
   const away = (c, l) => { let d = 99; for (let i = 1; i < l.length; i++) for (let k = 0; k <= 40; k++) d = Math.min(d, Math.hypot(l[i - 1][0] + (l[i][0] - l[i - 1][0]) * k / 40 - c.x, l[i - 1][1] + (l[i][1] - l[i - 1][1]) * k / 40 - c.z)); return d; };
   for (const t of big) { const c = t.anchor, r = R(t) + 0.12; // 0.12 … 台座の縁

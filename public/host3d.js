@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   var J = window.JG, U = window.LifeUI, P = window.PartyUI, I = window.JGIcons, h = J.h, $ = J.$;
-  var BOARDS = ['kamakura-110-party-v2', 'kamakura-110-party-v1', 'kamakura-86-v4', 'kamakura-82-v3', 'kamakura-72-v2', 'kamakura-72-v1']; // 先頭が標準
+  var BOARDS = ['kamakura-110-party-v3', 'kamakura-110-party-v2', 'kamakura-110-party-v1', 'kamakura-86-v4', 'kamakura-82-v3', 'kamakura-72-v2', 'kamakura-72-v1']; // 先頭が標準
   var params = new URLSearchParams(location.search);
   var wantBoard = BOARDS.indexOf(params.get('board')) >= 0 ? params.get('board') : BOARDS[0]; // 新しく作る部屋の盤面（旧盤面は ?board=kamakura-72-v2 など）
   var socket = J.wire(io({ reconnectionDelayMax: 4000, auth: { delta: 1 } }));
@@ -500,7 +500,7 @@
     if (ev.delta) card.appendChild(h('div', { class: 'ev-delta ' + (ev.delta > 0 ? 'plus' : 'minus') }, J.delta(ev.delta)));
     if (ev.kind === 'appraisal' && ev.detail) { card.appendChild(U.facts([['基準査定額', U.yen(ev.detail.base), 'strong'], ev.detail.before && ev.detail.before.length > 1 ? ['順位', U.rankText(ev.detail, ev.playerId)] : null])); card.appendChild(U.appraisalTable(ev.detail.table)); }
     if (ev.kind === 'appraisalDone' && ev.detail) { card.appendChild(U.appraisalView(ev.detail)); var std = U.standings(ev.detail, state.players, ev.playerId); if (std) card.appendChild(std); }
-    if (ev.kind === 'goal' && ev.detail && ev.detail.result) card.appendChild(U.facts(U.resultRows(ev.detail.result)));
+    if (ev.kind === 'goal' && ev.detail && ev.detail.result) { card.appendChild(U.facts(U.resultRows(ev.detail.result))); if (ev.detail.result.appraised) card.appendChild(U.treasures(ev.detail.result.appraised)); }
     if (ev.note && ev.kind !== 'jobDone') card.appendChild(h('div', { class: 'ev-note' }, ev.note));
     var rich = life() && state.stage === 'choice' && ev.detail && choicePanel(card, ev);
     if (state.stage === 'choice' && ev.options && !rich) {
@@ -522,7 +522,6 @@
     var btns = h('div', { class: 'ev-btns' });
     if (state.stage === 'event' && !ev.auto) {
       var nb = h('button', { class: 'ghost ev-next', onclick: function () { socket.emit('host:next', { eventId: ev.id }); } }, pop ? '次へ' : '次へ ▶');
-      if (ev.openAt && P.left(ev.openAt) > 0) { nb.disabled = true; setTimeout(function () { nb.disabled = false; }, P.left(ev.openAt) + 60); } // 出たばかりの結果は、読む時間をとる
       btns.appendChild(nb);
     }
     if (state.stage === 'await_spin') btns.appendChild(h('button', { class: 'ghost', onclick: function () { socket.emit('host:spin', { askId: state.askId }); } }, '代わりに回す'));
@@ -679,7 +678,7 @@
         h('div', { class: 'rk' }, r.rank + '位'),
         h('span', { class: 'pcar' }, J.car(J.findPlayer(state, r.id) || r)),
         h('div', { class: 'nm' }, r.name, h('small', null, r.job + (r.finishOrder ? '・' + r.finishOrder + '着' : '') + (!r.result ? '' : !J.usd() ? '・現金' + r.result.cash + (r.result.sale ? '＋家' + r.result.sale : '') + '＋着順' + r.result.bonus : '')),
-          r.result && J.usd() ? h('div', { class: 'bd' }, U.resultRows(r.result).filter(Boolean).map(function (x) { return h('span', { class: x[2] || '' }, x[0].replace('ボーナス', '').replace('の返済', ''), h('b', null, x[1])); })) : null),
+          r.result && J.usd() ? h('div', { class: 'bd' }, U.resultRows(r.result).filter(Boolean).map(function (x) { return h('span', { class: x[2] || '' }, x[0].replace('ボーナス', '').replace('の返済', '').replace('の鑑定額', ''), h('b', null, x[1])); })) : null),
         h('div', { class: 'mn ' + (r.money < 0 ? 'minus' : '') }, J.money(r.money))));
       if (state.endReason) { // 現金だけの順位。手形と、現金にしていない家・株は参考として分けて出す
         var pl = J.findPlayer(state, r.id), a = pl && pl.assets, rest = a && !r.goaled ? (a.house || 0) + (a.stock || 0) + (a.treasure || 0) : 0, ex = [r.goaled ? null : 'ゴール前', rest ? '未換金の家・株 ' + U.yen(rest) : null, r.debt ? '約束手形 ' + U.signed(-r.debt) : null].filter(Boolean);

@@ -10,7 +10,7 @@ import Money from '../../public/shared/money.js';
 export const LEGEND = [
   ['moneyPlus', '収入'], ['moneyMinus', '出費'], ['pay', '給料'], ['card', 'カード'], ['job', '仕事'], ['fork', '分岐'], ['house', '住宅'], ['maintenance', '点検'],
   ['chance', 'チャンス'], ['treasure', 'お宝'], ['insurance', '保険'], ['accident', '備え確認'], ['stock', '株'], ['training', '研修'], ['talk', 'トーク'], ['family', '家族'],
-  ['allowance', 'お小遣い'], ['duel', '対戦'], ['group', '全員参加'], ['toast', '乾杯'], ['groupToast', '全員・乾杯'], ['settle', '決算'], ['villa', '別荘'], ['gift', 'お祝い'], ['goal', 'ゴール']
+  ['allowance', 'お小遣い'], ['duel', '対戦'], ['group', '全員参加'], ['toast', '乾杯'], ['groupToast', '全員・乾杯'], ['settle', '決算'], ['villa', '別荘'], ['sponsor', '協賛'], ['gift', 'お祝い'], ['goal', 'ゴール']
 ];
 const NAME = Object.assign({ start: 'スタート' }, Object.fromEntries(LEGEND));
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -64,7 +64,7 @@ export function detail(def, t, S) {
     case 'group': case 'groupToast': text = ev.type === 'groupToast' && !ev.game ? '全員で乾杯。飲み物は自由' : ev.game === 'talk' ? '止まった人の話を、みんなで評価する' : '全員で遊ぶ';
       if (ev.game) rows.push(['賞金', ev.game === 'reversal' ? cur.fmt(def.party.reward.reversal) : ev.game === 'talk' ? range(def.party.reward.talk.map((x) => x.amount)) : ['unique', 'minority', 'majority'].includes(ev.game) ? '勝った人全員に ' + cur.fmt(def.party.reward.shared) : cur.fmt(def.party.reward.solo)]);
       rows.push(['開催', { ACTIVE: 'いま開催中', RESOLVED: '開催済み', SKIPPED: '開催済み' }[(S.held || {})[t.id]] || 'まだ']); break;
-    case 'toast': text = ev.theme === 'refill' ? '' : '乾杯のお題。飲み物は自由。パスもOK'; rows.push(['お金の増減', 'なし']); break;
+    case 'toast': text = ev.theme === 'refill' ? '' : ev.theme === 'free' ? '飲み物は自由。パスもOK' : '乾杯のお題。飲み物は自由。パスもOK'; rows.push(['お金の増減', 'なし']); break;
     case 'gift': text = `家族を迎えるか、友人と祝う。ほかの人から ${cur.fmt(def.party.reward.gift)} ずつ受け取る`; break;
     case 'villa': text = '別荘を買うか、見送るかを選ぶ'; rows.push(...def.estate.listings.filter((x) => x.slot === 'villa').map((x) => [x.name, villaPrice(x, cur)])); break;
     case 'pay': {
@@ -74,13 +74,14 @@ export function detail(def, t, S) {
     }
     case 'chance': text = `出目${ev.threshold}以上で成功`; rows.push(['成功', cur.signed(ev.win), 'up'], ['失敗', cur.signed(-Math.abs(ev.lose)), 'down']); break;
     case 'talk': text = ev.prompt || text; break;
-    case 'card': text = 'イベントカードを1枚もらう'; break;
+    case 'card': text = 'イベントカードを1枚もらう'; if (ev.cards) rows.push(['出るカード', ev.cards.map((id) => def.cards.types.find((c) => c.id === id).name).join('、')]); break;
+    case 'sponsor': text = `${cur.fmt(ev.cost)}を払うとカードを1枚もらえる。見送ってもよい`; amount = cur.signed(-ev.cost); break;
     case 'job': text = '3つの候補から仕事を選ぶ'; break;
     case 'training': { const K = def.career && def.career.training; text = '研修を受けるか選ぶ'; if (K) rows.push(['費用', cur.fmt(K.cost)], ['受けると給料', cur.signed(K.raise), 'up']); break; }
     case 'fork': text = '進む道を選ぶ'; rows.push(...ev.options.map((o) => [o.label, S.chosen === o.to ? '選択済み' : ''])); break;
     case 'house': text = def.estate ? '一戸建てかマンションを買う・見送る' : '家を買うか、見送るかを選ぶ'; if (def.estate) rows.push(...def.estate.listings.filter((x) => x.slot === 'primary').map((x) => [x.name, cur.fmt(x.purchase)])); rows.push([def.estate ? '一戸建て' : '購入額', range(Object.values(def.housing.prices).flatMap((g) => Object.values(g).map((x) => x.purchase)))]); break;
     case 'maintenance': text = '家を持っている人だけが払う'; { const own = me && me.assets && me.assets.properties, cost = own ? own.reduce((a, x) => a + (x.sold ? 0 : x.maintenance), 0) : p && p.house && !p.house.sold ? p.house.maintenance : 0; if (cost) rows.push(['あなたの点検費', cur.signed(-cost), 'down']); } break;
-    case 'treasure': text = '限定お宝を1個獲得'; if (A) rows.push(['ゴールでの価格', range(A.treasure.items.map((x) => x.price))], ['持てる数', '1人' + A.treasure.maxPerPlayer + '個まで']); break;
+    case 'treasure': if (A && A.treasure.secret) { text = '止まると、お宝を1個もらえる'; rows.push(['値段', 'ゴールで鑑定'], ['持てる数', '何個でも']); break; } text = '限定お宝を1個獲得'; if (A) rows.push(['ゴールでの価格', range(A.treasure.items.map((x) => x.price))], ['持てる数', '1人' + A.treasure.maxPerPlayer + '個まで']); break;
     case 'insurance': text = '加入するか選ぶ'; if (A) ev.offers.forEach((id) => { const x = A.insurance.types.find((y) => y.id === id); rows.push([x.name + '　' + cur.fmt(x.premium), x.event + 'を' + cur.fmt(x.cover) + '補償']); }); break;
     case 'accident': {
       const x = A && A.insurance.types.find((y) => y.id === ev.insurance); if (!x) break;

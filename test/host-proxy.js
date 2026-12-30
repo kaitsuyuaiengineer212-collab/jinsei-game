@@ -4,7 +4,7 @@
  *   つながっている人の選択は、時間では進まない。どの種類の選択にも、押せる代理ボタンが画面の中にあることを確かめる
  *   node test/host-proxy.js [110]   110 を付けると110マス版（競技の「受付を締め切る」「次へ」・裁定も大画面から押す）
  */
-const BOARD = process.argv[2] === '110' ? 'kamakura-110-party-' + (process.env.REV === '1' ? 'v1' : 'v2') : 'kamakura-86-v4', LIMIT = BOARD.includes('110') ? 100000 : 55000;
+const BOARD = process.argv[2] === '110' ? 'kamakura-110-party-v' + (process.env.REV || 3) : 'kamakura-86-v4', LIMIT = BOARD.includes('110') ? 100000 : 55000;
 const { spawn } = require('child_process'), path = require('path'), net = require('net'), pw = require('playwright'), io = require('socket.io-client').io;
 const wait = (ms) => new Promise((r) => setTimeout(r, ms)), freePort = () => new Promise((r) => { const s = net.createServer().listen(0, () => { const p = s.address().port; s.close(() => r(p)); }); });
 let pass = 0; const fails = [], kinds = new Set(); const ok = (c, m) => { if (c) pass++; else { fails.push(m); console.log('  ✘ ' + m); } };

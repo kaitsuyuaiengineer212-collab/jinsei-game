@@ -1,6 +1,6 @@
 'use strict';
 /*
- * 110マス版の第2版（追加改修 要件定義・設計書）の画面：本物の大画面とスマホで操作して確かめる
+ * 110マス版の第2版（追加改修 要件定義・設計書）の画面。REV=3 で、第3版の部屋でも同じことを確かめる（mini は連打のある第2版だけ）：本物の大画面とスマホで操作して確かめる
  *   node test/party2-ui.js [pop|allow|asset|mini|look]   画像: screenshots/party2/受入-*.png
  *   スマホは iPhone と同じ WebKit（実機ではない）。待ち時間は縮めていない
  */
@@ -13,7 +13,7 @@ const bot = async (code, i) => { const s = io(BASE, { transports: ['websocket'],
 async function host(w, h, q = '?mode=2d') {
   const cx = await chrome.newContext({ viewport: { width: w, height: h } }), p = await cx.newPage(), errs = [], asks = []; p.on('pageerror', (e) => errs.push(String(e))); const H = { p, cx, errs, asks, say: true, shot: (n) => p.screenshot({ path: path.join(OUT, '受入-' + n + '.png') }) };
   p.on('dialog', (d) => { asks.push(d.message()); return H.say ? d.accept() : d.dismiss(); });
-  await p.goto(BASE + '/host3d' + q); await p.waitForFunction(() => window.__jg && window.__jg.state && (window.__jg.view || !document.querySelector('#fallback').hidden), null, { timeout: 30000 });
+  await p.goto(BASE + '/host3d' + q + (q ? '&' : '?') + 'board=kamakura-110-party-v' + (process.env.REV || 2)); await p.waitForFunction(() => window.__jg && window.__jg.state && (window.__jg.view || !document.querySelector('#fallback').hidden), null, { timeout: 30000 });
   H.code = await p.evaluate(() => window.__jg.state.code); H.g = rooms.get(H.code).game; return H;
 }
 async function phone(H, name, w = 390, h = 844) {
@@ -28,13 +28,13 @@ const reset = (g, me) => { g.clearTimer(); g.mini = null; g.held = {}; g.current
 function step(g, me, no) { reset(g, me); const a = tileOf(g, no - 1), b = tileOf(g, no); me.tileId = a.id; me.progress = no - 2; for (const id of g.board.def.party.rules.allowance) if (g.no(id) < no) { me.wheel[id] = { s: 'paid', roll: 1 }; me.done['allow:' + id] = true; } if (no > 51 && !me.job) g.setJob(me, 'J01'); if (no > 81) me.review = 'done'; g.stage = 'moving'; g.motion = { id: g.nid(), playerId: me.id, requestedSteps: 1, plannedPath: [b.id], from: a.id, cursor: 0, remaining: 1, passed: [] }; g.step(); g.emit(); }
 const text = (p, q) => p.evaluate((x) => { const e = document.querySelector(x); return e ? e.innerText : ''; }, q);
 
-// 結果のポップアップ：中央・大きさ・順番・後ろを押せない・閉じたら元どおり・早すぎる「次へ」は無効
+// 結果のポップアップ：中央・大きさ・順番・後ろを押せない・閉じたら元どおり・「次へ」は出たときから押せる
 async function pop() {
   await Promise.all([[1280, 720], [1920, 1080], [3840, 2160], [1024, 768]].map(async ([w, h]) => {
     const H = await host(w, h, w === 1920 ? '' : '?mode=2d'), g = H.g, T = `${w}×${h} `; for (let i = 0; i < 4; i++) await bot(H.code, i); g.start(); const me = g.players.get(g.order[0]); me.hand = [];
     const longest = g.board.def.tiles.filter((t) => t.event.type === 'money').sort((a, b) => (b.event.title + (b.event.text || '')).length - (a.event.title + (a.event.text || '')).length)[0].sequenceNo;
     for (const no of [19, 20, 22, 40, 44, longest]) {
-      const e0 = tileOf(g, no).event; step(g, me, no); if (!await until(() => g.stage === 'event', T + no)) return; const t0 = Date.now(); await H.p.waitForSelector('#eventLayer.pop .ev-title'); const early = await H.p.evaluate(() => document.querySelector('.ev-next').disabled); await wait(650);
+      const e0 = tileOf(g, no).event; step(g, me, no); if (!await until(() => g.stage === 'event', T + no)) return; const t0 = Date.now(); await H.p.waitForSelector('#eventLayer.pop .ev-title'); const now = await H.p.evaluate(() => !document.querySelector('.ev-next').disabled); await wait(650);
       const r = await H.p.evaluate(() => {
         const c = document.querySelector('#eventCard'), b = c.getBoundingClientRect(), f = (q) => { const e = c.querySelector(q); return e && { px: parseFloat(getComputedStyle(e).fontSize), w: getComputedStyle(e).fontWeight, top: e.getBoundingClientRect().top, t: e.innerText }; }, cut = [...c.querySelectorAll('*')].filter((e) => e.scrollWidth > e.clientWidth + 2 && getComputedStyle(e).display === 'block').length, layer = document.querySelector('#eventLayer'), s = getComputedStyle(c);
         const behind = [[0.05, 0.95], [0.95, 0.9], [0.08, 0.5], [0.92, 0.5], [0.5, 0.97]].every(([x, y]) => layer.contains(document.elementFromPoint(innerWidth * x, innerHeight * y)));
@@ -44,8 +44,8 @@ async function pop() {
       ok(r.title && r.title.t.replace(/\s/g, '') === e0.title.replace(/\s/g, '') && r.delta && r.title.top < r.delta.top && r.delta.top < r.next.top && (!r.text || r.title.top < r.text.top && r.text.top < r.delta.top), `${T}#${no} 題→本文→金額→次へ の順 ` + JSON.stringify(r)); ok(/^0px/.test(r.border) || !/rgb\((1[0-9]{2}|[5-9]\d), \d{1,2}, (1\d\d|2\d\d)\)/.test(r.border), `${T}#${no} 紫の枠がない ${r.border}`);
       if (no === 20) { console.log(`  ${T}幅${Math.round(r.w)}px 題${r.title.px.toFixed(1)} 本文${r.text ? r.text.px.toFixed(1) : '—'} 金額${r.delta.px.toFixed(1)} 次へ${r.next.px.toFixed(1)}`); const k = h / 1080; ok(r.title.px >= 42 * k && r.title.px <= 56 * k && r.delta.px >= 54 * k && r.delta.px <= 68 * k && +r.title.w >= 700 && +r.delta.w >= 700, T + '文字の大きさ（1080の基準を高さに合わせた範囲）'); if (w === 1920) ok(r.w >= 900 && r.w <= 1000 + 40, T + '幅 ' + r.w); }
       if (no === 19 || no === longest) await H.shot(`結果-${no}マス目-${w}`);
-      ok(early, `${T}#${no} 出た直後は「次へ」を押せない`); if (no === 20) { ok(await until(() => g.stage !== 'event', T + '自動で進む', 7500), T + '自動で進む'); const s = (Date.now() - t0) / 1000; ok(s > 5 && s < 6.6, `${T}自動で進むまで約5.5秒 ${s}`); }
-      else { await until(() => H.p.evaluate(() => { const b = document.querySelector('.ev-next'); return b && !b.disabled; }), T + '次へ', 4000); const s = (Date.now() - t0) / 1000; ok(s > 2.2 && s < 3.6, `${T}#${no} 「次へ」は2.5秒から ${s}`); await H.p.click('.ev-next'); await until(() => g.stage !== 'event', T + '次へで進む', 3000); }
+      ok(now, `${T}#${no} 出た直後から「次へ」を押せる`); if (no === 20) { ok(await until(() => g.stage !== 'event', T + '自動で進む', 7500), T + '自動で進む'); const s = (Date.now() - t0) / 1000; ok(s > 5 && s < 6.6, `${T}自動で進むまで約5.5秒 ${s}`); }
+      else { const id = g.event.id; await H.p.click('.ev-next'); await until(() => g.stage !== 'event', T + '次へで進む', 3000); }
       await wait(350); ok(await H.p.evaluate(() => { const l = document.querySelector('#eventLayer'), b = document.querySelector('#btnFree') || document.querySelector('#btnFull'); const r = b.getBoundingClientRect(); return (l.hidden || !l.classList.contains('pop') || getComputedStyle(l).pointerEvents === 'none' || !l.offsetHeight) && b.contains(document.elementFromPoint((r.left + r.right) / 2, (r.top + r.bottom) / 2)); }), `${T}#${no} 閉じると、後ろのボタンを押せる`);
     }
     ok(!H.errs.length, T + 'エラーなし ' + H.errs.slice(0, 2)); await H.cx.close();

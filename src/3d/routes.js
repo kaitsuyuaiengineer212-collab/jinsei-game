@@ -153,3 +153,5 @@ ROUTES['kamakura-110-party-v1'] = {
 // 第2版：マスの場所・道・地形は第1版とまったく同じ。景観に別荘4棟（各地域に上級・最上級）を足すだけ
 const P1 = ROUTES['kamakura-110-party-v1'];
 ROUTES['kamakura-110-party-v2'] = Object.assign({}, P1, { scenery: Object.assign({}, P1.scenery, { estates: Object.assign({}, P1.scenery.estates, { 'coast-2': [1.32, 3.72, 0], 'coast-3': [0.55, 5.8, 0], 'hill-2': [2.48, -8.64, 0], 'hill-3': [3.5, -6.6, 0] }) }) });
+// 第3版：マスの中身だけが変わり、場所・道・地形・景観は第2版とまったく同じ
+ROUTES['kamakura-110-party-v3'] = ROUTES['kamakura-110-party-v2'];

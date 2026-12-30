@@ -8,7 +8,7 @@ const path = require('path');
 
 const EVENT_TYPES = ['start', 'money', 'talk', 'job', 'pay', 'fork', 'chance', 'training', 'house', 'maintenance', 'goal', 'card'];
 const ASSET_TYPES = ['treasure', 'insurance', 'accident', 'stock']; // def.assets がある盤面だけで使える
-const PARTY_TYPES = ['allowance', 'settle', 'duel', 'group', 'toast', 'groupToast', 'gift', 'insurance', 'stock', 'villa']; // def.party がある盤面（110マス版）だけ
+const PARTY_TYPES = ['allowance', 'settle', 'duel', 'group', 'toast', 'groupToast', 'gift', 'insurance', 'stock', 'villa', 'sponsor']; // def.party がある盤面（110マス版）だけ
 const FAMILY_STEPS = ['meet', 'love', 'marry', 'kids']; // 恋愛・家族のマス（def.family がある盤面だけ）
 const isInt = (v) => Number.isInteger(v);
 const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
@@ -54,9 +54,10 @@ function validateAssets(def, E) {
   if (def.currency !== 'USD') E('assets のある盤面の通貨が USD ではない');
   const T = A.treasure || {}, items = T.items || [];
   if (!items.length || new Set(items.map((x) => x.id)).size !== items.length) E('お宝の一覧が不正');
-  for (const x of items) if (!x.id || !x.name || !x.iconKey || !pos(x.price) || !pos(x.stock)) E(`お宝 ${x.id}: 項目が不正`);
-  if (!pos(T.maxPerPlayer)) E('お宝の所持上限が不正');
-  if (items.reduce((s, x) => s + x.stock, 0) < 8 * T.maxPerPlayer) E('お宝の在庫が8人分に足りない');
+  for (const x of items) if (!x.id || !x.name || !x.iconKey || !pos(x.price) || !pos(T.secret ? x.weight : x.stock)) E(`お宝 ${x.id}: 項目が不正`);
+  if (T.secret) { if (T.maxPerPlayer !== undefined || items.some((x) => x.stock !== undefined)) E('何個でも持てるお宝に、上限や在庫が残っている'); } // 値段を伏せる盤面（第3版）は、数に限りがない
+  else if (!pos(T.maxPerPlayer)) E('お宝の所持上限が不正');
+  else if (items.reduce((s, x) => s + x.stock, 0) < 8 * T.maxPerPlayer) E('お宝の在庫が8人分に足りない');
   const I = A.insurance || {}, ins = new Map((I.types || []).map((x) => [x.id, x]));
   if (!ins.size || ins.size !== I.types.length || !(isInt(I.hitMax) && I.hitMax >= 1 && I.hitMax <= 9)) E('保険の定義が不正');
   for (const x of ins.values()) if (!x.name || !x.event || !pos(x.premium) || !pos(x.loss) || !pos(x.cover) || x.cover > x.loss) E(`保険 ${x.id}: 金額が不正`);
@@ -112,7 +113,8 @@ function validateFamily(def, E) {
 const isRev2 = (def) => !!(def.party && def.party.version >= 2);
 const PARTY_REV = {
   1: { count: { normal: 45, duel: 12, group: 20, toast: 12, groupToast: 6, card: 10, settlement: 5 }, plus: 25, minus: 20, settle: [20, 40, 51, 80, 110], segments: [[1, 19], [20, 39], [40, 50], [51, 79], [80, 109]] },
-  2: { count: { normal: 50, duel: 12, group: 17, toast: 12, groupToast: 6, card: 10, settlement: 3 }, plus: 27, minus: 23, settle: [51, 80, 110], segments: [[1, 50], [51, 79], [80, 109]] }
+  2: { count: { normal: 50, duel: 12, group: 17, toast: 12, groupToast: 6, card: 10, settlement: 3 }, plus: 27, minus: 23, settle: [51, 80, 110], segments: [[1, 50], [51, 79], [80, 109]] },
+  3: { count: { normal: 51, duel: 8, group: 15, toast: 12, groupToast: 4, card: 11, treasure: 6, settlement: 3 }, plus: 27, minus: 24, settle: [51, 80, 110], segments: [[1, 50], [51, 79], [80, 109]] }
 };
 const PARTY_AGES = { child: [1, 10], middle: [11, 20], high: [21, 30], university: [31, 50], adult: [51, 110] };
 function validateParty(def, E) {
@@ -130,6 +132,9 @@ function validateParty(def, E) {
     if (!!e.stop !== stop) E(`${t.id}: 強制停止の指定が合わない`);
     if ((t.category === 'settlement') !== V.settle.includes(t.sequenceNo)) E(`${t.id}: 決算の位置が合わない`);
     if ((e.type === 'allowance') !== [8, 25, 42].includes(t.sequenceNo)) E(`${t.id}: お小遣いの位置が合わない`);
+    if ((t.category === 'treasure') !== (e.type === 'treasure') || (e.type === 'treasure' && (e.timing !== 'land' || !(def.assets.treasure || {}).secret))) E(`${t.id}: お宝マスの指定が合わない`);
+    if (e.type === 'sponsor' && !(isInt(e.cost) && e.cost > 0)) E(`${t.id}: 協賛の金額が不正`);
+    if (e.cards && !(e.type === 'card' && e.cards.length && e.cards.every((id) => def.cards.types.some((c) => c.id === id)))) E(`${t.id}: 出るカードの指定が不正`);
     if (['duel', 'group'].includes(e.type) && e.game !== 'reversal' && !GAMES[e.game]) E(`${t.id}: 競技 ${e.game} がない`);
     if (e.type === 'group' && e.game === 'talk' && !topics.talk[e.topic]) E(`${t.id}: 話題がない`);
     if (['toast', 'groupToast'].includes(e.type) && !e.game && !topics.toast[e.theme]) E(`${t.id}: 乾杯のお題がない`);
@@ -144,7 +149,8 @@ function validateParty(def, E) {
   if (JSON.stringify(K.segments) !== JSON.stringify(V.segments)) E('位置交換の区間が合わない');
   if (P.version >= 2) {
     if (K.review !== (T[80] || {}).id) E('キャリア見直しのマスが #81 ではない');
-    if (![K.popupMs, K.popupMinMs, K.heldMs].every((x) => isInt(x) && x > 0) || K.popupMinMs > K.popupMs) E('結果を出しておく時間が不正');
+    if (![K.popupMs, K.heldMs].every((x) => isInt(x) && x > 0)) E('結果を出しておく時間が不正');
+    if (P.version >= 3 && !(isInt(K.watchShowMs) && K.watchShowMs > 0 && K.watchShowMs < 10000)) E('10秒ぴったりで数字を見せる時間が不正');
     if (['duelMs', 'groupMs', 'talkMs'].some((k) => K[k] !== undefined)) E('第2版の競技に時間制限の設定が残っている');
   }
   if ((K.allowance || []).join() !== T.filter((t) => t.event.type === 'allowance').map((t) => t.id).join()) E('お小遣いのマスの一覧が合わない');
@@ -324,7 +330,7 @@ class GraphBoard {
 const BOARD_DIR = path.join(__dirname, '..', '..', 'public', 'shared', 'boards');
 const registry = new Map();
 function loadBoards() {
-  for (const f of ['kamakura-72-v1.json', 'kamakura-72-v2.json', 'kamakura-82-v3.json', 'kamakura-86-v4.json', 'kamakura-110-party-v1.json', 'kamakura-110-party-v2.json']) {
+  for (const f of ['kamakura-72-v1.json', 'kamakura-72-v2.json', 'kamakura-82-v3.json', 'kamakura-86-v4.json', 'kamakura-110-party-v1.json', 'kamakura-110-party-v2.json', 'kamakura-110-party-v3.json']) {
     try {
       const def = JSON.parse(fs.readFileSync(path.join(BOARD_DIR, f), 'utf8'));
       const errs = validateBoard(def);

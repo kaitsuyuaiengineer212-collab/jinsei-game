@@ -12,9 +12,9 @@ const freePort = () => new Promise((r) => { const s = net.createServer().listen(
 let BASE, rooms, chrome, webkit; const socks = [];
 const pidOf = (i) => String(i).padStart(2, '0') + 'ab'.repeat(11);
 const bot = async (code, i) => { const s = io(BASE, { transports: ['websocket'], forceNew: true }); socks.push(s); s.on('beat', (f) => typeof f === 'function' && f()); s.on('state', (x) => { s.st = x; }); s.on('me', (x) => { s.me = x; }); await new Promise((r) => s.on('connect', r)); await new Promise((r) => s.emit('player:join', { code, pid: pidOf(i), name: NAMES[i] }, r)); return s; };
-const REV = process.env.REV === '1' ? 1 : 2, V2 = REV === 2; // REV=1 で、公開中の第1版の部屋を同じ画面で開く
+const REV = Number(process.env.REV || 2), V2 = REV >= 2; // どの版の部屋を開くか。phone・host は、連打（#3）などがある第1版・第2版用。leave・free・crowd は REV=3 でも動く。第3版で増えた画面は party3-ui.js
 async function host(w, h, q = '') {
-  if (!V2) q += (q ? '&' : '?') + 'board=kamakura-110-party-v1';
+  q += (q ? '&' : '?') + 'board=kamakura-110-party-v' + REV;
   const cx = await chrome.newContext({ viewport: { width: w, height: h } }), p = await cx.newPage(), errs = []; p.on('pageerror', (e) => errs.push(String(e)));
   await p.goto(BASE + '/host3d' + q); await p.waitForFunction(() => window.__jg && window.__jg.state && (window.__jg.view || !document.querySelector('#fallback').hidden), null, { timeout: 30000 });
   const code = await p.evaluate(() => window.__jg.state.code); return { p, cx, code, g: rooms.get(code).game, errs, shot: (n) => p.screenshot({ path: path.join(OUT, n + '.png') }) };
@@ -143,7 +143,7 @@ async function free() {
 async function crowd() {
   const H = await host(1280, 720, '?mode=2d'), g = H.g, A = await phone(H.code, 0, 320, 568); for (let i = 1; i < 20; i++) await bot(H.code, i); g.start(); const me = g.players.get(A.id);
   const all = async (n, sel, want) => { await wait(350); const r = await A.p.evaluate(async (q) => { const l = [...document.querySelectorAll(q)], e = l[l.length - 1]; if (!e) return [0]; e.scrollIntoView({ block: 'center' }); await new Promise((x) => setTimeout(x, 100)); const b = e.getBoundingClientRect(); return [l.length, e.contains(document.elementFromPoint((b.left + b.right) / 2, (b.top + b.bottom) / 2)), l.filter((x) => x.scrollWidth > x.clientWidth + 1).length]; }, sel); ok(r[0] === want && r[1] && !r[2], `20人 ${n} ` + r); const b = await audit(A.p); ok(!b.length, `20人 ${n}：` + b); await A.shot(`20人-${n}-320`); };
-  land(g, me, 5); await go(H); await all('対戦の相手', '#sheet .pick', 19); land(g, me, 97); await go(H); await all('3人対戦の相手', '#sheet .pick', 19); await A.p.click('#sheet .pick >> nth=0'); await A.p.click('#sheet .pick >> nth=18'); await A.p.click('#confirmBtn'); await wait(250); ok(g.mini.phase === 'invite' && Object.keys(g.mini.invited).length === 2, '20人 2人を指名できる');
+  land(g, me, 5); await go(H); await all('対戦の相手', '#sheet .pick', 19); land(g, me, g.board.def.tiles.find((t) => t.event.three).sequenceNo); await go(H); await all('3人対戦の相手', '#sheet .pick', 19); await A.p.click('#sheet .pick >> nth=0'); await A.p.click('#sheet .pick >> nth=18'); await A.p.click('#confirmBtn'); await wait(250); ok(g.mini.phase === 'invite' && Object.keys(g.mini.invited).length === 2, '20人 2人を指名できる');
   land(g, me, 30); await go(H); await all('投票', '#sheet .pick', 19); land(g, me, 56); await go(H); await all('ほかの人のカード', '#sheet .pu-card', 19); land(g, me, 10); await go(H); await all('お絵描きの正解者', '#sheet .sh-scroll button', 19);
   g.clearTimer(); g.mini = null; g.toSpin(me); for (const id of g.order) g.players.get(id).hand = [{ type: 'C10', iid: 'k' + id }]; me.hand = [{ type: 'C08', iid: 'kk' }]; me.usedCardTurn = null; g.useCard(me.id, 'kk'); g.emit(); await all('カード泥棒の相手', '#sheet .pick', 19); ok(!A.errs.length, '20人 エラーなし ' + A.errs); await A.cx.close(); await H.cx.close();
 }

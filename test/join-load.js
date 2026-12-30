@@ -42,7 +42,7 @@ const until = async (fn, ms = 10000) => { const t = Date.now(); while (Date.now(
     if (!await until(() => fetch(B + '/healthz').then((r) => r.ok))) throw new Error('サーバーが起動しない');
     const wk = await webkit.launch(); brs.push(wk);
     const cr = await chromium.launch().catch(() => chromium.launch({ channel: 'chrome' })); brs.push(cr);
-    const P110 = 'kamakura-110-party-v2', OLD = 'classic-45';
+    const P110 = 'kamakura-110-party-v3', OLD = 'classic-45';
     for (const [b, br, board] of [['Safari系', wk, P110], ['Chrome', cr, P110], ['Safari系・45マス', wk, OLD]]) {
       const last = board === OLD ? '/play.js' : '/play2.js';
       for (const file of ['/socket.io.js', '/common.js', last]) add(`${b}：${file} が2回失敗`, async (l) => {

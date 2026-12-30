@@ -1,6 +1,6 @@
 'use strict';
 /*
- * 110マス・対戦パーティー版（kamakura-110-party-v1 / v2）のゲーム進行。
+ * 110マス・対戦パーティー版（kamakura-110-party-v1 〜 v3）のゲーム進行。
  * 資産・住まい・保険・株・職業・キャリアは EstateGame までの仕組みをそのまま使い、次を足す・置き換える。
  *   給料     … 給料日マスはない。就職したあとの自分の番 3・6・9回目のはじめに、自動で支給（1人3回まで）
  *   通過処理 … お小遣い・決算・保険・自宅・株・別荘は、移動が終わってから通った順に1つずつ。1人1回だけ
@@ -9,6 +9,7 @@
  *   制限時間 … 時間になったら、その時点の所持金だけで順位を決める
  *   第2版（rev2）… 新しい部屋の決まり。お小遣いは専用ルーレット、キャリアの見直しは #81 で1回、競技に時間制限なし、数字の予想なし、結果は長めに表示。
  *                  第1版の部屋は、始めたときの決まりのまま続ける
+ *   第3版 … 決まりは第2版と同じ（rev2）。違いは盤面のデータで決まる：お宝マス（値段はゴールまで秘密）、協賛（任意の支出）、出るカードを絞ったカードマス、10秒ぴったりの数字
  *   退出     … 本人の退出（left）は、回線切れとは別の状態。資産の記録は残し、同じゲームには戻れない
  *
  * 約束ごと（estateGame.js に加えて）
@@ -166,7 +167,7 @@ class PartyGame extends EstateGame {
   doSpin(pid, isHost, askId) { return !this.expired() && super.doSpin(pid, isHost, askId); }
   ack(pid, isHost, id) {
     if (this.expired()) return false;
-    if (this.rev2 && this.stage === 'event' && this.event && (id == null || (this.event.openAt && this.now() < this.event.openAt))) return false; // 出たばかりの結果は、まだ閉じない
+    if (this.rev2 && this.stage === 'event' && this.event && id == null) return false; // どの結果を閉じるのかが分からない操作は受け取らない
     return super.ack(pid, isHost, id);
   }
   // いま操作できる人：お小遣いのルーレットや、その結果は、番の人ではなく対象の本人
@@ -180,11 +181,10 @@ class PartyGame extends EstateGame {
   // 切れている間に、代わりに決めない（第2版）。本人が戻るか、大画面の「代わりに」で進む
   guardPrompt() { if (!this.rev2) return super.guardPrompt(); }
   guardOffline() { if (!this.rev2) return super.guardOffline(); }
-  // 結果を出しておく時間（第2版）：ふだんは5.5秒。もともと長い演出は短くしない
+  // 結果を出しておく時間（第2版）：ふだんは5.5秒。もともと長い演出は短くしない。「OK」「次へ」は、出たときから押せる
   show(p, o, ms, after) {
     const { brief, ...v } = o, R = this.def.party.rules, t = (x) => (FAST ? Math.round(x / 60) : x);
     super.show(p, v, this.rev2 && ms ? (brief ? t(R.heldMs) : Math.max(ms, t(R.popupMs))) : ms, after);
-    if (this.rev2 && ms) { this.event.minMs = t(brief ? 1000 : R.popupMinMs); this.event.openAt = this.now() + this.event.minMs; }
   }
   choose(pid, isHost, key, id) { return !this.expired() && super.choose(pid, isHost, key, id); }
   // 数字の予想は第1版だけ。第2版は、古い端末から届いても受け取らず、数えない
@@ -469,6 +469,8 @@ class PartyGame extends EstateGame {
     switch (ev.type) {
       case 'money': if (ev.delta > 0) this.landPlus(p, t); else this.landLoss(p, t); break;
       case 'card': this.landCard(p, t); break;
+      case 'treasure': this.landTreasure(p, t); break;
+      case 'sponsor': this.askSponsor(p, t); break;
       case 'gift': if (p.family.kids >= this.def.family.maxKids) { this.stage = 'choice'; this.on_life(p, 'no', { step: 'kids' }); return; } this.askLife(p, 'kids'); break;
       case 'duel': this.startDuel(p, t); return;
       case 'toast': this.startToast(p, t); return;
@@ -496,11 +498,40 @@ class PartyGame extends EstateGame {
   }
   landCard(p, t) {
     if (!this.once1(p, this.landKey(t))) { this.nextTurn(); return; }
-    const ok = this.addCard(p, this.drawType(p));
+    const ok = this.addCard(p, this.drawType(p, t.event.cards));
     this.effect('draw', p, { title: 'カードをもらった' });
     this.log(`${p.name}さんがカードを1枚もらった`);
     if (!ok) this.askSwap(p, 'land');
     else this.show(p, { title: 'カードをゲット！', text: '中身は本人のスマホで見られます', tone: 'good' }, MS.event);
+  }
+
+  // お宝：止まった人が自動で1個もらう。中身は本人だけ、値段は精算まで本人にも出さない
+  landTreasure(p, t) {
+    if (!this.once1(p, this.landKey(t))) { this.nextTurn(); return; }
+    const l = this.def.assets.treasure.items; let r = this.rng(l.reduce((s, x) => s + x.weight, 0)), item = l[0];
+    for (const x of l) { r -= x.weight; if (r <= 0) { item = x; break; } }
+    p.treasures.push({ id: item.id, tileId: t.id });
+    if (this.onTreasure) this.onTreasure(p, item);
+    this.effect('treasure', p, { title: t.event.title });
+    this.log(`${p.name}さんがお宝を1個もらった`);
+    this.show(p, { kind: 'treasure', icon: 'chest', title: t.event.title, text: '中身は本人のスマホで見られます', tone: 'good', secret: { treasure: { id: item.id, name: item.name, iconKey: item.iconKey } } }, MS.treasure);
+  }
+  // 協賛：払うか見送るかは自由。足りないときは払えない（約束手形にはしない）
+  askSponsor(p, t) {
+    if (p.done[this.landKey(t)]) { this.nextTurn(); return; }
+    const c = t.event.cost, poor = p.money < c;
+    this.ask(p, 'sponsor', { event: { kind: 'sponsor', icon: 'job-firework', title: t.event.title, text: `${this.cur.fmt(c)}でカードを1枚もらえます`, note: poor ? 'お金が足りません' : '', options: [{ key: 'yes', label: `${this.cur.fmt(c)}を払って協賛する`, short: '協賛する', disabled: poor }, { key: 'no', label: '見送る' }] }, def: 'no', ms: MS.decide }, {});
+  }
+  on_sponsor(p, key) {
+    const t = this.tile(p.tileId), c = t.event.cost;
+    if (key === 'yes' && p.money >= c && this.tx(p, -c, this.landKey(t))) {
+      if (this.onMoney) this.onMoney(p, t, -c);
+      this.effect('money', p, { title: '花火大会に協賛', amount: -c });
+      this.log(`${p.name}さんが花火大会に協賛（${this.cur.signed(-c)}）`);
+      if (!this.addCard(p, this.drawType(p))) this.askSwap(p, 'land');
+      else this.show(p, { kind: 'sponsorDone', icon: 'job-firework', title: '花火大会に協賛した！', tone: 'good', delta: -c, text: 'お礼にカードを1枚もらった' }, MS.event);
+    } else { this.once1(p, this.landKey(t)); this.show(p, { kind: 'sponsorDone', icon: 'job-firework', title: t.event.title, text: '今回は見送った' }, MS.event); }
+    this.emit();
   }
 
   // 出費：保険 → 免除・身代わり → 支払い（足りなければ約束手形）
@@ -543,7 +574,7 @@ class PartyGame extends EstateGame {
   findCard() { return null; } // 前の盤面のカード（同じIDで意味が違う）を呼び出さない
   canUseCard(p, card) { return !!(card && REACTION[card.type]) || p.usedCardTurn !== this.turnId; }
   consume(p, card, text) { const used = p.usedCardTurn; super.consume(p, card, text); if (REACTION[card.type]) p.usedCardTurn = used; }
-  drawType() { const l = this.def.cards.types; let r = this.rng(l.reduce((s, c) => s + c.weight, 0)); for (const c of l) { r -= c.weight; if (r <= 0) return c.id; } return l[0].id; }
+  drawType(p, only) { const l = this.def.cards.types.filter((c) => !only || only.includes(c.id)); let r = this.rng(l.reduce((s, c) => s + c.weight, 0)); for (const c of l) { r -= c.weight; if (r <= 0) return c.id; } return l[0].id; }
   segment(id) { const n = this.no(id); return this.def.party.rules.segments.findIndex(([a, b]) => n >= a && n <= b); }
   // カードごとの対象になれる人
   targets(p, type) {

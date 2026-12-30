@@ -351,3 +351,4 @@ body.k3d .lobby.full .chips.many { gap: 0.6vh; } body.k3d .lobby.full .chips.man
 .mn-how { font-size: 2.8vh; font-weight: 700; line-height: 1.6; text-wrap: balance; }
 .mn-foot button.mn-next { font-size: 2.4vh; min-height: max(44px, 5.6vh); padding: 0 4vh; }
 .popped .hud-right-col { z-index: 18; } /* 画質・音・全画面・読み直しは、結果が出ている間も使える */
+.k3d-event .trs { font-size: 1.9vh; } .k3d-event.pop .trs { font-size: 2.2vh; } .k3d-event .trs:has(li:nth-child(4)) { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 1.4em; }

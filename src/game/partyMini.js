@@ -117,7 +117,7 @@ const Mini = {
     this.beginRound(m);
   },
   startToast(p, t) {
-    const th = t.event.theme, m = this.openMini({ kind: 'toast', game: 'toast', tileId: t.id, title: t.event.title, by: p.id, ids: [p.id], alive: [p.id], topic: th === 'refill' ? null : T.toast[th], plain: th === 'refill' });
+    const th = t.event.theme, plain = th === 'refill' || th === 'free', m = this.openMini({ kind: 'toast', game: 'toast', tileId: t.id, title: t.event.title, by: p.id, ids: [p.id], alive: [p.id], topic: plain ? null : T.toast[th], plain });
     const i = this.order.indexOf(p.id), n = this.order.length, at = (d) => this.order[(i + d + n) % n], money = this.order.map((id) => this.players.get(id).money);
     const best = th === 'top' ? Math.max(...money) : th === 'bottom' ? Math.min(...money) : null, tops = best == null ? [] : this.order.filter((id) => this.players.get(id).money === best && id !== p.id);
     // 相手の候補（決まりきった人がいればその人。自分が当てはまるときと、友人関係のお題は、自由に選ぶかパス）
@@ -420,7 +420,9 @@ const Mini = {
     }
     if (inp === 'watch') {
       const f = (id) => -Math.abs(I[id] - 10000), l = inn.slice().sort((a, b) => f(b) - f(a));
-      m.reveal = { answers: l.map((id, i) => ({ id, text: (I[id] / 1000).toFixed(2) + '秒', ok: f(id) === f(l[0]) })) };
+      // ふだんは1/100秒まで。見た目の差が同じなのに勝ち負けが分かれるときだけ、1/1000秒まで出す
+      const near = (id) => Math.abs(Math.round(I[id] / 10) - 1000), fine = l.some((id) => f(id) !== f(l[0]) && near(id) === near(l[0])) ? near(l[0]) : -1;
+      m.reveal = { answers: l.map((id) => ({ id, text: (I[id] / 1000).toFixed(near(id) === fine ? 3 : 2) + '秒', ok: f(id) === f(l[0]) })) };
       return this.one(m, top(f), '');
     }
     if (inp === 'roll') {
@@ -554,11 +556,11 @@ const Mini = {
   // 全員向け：提出は人数だけ。手・票・札・お題の答えは、結果が出るまで出さない
   miniView() {
     const m = this.mini; if (!m) return null;
-    const G0 = this.gameOf(m), G = this.rev2 && m.game === 'poker' ? Object.assign({}, G0, { how: POKER2 }) : m.plain ? Object.assign({}, G0, { how: '' }) : G0, n = m.alive.filter((id) => m.inputs[id] !== undefined).length, end = m.phase === 'invite' ? m.nextAt : m.phase === 'play' || m.phase === 'vote' ? Math.min(m.roundAt || Infinity, m.deadlineAt || Infinity) : null;
+    const W = this.def.party.rules.watchShowMs || 0, G0 = this.gameOf(m), G = this.rev2 && m.game === 'poker' ? Object.assign({}, G0, { how: POKER2 }) : m.plain ? Object.assign({}, G0, { how: '' }) : m.game === 'stopwatch' && W ? Object.assign({}, G0, { how: `数字が見えるのは最初の${W / 1000}秒だけ。10秒ちょうどで止める。いちばん近い人の勝ち。` }) : G0, n = m.alive.filter((id) => m.inputs[id] !== undefined).length, end = m.phase === 'invite' ? m.nextAt : m.phase === 'play' || m.phase === 'vote' ? Math.min(m.roundAt || Infinity, m.deadlineAt || Infinity) : null;
     const secret = m.game === 'draw' && m.phase !== 'result';
     return {
       id: m.id, kind: m.kind, game: m.game, name: G.name, how: m.kind !== 'group' && FACE_DUEL[m.game] ? G.how.replace('抜けていき、最後の1人が勝ち', '負け') : G.how, input: this.inputOf(m), face: !!G.face, tileId: m.tileId, title: m.title, by: m.by, phase: m.phase, round: m.round, redo: m.redo, three: !!m.three,
-      free: this.rev2, plain: !!m.plain, left: this.rev2 && (m.phase === 'play' || m.phase === 'vote') ? this.silent(m) : null,
+      free: this.rev2, plain: !!m.plain, watchShowMs: W, left: this.rev2 && (m.phase === 'play' || m.phase === 'vote') ? this.silent(m) : null,
       topic: m.topic, ids: m.ids, alive: m.alive, done: n, need: m.alive.length, invited: Object.keys(m.invited).map((id) => ({ id, ok: m.invited[id] })), stake: m.stake, prize: m.prize, shared: !!G.shared, withToast: !!m.withToast, reversal: !!m.reversal,
       endsAt: Number.isFinite(end) ? end : null, now: this.now(), warn: m.warn, reveal: m.phase === 'reveal' || m.phase === 'result' ? m.reveal : null, result: m.result, score: m.game === 'highlow' || m.game === 'janken3' ? m.score : null,
       card: m.game === 'highlow' ? m.data.card : null, to: m.data.to || null, tables: m.data.tables && m.phase === 'play' ? m.data.tables : null, drawer: m.data.drawer || null, only: m.data.only || null, miss: secret ? m.data.miss || 0 : 0, lastMiss: secret ? m.data.last || null : null

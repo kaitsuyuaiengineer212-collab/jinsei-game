@@ -1,5 +1,5 @@
 'use strict';
-/* 110マス・対戦パーティー版の第2版（新しい部屋の決まり）：追加改修 要件定義・設計書の受け入れ条件。仮想の時計なので待ち時間はない */
+/* 110マス・対戦パーティー版の第2版（公開中の部屋のために残してある。決まりは第3版も同じ）：追加改修 要件定義・設計書の受け入れ条件。仮想の時計なので待ち時間はない */
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { SimGame, BOARDS } = require('../tools/party-sim.js');
@@ -8,7 +8,7 @@ const tool = require('../tools/make-party.js');
 const board = BOARDS[2], def = board.def, old = BOARDS[1].def, R = def.party.reward, K = def.party.rules, at = (n) => def.tiles[n - 1].id, clone = (o) => JSON.parse(JSON.stringify(o));
 
 function table(n, seed = 5) {
-  const g = new SimGame('TEST', seed), ids = [];
+  const g = new SimGame('TEST', seed, 2), ids = [];
   for (let i = 0; i < n; i++) { const id = 'player' + String(i).padStart(2, '0'); ids.push(id); g.addPlayer(id, 'P' + i); g.setConnected(id, true); }
   assert.ok(g.start());
   for (const p of g.players.values()) p.hand = [];
@@ -22,7 +22,7 @@ const put = (g, p, no) => { // 途中のマスに置く。通りすぎた分は�
 };
 const until = (g, f, max = 400) => { for (let i = 0; i < max && !f(); i++) if (!g.tick()) break; assert.ok(f(), '待っている状態にならない：' + JSON.stringify([g.stage, g.event && g.event.kind, g.mini && g.mini.phase])); };
 const spin = (g, p, v) => { g.roll10 = () => v; const ok = g.doSpin(p.id, false, g.askId); delete g.roll10; assert.ok(ok, 'ルーレットを回せない'); };
-const ok = (g) => { g.vt += 2500; assert.ok(g.ack(g.event.actorId, false, g.event.id), '次へ進めない'); };
+const ok = (g) => { assert.ok(g.ack(g.event.actorId, false, g.event.id), '次へ進めない'); };
 const choose = (g, key) => g.choose(g.prompt.actorId, false, key, g.event.id);
 const card = (g, p, type) => { const c = { iid: 'x' + g.nid(), type }; p.hand.push(c); return c; };
 const nx = (g, force) => g.miniHost({ id: g.mini.id, act: 'next', phase: g.mini.phase, round: g.mini.round, force });
@@ -36,7 +36,7 @@ const start = (g, p, no) => { put(g, p, no - 1); spin(g, p, 1); until(g, () => g
 
 test('01 盤面：110マスのID・番号・座標・つながり・年代・大きさは第1版のまま。内訳だけが変わる', async () => {
   assert.equal(def.boardVersion, 2); assert.deepEqual(validateBoard(def), []); assert.deepEqual(clone(await tool.finish(tool.build(2))), def);
-  assert.deepEqual(tool.tally(def), { total: 110, normal: 50, plus: 27, minus: 23, duel: 12, group: 17, toast: 12, groupToast: 6, card: 10, settlement: 3 });
+  assert.deepEqual(tool.tally(def), { total: 110, normal: 50, plus: 27, minus: 23, duel: 12, group: 17, toast: 12, groupToast: 6, card: 10, treasure: 0, settlement: 3 });
   const shape = (t) => [t.id, t.sequenceNo, t.anchor, t.next, t.agePhase, t.zone, t.landmarkMotifs, t.visualScale]; assert.deepEqual(def.tiles.map(shape), old.tiles.map(shape));
   const diff = def.tiles.filter((t, i) => JSON.stringify(t) !== JSON.stringify(old.tiles[i])).map((t) => t.sequenceNo); assert.deepEqual(diff, [3, 5, 14, 19, 20, 22, 39, 40, 44, 70, 97, 103]);
   const m = { child: [4, 1, 1, 3, 0, 0, 1, 0], middle: [3, 3, 1, 2, 0, 0, 1, 0], high: [3, 3, 1, 2, 0, 0, 1, 0], university: [6, 3, 2, 2, 4, 2, 1, 0], adult: [11, 13, 7, 8, 8, 4, 6, 3] };
@@ -67,9 +67,9 @@ test('04 数字の予想：受け取らない・数えない・出さない。�
   const d = table(3); start(d.g, d.P[0], 10); assert.ok(nx(d.g)); assert.ok(inp(d.g, d.P[1], 'guess', 'ちがう答え')); assert.ok(inp(d.g, d.P[1], 'guess', d.g.mini.secretTopic)); assert.deepEqual(d.g.mini.result.win, [d.P[1].id]);
 });
 
-test('05 結果の表示：5.5秒で自動、2.5秒までは閉じられない。連打・古い操作で飛ばない。長い演出は短くしない', () => {
+test('05 結果の表示：5.5秒で自動。「OK」「次へ」は出たときから押せる。連打・古い操作で飛ばない。長い演出は短くしない', () => {
   const { g, P: [p, q] } = table(2); put(g, p, 1); spin(g, p, 1); until(g, () => g.stage === 'event'); const id = g.event.id;
-  assert.deepEqual([g.event.autoMs, g.event.minMs], [5500, 2500]); assert.equal(g.ack(p.id, false, id), false); g.vt += 2499; assert.equal(g.ack(null, true, id), false); g.vt += 1; assert.equal(g.ack(null, true, undefined), false); assert.equal(g.ack(null, true, id - 1), false);
+  assert.deepEqual([g.event.autoMs, g.event.openAt, g.event.minMs], [5500, undefined, undefined]); assert.equal(g.ack(q.id, false, id), false); assert.equal(g.ack(null, true, undefined), false); assert.equal(g.ack(null, true, id - 1), false);
   assert.ok(g.ack(null, true, id)); assert.equal(g.currentId, q.id); assert.equal(g.ack(null, true, id), false); assert.equal(g.timer, null); assert.equal(g.currentId, q.id);
   put(g, q, 1); spin(g, q, 1); until(g, () => g.stage === 'event'); const t = g.vt; g.tick(); assert.equal(g.vt - t, 5500); assert.equal(g.currentId, p.id);
 });

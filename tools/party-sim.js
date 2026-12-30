@@ -1,19 +1,19 @@
 'use strict';
 /*
  * 110マス・対戦パーティー版の自動対戦（バランスと所要時間の検証）。時計は仮想なので、実時間では待たない。
- *   node tools/party-sim.js --games 1000 --players 8 [--minutes 90] [--table mixed|random|saver|investor|cards] [--rev 1|2] [--json]
- * 盤面は第2版（新しい部屋）が標準。--rev 1 で、第1版（進行中の部屋のために残してある）
+ *   node tools/party-sim.js --games 1000 --players 8 [--minutes 90] [--table mixed|random|saver|investor|cards] [--rev 1|2|3] [--json]
+ * 盤面は第3版（新しい部屋）が標準。--rev 1 / --rev 2 で、前の版（進行中の部屋のために残してある）
  * 人の動きの仮定（下の HUMAN）は、実際に遊んで測った値ではない。所要時間の結果はこの仮定に左右される。
  */
 const { loadBoards } = require('../src/game/graphBoard.js');
 const { PartyGame, GAMES } = require('../src/game/partyGame.js');
-const all = loadBoards(), BOARDS = { 1: all.get('kamakura-110-party-v1'), 2: all.get('kamakura-110-party-v2') }, board = BOARDS[2];
+const all = loadBoards(), BOARDS = { 1: all.get('kamakura-110-party-v1'), 2: all.get('kamakura-110-party-v2'), 3: all.get('kamakura-110-party-v3') }, board = BOARDS[3];
 
 // 1つの操作にかかる秒の仮定 [最短, 最長]
 const HUMAN = { spin: [3, 9], ok: [1.5, 4], choose: [5, 15], buy: [12, 35], pick: [6, 16], join: [2, 8], input: [4, 16], face: [35, 85], faceAll: [70, 170], talk: [35, 90], toast: [8, 25], watch: [11, 14], tap: [7, 11], draw: [40, 150], next: [1.5, 5] }; // next … 大画面の「次へ」を押すまで
 
 class SimGame extends PartyGame {
-  constructor(code, seed, rev) { super(code, BOARDS[rev || 2], () => {}); this.t0 = 1e12; this.vt = 1e12; this.seed = (seed >>> 0) || 1; this.rng = (n) => 1 + Math.floor(this.rand() * n); }
+  constructor(code, seed, rev) { super(code, BOARDS[rev || 3], () => {}); this.t0 = 1e12; this.vt = 1e12; this.seed = (seed >>> 0) || 1; this.rng = (n) => 1 + Math.floor(this.rand() * n); }
   rand() { let x = this.seed; x ^= x << 13; x >>>= 0; x ^= x >>> 17; x ^= x << 5; x >>>= 0; this.seed = x; return x / 4294967296; }
   now() { return this.vt || 1e12; }
   later(ms, fn) { this.clearTimer(); this.timer = { at: this.now() + ms, fn }; }
@@ -57,6 +57,7 @@ class Bot {
     if (n === 'review') { if (this.s.career === 'keep') return 'keep'; const l = o.filter((x) => x.key !== 'change'); return this.s.career === 'best' ? l.reduce((a, b) => ((b.net || 0) > (a.net || 0) ? b : a)).key : this.one(o).key; }
     if (n === 'change') return this.one(o).key;
     if (n === 'loss') { const c = o.filter((x) => x.key !== 'no'); return c.length ? this.one(c).key : 'no'; }
+    if (n === 'sponsor') { const y = has((x) => x.key === 'yes'); return y && this.yes('card') ? 'yes' : 'no'; }
     if (n === 'counter') return has((x) => x.key === 'counter') ? 'counter' : 'no';
     if (n === 'again') { const c = has((x) => x.cardIid); return c && this.yes('card') ? c.key : 'no'; }
     if (n === 'use') { const l = o.filter((x) => x.key !== 'back'); return l.length ? this.one(l).key : 'back'; }
@@ -124,7 +125,7 @@ module.exports = { play, SimGame, Bot, board, BOARDS, HUMAN, STYLES, miniStep };
 
 if (require.main === module) {
   const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i < 0 ? d : process.argv[i + 1]; };
-  const G = Number(arg('games', 200)), N = Number(arg('players', 8)), table = arg('table', 'mixed'), rev = Number(arg('rev', 2)), min = Number(arg('minutes', 0)) || undefined, seed0 = Number(arg('seed', 7));
+  const G = Number(arg('games', 200)), N = Number(arg('players', 8)), table = arg('table', 'mixed'), rev = Number(arg('rev', 3)), min = Number(arg('minutes', 0)) || undefined, seed0 = Number(arg('seed', 7));
   const q = (l, p) => { const s = l.slice().sort((a, b) => a - b); return s.length ? s[Math.min(s.length - 1, Math.floor(s.length * p))] : null; }, avg = (l) => l.reduce((a, b) => a + b, 0) / (l.length || 1), r1 = (v) => (v == null ? null : Math.round(v * 10) / 10);
   const D = { time: [], end: {}, money: [], win: [], last: [], gap: [], goaled: [], adult: [], pay: [], pos: [], style: {}, minis: {}, once: [], turns: [], flow: {}, debt: [], jobAt: [], winShare: [], first: 0, cards: [], tie: 0 };
   for (let k = 0; k < G; k++) {

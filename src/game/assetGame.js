@@ -111,6 +111,7 @@ class AssetGame extends LifeGame {
   hasHome(p) { return !!p.house && !p.house.sold; }
 
   // お宝
+  get blind() { return !!this.def.assets.treasure.secret; } // 値段をゴールの精算まで伏せる盤面（110マス版の第3版）
   task_treasure(p, t, f) {
     if (!this.once(p, t)) return;
     const T = this.def.assets.treasure, S = this.treasureStock, total = T.items.reduce((s, x) => s + S[x.id], 0);
@@ -336,7 +337,7 @@ class AssetGame extends LifeGame {
   dueOf(p) { return this.hasHome(p) ? this.def.tiles.filter((x) => x.event.type === 'maintenance' && !p.done['maint:' + x.id]).length * p.house.maintenance : 0; }
   assetsOf(p) {
     const price = this.market.price, k = p.stock, house = this.hasHome(p) ? p.house.resale : 0, due = this.dueOf(p), debt = this.debtOf(p);
-    const treasures = p.treasures.map((x) => { const i = this.treasureItem(x.id); return { id: i.id, name: i.name, price: i.price, iconKey: i.iconKey, rare: i.stock === 1 }; });
+    const treasures = p.treasures.map((x) => { const i = this.treasureItem(x.id); return { id: i.id, name: i.name, price: this.blind && !p.goaled ? null : i.price, iconKey: i.iconKey, rare: i.stock === 1 }; }); // 値段を伏せている間は、本人にも送らない
     const treasure = p.goaled ? 0 : treasures.reduce((s, x) => s + x.price, 0), value = k.shares * price;
     return {
       cash: p.money, house, treasure, stock: value, due, debt, estimate: p.money + house + treasure + value - due - debt,

@@ -6,13 +6,13 @@
   "private": true,
   "scripts": {
     "start": "node server.js",
-    "test": "node test/board-geometry.test.js && node test/motion.test.js && node test/map.test.js && node test/life.test.js && node test/assets.test.js && node test/estate.test.js && node test/game72.test.js && node test/wire.test.js && node test/limits.test.js && node test/life-net.test.js && node test/party.test.js && node test/party2.test.js && node test/party-fuzz.test.js && node test/party-net.test.js && node test/bot.js",
+    "test": "node test/board-geometry.test.js && node test/motion.test.js && node test/map.test.js && node test/life.test.js && node test/assets.test.js && node test/estate.test.js && node test/game72.test.js && node test/wire.test.js && node test/limits.test.js && node test/life-net.test.js && node test/party.test.js && node test/party2.test.js && node test/party3.test.js && node test/party-fuzz.test.js && node test/party-net.test.js && node test/bot.js",
     "e2e": "node test/e2e.js",
     "build": "esbuild src/3d/entry.js --bundle --minify --format=iife --target=es2019 --outfile=public/dist/board3d.js --legal-comments=none && esbuild src/3d/map-entry.js --bundle --minify --format=iife --target=es2019 --outfile=public/dist/map2d.js --legal-comments=none && esbuild src/3d/house-entry.js --bundle --minify --format=iife --target=es2019 --outfile=public/dist/house3d.js --legal-comments=none",
     "test:ui": "node test/phone-ui.js && node test/phone-layout.js && node test/host-ui.js && node test/host-screen.js && node test/host-proxy.js && node test/crowd.js",
     "test:gate": "node test/host-gate.js",
     "test:life": "node test/e2e-life-edge.js && node test/e2e-life.js && node test/e2e-preview.js && node test/e2e-resume.js && node test/relink.js && node test/join-load.js",
-    "test:party": "node test/party-ui.js && node test/party2-ui.js && node test/e2e-party.js && node test/host-proxy.js 110",
+    "test:party": "node test/party-ui.js && node test/party2-ui.js && node test/party3-ui.js && node test/e2e-party.js && node test/host-proxy.js 110",
     "sim:party": "node tools/party-sim.js"
   },
   "engines": {

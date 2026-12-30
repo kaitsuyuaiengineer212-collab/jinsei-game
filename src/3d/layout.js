@@ -507,6 +507,7 @@ export const TILE_STYLE = {
   toast: { fill: '#c3d0da', ink: '#1f2e3b', pill: '#3b4650' },
   groupToast: { fill: '#8cc7ec', ink: '#05263f', rim: '#0d4470', pill: '#0d4470' },
   settle: { fill: '#fff3c4', ink: '#173d26', border: '#1f6b3a', pill: '#1f6b3a' },
+  sponsor: { fill: '#ee735a', ink: '#3a0c04', pill: '#7f1a0e' },
   villa: { fill: '#d0a06a', ink: '#331d07', border: '#7a4a1c' },
   gift: { fill: '#ffe3d3', ink: '#5a1a2b', rim: '#e2738b', pill: '#14693a' },
 };
@@ -517,7 +518,7 @@ export function tileStyleKey(ev) {
 // 独自アイコン（public/shared/icons.js）の名前
 export const FAMILY_ICON = { meet: 'handshake', love: 'heart', marry: 'ring', kids: 'family' }, FAMILY_NAME = { meet: '出会い', love: '恋愛', marry: '結婚', kids: '家族' };
 export const tileIcon = (ev) => (ev.type === 'settle' ? { job: 'job', marry: 'ring' }[ev.step] || 'receipt' : ev.type === 'family' ? FAMILY_ICON[ev.step] : TILE_ICON[ev.type]) || 'star';
-export const TILE_ICON = { allowance: 'envelope', duel: 'versus', group: 'users', toast: 'cheers', groupToast: 'party', settle: 'receipt', villa: 'villa', gift: 'family', start: 'station', goal: 'flag', money: 'coin', talk: 'talk', pay: 'pay', chance: 'dice', job: 'job', fork: 'fork', house: 'house', training: 'study', maintenance: 'wrench', card: 'card', treasure: 'chest', insurance: 'shield', accident: 'alert', stock: 'stock', family: 'family' };
+export const TILE_ICON = { sponsor: 'job-firework', allowance: 'envelope', duel: 'versus', group: 'users', toast: 'cheers', groupToast: 'party', settle: 'receipt', villa: 'villa', gift: 'family', start: 'station', goal: 'flag', money: 'coin', talk: 'talk', pay: 'pay', chance: 'dice', job: 'job', fork: 'fork', house: 'house', training: 'study', maintenance: 'wrench', card: 'card', treasure: 'chest', insurance: 'shield', accident: 'alert', stock: 'stock', family: 'family' };
 // マスに書く短い札。cur は盤面の通貨（省略時は従来の「万」）
 const MAN = { fmt: (n) => n + '万', signed: (n) => (n > 0 ? '+' : '−') + Math.abs(n) + '万' };
 export const currencyOf = (def) => (def && def.currency === 'USD' ? Money.usd : MAN);
@@ -546,6 +547,7 @@ export function tileAmount(ev, cur = MAN) {
     case 'groupToast': return ev.game ? '全員・乾杯' : '全員で乾杯';
     case 'settle': return ev.stop ? 'STOP' : '決算';
     case 'villa': return '別荘';
+    case 'sponsor': return '協賛';
     case 'gift': return '祝い金';
   }
   return '';

@@ -1,9 +1,9 @@
 'use strict';
-/* 110マス・対戦パーティー版：途中で何が起きても、お金と進行が壊れないか（仮想の時計）。環境変数 PART=a / b / c で一部だけを実行できる（同時に走らせる用）。REV=1 で第1版だけ、REV=2 で第2版だけ */
+/* 110マス・対戦パーティー版：途中で何が起きても、お金と進行が壊れないか（仮想の時計）。環境変数 PART=a / b / c で一部だけを実行できる（同時に走らせる用）。REV=1 で第1版だけ、REV=2・REV=3 でその版だけ */
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { play: sim } = require('../tools/party-sim.js');
-const PART = process.env.PART || 'abc', REVS = process.env.REV ? [Number(process.env.REV)] : [1, 2];
+const PART = process.env.PART || 'abc', REVS = process.env.REV ? [Number(process.env.REV)] : [1, 2, 3];
 for (const rev of REVS) {
 const play = (o) => sim(Object.assign({ rev }, o)), tag = `第${rev}版 `;
 

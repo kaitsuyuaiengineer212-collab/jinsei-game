@@ -26,7 +26,7 @@
   window.__jg = { get state() { return state; }, get me() { return me; }, get myId() { return myId; }, wheel: wheel, get linked() { return linked; } };
 
   // 盤面の定義は、いまの部屋のものを読む（部屋が変わって盤面も変わったら読み直す）
-  var LIFE_BOARDS = ['kamakura-110-party-v2', 'kamakura-110-party-v1', 'kamakura-86-v4', 'kamakura-82-v3', 'kamakura-72-v2'], defKey = null;
+  var LIFE_BOARDS = ['kamakura-110-party-v3', 'kamakura-110-party-v2', 'kamakura-110-party-v1', 'kamakura-86-v4', 'kamakura-82-v3', 'kamakura-72-v2'], defKey = null;
   function loadDef() {
     var key = state.boardId + '@' + state.boardVersion;
     if (defKey === key) return;
@@ -509,24 +509,22 @@
     if (ev.kind === 'treasure' && S.treasure) {
       var t = S.treasure;
       add(body, h('div', { class: 'paper' + (t.rare ? ' rare' : '') }, t.rare ? h('span', { class: 'burst', 'aria-hidden': 'true' }, [0, 1, 2, 3, 4, 5, 6, 7].map(function (i) { return h('i', { style: { '--a': i * 45 + 'deg' } }, I.svg('star')); })) : null,
-        h('span', { class: 'pa' }, I.svg(t.iconKey)), h('div', null, h('small', { class: 'rar' }, t.rare ? '一点もの' : '限定品'), h('b', null, t.name), h('p', null, 'ゴールで ' + U.yen(t.price)))));
+        h('span', { class: 'pa' }, I.svg(t.iconKey)), h('div', null, t.price == null ? null : h('small', { class: 'rar' }, t.rare ? '一点もの' : '限定品'), h('b', null, t.name), h('p', null, t.price == null ? '値段はゴールで鑑定' : 'ゴールで ' + U.yen(t.price)))));
     } else if (ev.kind === 'accident' && S.lines) {
       add(body, para(ev.text), h('div', { class: 'brk' }, U.facts(S.lines.map(function (l) { return [l.label, U.signed(l.amount), l.total ? 'strong down' : l.amount > 0 ? 'up' : '']; }))), S.loans ? para('足りない分は、約束手形' + S.loans + '枚で借りました', 'sh-note') : null);
     } else if (ev.kind === 'jobDone' && ev.detail) add(body, U.jobCard(ev.detail.job));
     else if (ev.kind === 'appraisalDone' && ev.detail) add(body, para(U.SLOT[ev.detail.slot] + '：' + ev.text), U.appraisalView(ev.detail), ev.detail.after && ev.detail.after.length > 1 ? h('p', { class: 'sh-text mid' }, '順位：' + U.rankText(ev.detail, myId)) : null, U.appraisalTable(ev.detail.table, ev.detail.roll));
     else if (ev.kind === 'familyDone') add(body, h('div', { class: 'fam-i ' + ev.tone }, I.svg(ev.icon)), para(ev.text, 'sh-text mid'));
-    else if (ev.kind === 'goal' && ev.detail && ev.detail.result) add(body, big('最終資産', U.yen(ev.detail.result.total)), h('div', { class: 'brk' }, U.facts(U.resultRows(ev.detail.result))));
-    else if (ev.kind === 'card' && ev.tone === 'good' && me && me.hand.length) {
+    else if (ev.kind === 'goal' && ev.detail && ev.detail.result) add(body, big('最終資産', U.yen(ev.detail.result.total)), h('div', { class: 'brk' }, U.facts(U.resultRows(ev.detail.result))), ev.detail.result.appraised ? U.treasures(ev.detail.result.appraised) : null);
+    else if ((ev.kind === 'card' || (ev.kind === 'sponsorDone' && ev.delta)) && ev.tone === 'good' && me && me.hand.length) {
       var got = me.hand[me.hand.length - 1];
-      title.textContent = 'カードを1枚もらった';
+      if (ev.delta) add(body, big('', U.signed(ev.delta), 'minus'), para(ev.text, 'sh-text mid')); else title.textContent = 'カードを1枚もらった';
       add(body, paper(got, got.text));
     } else {
       add(body, ev.delta ? big('', U.signed(ev.delta), ev.delta > 0 ? 'plus' : 'minus') : null, para(ev.text), para(ev.kind === 'pay' && ev.note.indexOf('／') < 0 ? '' : ev.note, 'sh-note'));
     }
     if (ev.autoMs && ['jobDone', 'houseDone', 'estateDone', 'goal'].indexOf(ev.kind) >= 0) { foot.appendChild(h('p', { class: 'sh-look' }, '大画面をご覧ください')); return; }
-    var early = ev.openAt ? P.left(ev.openAt) : 0, ok = op(ev.kind === 'talk' ? '次の人へ' : 'OK', 'main', function () { return send('player:ack', { eventId: ev.id }); }, 'okBtn', early > 0);
-    if (early > 0) setTimeout(function () { if (document.contains(ok) && linked) ok.disabled = false; }, early + 60); // 大画面で読む時間をとってから押せる
-    foot.appendChild(ok);
+    foot.appendChild(op(ev.kind === 'talk' ? '次の人へ' : 'OK', 'main', function () { return send('player:ack', { eventId: ev.id }); }, 'okBtn'));
   }
   // お小遣い：移動の出目とは別に、もう一度だけ回す
   function allowanceSheet(c) {
@@ -929,9 +927,10 @@
       c.body.querySelector('.pu-two').remove();
       add(c.body, pair(c.m.topic.map(function (t, i) { return { key: String(i), title: t, go: function () { return miniSend('v', i); } }; })), para('どちらを選んだかは、ほかの人には出ません。' + once, 'sh-auto'));
     },
+    // 10秒ぴったり。はじめの3秒（watchShowMs）だけ数字を見せ、そこからは「？？」。前の版の部屋は、はじめから数字なし
     watch: function (c) {
-      var m = c.m;
-      if (!c.running) { add(c.foot, op('スタート', 'main', function () { var ok = miniSend('start'); if (ok) { sw = { id: m.id, round: m.round, t: performance.now() }; setTimeout(redraw, 0); } return ok; }, 'swStart')); add(c.body, para('スタートを押すと計りはじめます。時間は表示されません', 'sh-note')); return; }
+      var m = c.m, show = m.watchShowMs || 0;
+      if (!c.running) { add(c.foot, op('スタート', 'main', function () { var ok = miniSend('start'); if (ok) { sw = { id: m.id, round: m.round, t: performance.now() }; setTimeout(redraw, 0); } return ok; }, 'swStart')); add(c.body, para(show ? 'スタートを押すと計りはじめます' : 'スタートを押すと計りはじめます。時間は表示されません', 'sh-note')); return; }
       var b = h('button', { type: 'button', class: 'op mn-stop', id: 'swStop', disabled: !linked }, '止める');
       b.addEventListener('pointerdown', stop); b.addEventListener('click', stop);
       function stop(e) { // 指が触れた瞬間に止める。計りはじめた画面を開き直していたら、サーバーが計った時間を使う
@@ -939,7 +938,12 @@
         var v = sw && sw.id === m.id && sw.round === m.round ? Math.round(performance.now() - sw.t) : 0;
         if (miniSend('stop', v)) { b.disabled = true; b.textContent = '止めました'; }
       }
-      add(c.body, h('p', { class: 'sh-text mid' }, '10秒だと思ったら押す'), b);
+      var own = sw && sw.id === m.id && sw.round === m.round ? sw : null, num = show ? h('div', { class: 'mn-clock', id: 'swNum', 'aria-hidden': 'true' }, '？？') : null;
+      add(c.body, h('div', { class: 'mn-watch' }, h('div', null, num, h('p', { class: 'sh-text mid' }, '10秒だと思ったら押す')), b));
+      if (num && own) (function tick() { // 画面を作り直しても、同じスタートから数える。開き直したあとは「？？」のまま
+        var t = performance.now() - own.t, on = t < show; num.textContent = on ? (Math.floor(t / 10) / 100).toFixed(2) : '？？'; num.classList.toggle('off', !on);
+        if (on && !b.disabled) requestAnimationFrame(function () { if (document.contains(num)) tick(); });
+      })();
     },
     roll: function (c) { add(c.body, h('div', { class: 'mn-one' }, P.dice(null))); add(c.foot, mbtn('サイコロを振る', 'main', 'roll', undefined, 'rollBtn')); },
     // 5秒連打。数えるのも計るのも画面の外側の変数なので、途中で通信が切れて画面を作り直しても続きから数える
@@ -1090,24 +1094,24 @@
   function box(title) { return h.apply(null, ['section', { class: 'box' }, h('h3', null, title)].concat([].slice.call(arguments, 1))); }
   var INS = { active: '契約中', used: '使用済み', none: '未加入' };
   function statusView(b, p) {
-    var c = p.career, a = (me && me.assets) || p.assets, full = !!a.insurance;
+    var c = p.career, a = (me && me.assets) || p.assets, full = !!a.insurance, hidden = full && a.treasures.some(function (t) { return t.price == null; });
     var owned = p.house && !p.house.sold;
     b.appendChild(box('資産', U.facts([
       ['現金', U.yen(p.money), 'strong'],
       a.properties ? (a.house ? ['住まい（基準）', U.yen(a.house)] : a.properties.length ? ['住まい', '売却済み'] : ['住まい', 'なし']) : owned || full ? ['住宅', owned ? U.yen(a.house) : p.house ? '売却済み' : 'なし'] : null,
-      full ? ['お宝', a.treasures.length ? U.yen(a.treasure) : 'なし'] : null,
+      full ? ['お宝', !a.treasures.length ? 'なし' : hidden ? a.treasures.length + '個（値段はゴールで鑑定）' : U.yen(a.treasure)] : null,
       full ? ['株', a.shares ? U.yen(a.stock) + '（' + a.shares + '株）' : 'なし'] : null,
       a.due ? ['残りの点検費', U.signed(-a.due), 'down'] : null,
       a.debt ? ['約束手形（' + a.notes + '枚）', U.signed(-a.debt), 'down'] : null,
       [p.goaled && a.properties ? '最終資産（確定）' : '純資産の見込み', U.yen(a.estimate), 'strong total'],
       a.properties && a.high > a.low && !p.goaled ? ['査定による幅', U.yen(a.low) + '〜' + U.yen(a.high)] : null]),
-      p.goaled && a.properties ? null : h('p', { class: 'note' }, 'これからの給料・イベント・着順ボーナスは含みません')));
+      p.goaled && a.properties ? null : h('p', { class: 'note' }, 'これからの給料・イベント・着順ボーナス' + (hidden ? '・お宝の鑑定額' : '') + 'は含みません')));
     (a.properties || []).forEach(function (x) { b.appendChild(propertyBox(p, x)); });
     if (def && def.party && state.phase !== 'over') b.appendChild(partyBox(p));
     var fam = familyRows(p); if (fam) b.appendChild(box('家族', U.facts(fam)));
     if (full) {
       b.appendChild(box('保険', h('ul', { class: 'ins' }, a.insurance.map(function (x) { return h('li', { class: x.state }, h('span', null, x.name), h('b', null, INS[x.state])); }))));
-      if (a.treasures.length) b.appendChild(box('お宝', a.treasures.map(function (t) { return h('div', { class: 'paper sm' }, h('span', { class: 'pa' }, I.svg(t.iconKey)), h('div', null, h('small', { class: 'rar' }, t.rare ? '一点もの' : '限定品'), h('b', null, t.name), h('p', null, 'ゴールで ' + U.yen(t.price)))); })));
+      if (a.treasures.length) b.appendChild(box('お宝', a.treasures.map(function (t) { return h('div', { class: 'paper sm' }, h('span', { class: 'pa' }, I.svg(t.iconKey)), h('div', null, hidden ? null : h('small', { class: 'rar' }, t.rare ? '一点もの' : '限定品'), h('b', null, t.name), hidden ? null : h('p', null, 'ゴールで ' + U.yen(t.price)))); })));
       var m = state.market;
       if (m && (a.shares || a.realized || m.history.length > 1)) b.appendChild(box('株（' + m.name + '）', h('div', { class: 'price' }, h('div', null, h('span', null, '今の株価'), h('b', null, U.yen(m.price)), m.last ? U.move(m.last.delta) : null), U.spark(m.history, 130, 52)),
         U.facts([['持ち株', a.shares + '株'], a.shares ? ['評価額', U.yen(a.stock)] : null, a.shares ? ['買った金額', U.yen(a.cost)] : null, a.shares ? ['評価損益', U.signed(a.gain), a.gain < 0 ? 'down' : a.gain ? 'up' : ''] : null, a.realized ? ['売って確定した損益', U.signed(a.realized), a.realized < 0 ? 'down' : 'up'] : null])));
@@ -1192,13 +1196,13 @@
     if (m) {
       box.appendChild(h('div', { class: 'my-rank' }, 'あなたは', h('b', null, m.rank + '位'), m.rank === 1 ? '優勝おめでとう' : 'おつかれさまでした'));
       box.appendChild(h('div', { class: 'my-money' }, J.money(m.money)));
-      if (m.result) box.appendChild(h('div', { class: 'my-break' }, U.facts(U.resultRows(m.result).concat([['最終資産', J.money(m.money), 'strong']]))));
+      if (m.result) box.appendChild(h('div', { class: 'my-break' }, U.facts(U.resultRows(m.result).concat([['最終資産', J.money(m.money), 'strong']])), m.result.appraised ? U.treasures(m.result.appraised) : null));
     } else box.appendChild(h('div', { class: 'my-rank' }, '結果発表'));
     var list = h('div', { class: 'rlist' });
     state.ranking.forEach(function (r) {
       list.appendChild(h('div', { class: 'rrow' + (r.id === myId ? ' me' : '') }, h('div', { class: 'rk' }, r.rank + '位'), h('span', { class: 'pcar' }, J.car(J.findPlayer(state, r.id) || r)), h('div', { class: 'rn' }, r.name, h('small', null, r.job + (r.finishOrder ? '・' + r.finishOrder + '着' : ''))), h('div', { class: 'rm' + (r.money < 0 ? ' minus' : '') }, J.money(r.money))));
     });
-    if (state.endReason && mine()) { var A = me && me.assets, rest = A && !m.goaled ? (A.house || 0) + (A.treasure || 0) + (A.stock || 0) : 0; if (rest || (A && A.debt)) box.insertBefore(h('div', { class: 'my-break' }, U.facts([rest ? ['現金にしていない家・株', U.yen(rest)] : null, A.debt ? ['約束手形', U.signed(-A.debt), 'down'] : null]), h('p', { class: 'note' }, '参考です。順位には入りません')), null); }
+    if (state.endReason && mine()) { var A = me && me.assets, rest = A && !m.goaled ? (A.house || 0) + (A.treasure || 0) + (A.stock || 0) : 0, un = A && !m.goaled && A.treasures ? A.treasures.filter(function (t) { return t.price == null; }).length : 0; if (rest || un || (A && A.debt)) box.insertBefore(h('div', { class: 'my-break' }, U.facts([rest ? ['現金にしていない家・株', U.yen(rest)] : null, un ? ['鑑定していないお宝', un + '個'] : null, A.debt ? ['約束手形', U.signed(-A.debt), 'down'] : null]), h('p', { class: 'note' }, '参考です。順位には入りません')), null); }
     box.appendChild(list);
     box.appendChild(h('div', { class: 'wait' }, '次のゲームは大画面から始まります'));
     box.hidden = false;
