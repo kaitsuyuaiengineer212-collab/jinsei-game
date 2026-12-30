@@ -88,6 +88,7 @@
     switch (state.stage) {
       case 'await_spin':
         if (purpose === 'job') return me ? 'ルーレットを回して職業を決めよう！' : who + 'の職業をルーレットで決めるよ！';
+        if (purpose === 'allowance') { var ap = findPlayer(state, state.pending.actorId) || p; return viewerId === ap.id ? 'お小遣いルーレットを回そう！' : ap.name + 'さんのお小遣いルーレット'; }
         if (purpose === 'appraisal') return me ? '不動産を査定しよう！' : who + 'の不動産査定';
         if (purpose === 'gamble') return me ? '運命のルーレットを回そう！' : who + 'の運命のルーレット！';
         return me ? 'あなたの番！' : who + 'の番！スマホで回してね';
@@ -95,6 +96,7 @@
       case 'moving': return who + 'が移動中…';
       case 'mini': return state.mini ? state.mini.title : '';
       case 'choice':
+        if (state.event && state.event.kind === 'career' && state.event.actorId && state.event.actorId !== p.id) return viewerId === state.event.actorId ? 'キャリアを見直そう' : (findPlayer(state, state.event.actorId) || p).name + 'さんがキャリアを見直しています';
         if (state.event && state.event.actorId && state.event.actorId !== p.id) { // 共同企画のおさそい
           var act = findPlayer(state, state.event.actorId);
           return viewerId && viewerId === state.event.actorId ? 'おさそいが届いています' : (act ? act.name : '相手') + 'さんの返事を待っています';

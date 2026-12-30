@@ -38,12 +38,13 @@ const freePort = () => new Promise((r) => { const s = net.createServer().listen(
     // 光っているスマホだけを、画面のボタンで操作して数手番進める
     const turn0 = await F('jgpv-host').evaluate(() => __jg.state.turnId);
     const moved = await until(async () => {
+      await F('jgpv-host').evaluate(() => { const b = document.querySelector('#miniNext'); if (b && b.offsetHeight) setTimeout(() => b.click()); }).catch(() => {}); // 第2版の競技は、大画面の「次へ」で進む
       for (const nm of ['jgpv-1', 'jgpv-2']) {
         await F(nm).evaluate(() => { const s = __jg.state, b = document.querySelector('#spinBtn'); if (s && s.stage === 'await_spin' && !b.disabled) return b.click(); const o = document.querySelector('#sheet:not([hidden]) .main:not(:disabled)') || document.querySelector('#sheet:not([hidden]) button:not(:disabled)'); if (o) o.click(); }).catch(() => {});
       }
       return (await F('jgpv-host').evaluate(() => __jg.state.turnId)) >= turn0 + 4;
     }, 40000);
-    ok(moved, 'スマホの画面のボタンだけで手番が進む'); await p.waitForTimeout(500); await shot('2-playing');
+    ok(moved, 'スマホの画面のボタンと、大画面の「次へ」だけで手番が進む'); await p.waitForTimeout(500); await shot('2-playing');
 
     const ids = (await players()).map((x) => x.id).join();
     await p.reload();

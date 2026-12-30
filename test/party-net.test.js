@@ -1,7 +1,7 @@
 'use strict';
 /* 110マス版の通信：部屋が重複しない・退出・古い部屋へ戻れない・入力の二重送信（手元のサーバーを自分で立てて止める） */
 const { spawn } = require('child_process'), assert = require('assert/strict'), crypto = require('crypto'), { io } = require('socket.io-client'), { open: openVault } = require('../src/game/stateVault.js');
-const PORT = 4300 + Math.floor(Math.random() * 500), URL = 'http://localhost:' + PORT, BOARD = 'kamakura-110-party-v1', hex = () => crypto.randomBytes(16).toString('hex'), wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const PORT = 4300 + Math.floor(Math.random() * 500), URL = 'http://localhost:' + PORT, BOARD = 'kamakura-110-party-' + (process.env.REV === '1' ? 'v1' : 'v2'), hex = () => crypto.randomBytes(16).toString('hex'), wait = (ms) => new Promise((r) => setTimeout(r, ms));
 let srv; const socks = [];
 const boot = async () => { srv = spawn(process.execPath, ['server.js'], { cwd: __dirname + '/..', env: { ...process.env, PORT, FAST: '1', JG_TEST: '1' }, stdio: ['ignore', 'pipe', 'inherit'] }); await new Promise((r) => srv.stdout.on('data', (b) => String(b).includes('起動') && r())); };
 const conn = () => new Promise((r) => { const s = io(URL, { transports: ['websocket'], reconnection: false }); socks.push(s); s.on('state', (x) => { s.st = x; }); s.on('me', (x) => { s.me = x; }); s.on('host:vault', (x) => { s.vault = x; }); s.on('room:ended', (x) => { s.ended = x; }); s.on('left', () => { s.left = true; }); s.on('connect', () => r(s)); });

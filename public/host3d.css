@@ -333,3 +333,21 @@ body.k3d .lobby.full .chips.many { gap: 0.6vh; } body.k3d .lobby.full .chips.man
   body.k3d .lobby:has(.chips.many) .lobby-right { width: 88vw; } body.k3d .lobby:not(.crowd) .chips.many { grid-template-columns: repeat(2, minmax(0, 1fr)); } body.k3d .lobby .chips.many .cn { white-space: normal; overflow-wrap: anywhere; line-height: 1.15; text-align: left; }
   body.k3d .lobby:has(.chips.many) .lobby-right > .muted { display: none; } body.k3d .lobby .limit { margin-bottom: 1.2vh; gap: 0.6vh; }
 }
+
+/* ===== 第2版：結果は画面のまん中（1920×1080で 幅約1000px・題42〜56px・本文30〜36px・金額54〜68px） ===== */
+.k3d-event.pop { inset: 0; width: auto; padding: 9vh 2vw 3vh; justify-content: center; background: rgba(32, 40, 34, 0.42); pointer-events: auto; z-index: 17; }
+.k3d-event.pop .event-card { width: min(52vw, 92.5vh); max-height: 100%; padding: 3.4vh 3vw 3.2vh; }
+.k3d-event.pop .ev-who { font-size: 2.7vh; }
+.k3d-event.pop .ev-icon { width: 10vh; height: 10vh; } .k3d-event.pop .ev-emoji { font-size: 8vh; }
+.k3d-event.pop .ev-title { font-size: 4.7vh; line-height: 1.3; font-weight: 800; margin: 0.8vh 0; text-wrap: balance; overflow-wrap: anywhere; }
+.k3d-event.pop .ev-text { font-size: 3vh; line-height: 1.55; text-wrap: balance; overflow-wrap: anywhere; }
+.k3d-event.pop .ev-delta { font-size: 6vh; line-height: 1.25; }
+.k3d-event.pop .ev-note, .k3d-event.pop .ev-late { font-size: 2.2vh; line-height: 1.55; } .k3d-event.pop .ev-prompt { font-size: 2.8vh; } .k3d-event.pop .ev-status { font-size: 2.3vh; }
+.k3d-event.pop .facts dt { font-size: 2.3vh; } .k3d-event.pop .facts dd { font-size: 2.6vh; } .k3d-event.pop .facts .strong dd { font-size: 3.4vh; }
+.k3d-event.pop .ev-btns { margin-top: 2vh; } .k3d-event.pop .ev-btns button.ghost { font-size: 2.4vh; min-height: max(44px, 5.6vh); padding: 0 4vh; } .k3d-event.pop .ev-next:disabled { opacity: 0.45; cursor: default; }
+.k3d-event.pop.brief .event-card { width: min(40vw, 70vh); }
+@media (max-aspect-ratio: 3/2) { .k3d-event.pop .event-card, .k3d-event.pop.brief .event-card { width: 78vw; } }
+@media (max-aspect-ratio: 1/1) { .k3d-event.pop .event-card, .k3d-event.pop.brief .event-card { width: 90vw; } }
+.mn-how { font-size: 2.8vh; font-weight: 700; line-height: 1.6; text-wrap: balance; }
+.mn-foot button.mn-next { font-size: 2.4vh; min-height: max(44px, 5.6vh); padding: 0 4vh; }
+.popped .hud-right-col { z-index: 18; } /* 画質・音・全画面・読み直しは、結果が出ている間も使える */

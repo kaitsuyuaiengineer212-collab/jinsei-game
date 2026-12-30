@@ -26,7 +26,7 @@
   window.__jg = { get state() { return state; }, get me() { return me; }, get myId() { return myId; }, wheel: wheel, get linked() { return linked; } };
 
   // 盤面の定義は、いまの部屋のものを読む（部屋が変わって盤面も変わったら読み直す）
-  var LIFE_BOARDS = ['kamakura-110-party-v1', 'kamakura-86-v4', 'kamakura-82-v3', 'kamakura-72-v2'], defKey = null;
+  var LIFE_BOARDS = ['kamakura-110-party-v2', 'kamakura-110-party-v1', 'kamakura-86-v4', 'kamakura-82-v3', 'kamakura-72-v2'], defKey = null;
   function loadDef() {
     var key = state.boardId + '@' + state.boardVersion;
     if (defKey === key) return;
@@ -189,7 +189,7 @@
     var p = mine();
     if (!greet || !linked || !p) return;
     greet = false;
-    var n = p.turnsUntil, my = state.phase === 'playing' && ((state.currentId === myId && state.stage !== 'moving' && state.stage !== 'spinning') || (state.event && state.event.actorId === myId && state.stage === 'choice'));
+    var n = p.turnsUntil, my = state.phase === 'playing' && ((state.currentId === myId && state.stage !== 'moving' && state.stage !== 'spinning') || (state.event && state.event.actorId === myId && (state.stage === 'choice' || allowing())));
     toast('おかえりなさい。' + (state.phase === 'over' ? '結果が出ています' : state.phase === 'lobby' ? 'もうすぐ始まります' : my ? 'あなたの番です' : p.goaled ? 'ゴール済みです' : n === 1 ? '次はあなたの番です' : n > 1 ? 'あと' + n + '人であなたの番です' : '続きから遊べます'));
   }
   // ページが閉じられても戻せるように、開いている画面と選びかけの内容を覚えておく
@@ -222,7 +222,10 @@
     J.revive(socket, function (alive) { join(joined, J.store.get('jg_name') || '', true, alive); });
   }
   function mine() { return state && J.findPlayer(state, myId); }
-  function canSpin() { return !!state && linked && state.phase === 'playing' && state.currentId === myId && state.stage === 'await_spin' && !state.hostAway; }
+  function rev2() { return !!(def && def.party && def.party.version >= 2); } // 新しい部屋の決まり
+  function allowing() { return !!state && state.stage === 'await_spin' && !!state.pending && state.pending.purpose === 'allowance'; } // お小遣いのルーレット。回すのは番の人とは限らない
+  function spinner() { return allowing() ? state.pending.actorId : state.currentId; }
+  function canSpin() { return !!state && linked && state.phase === 'playing' && spinner() === myId && state.stage === 'await_spin' && !state.hostAway; }
   function spin() {
     if (!canSpin()) return;
     J.Sfx.unlock();
@@ -314,6 +317,7 @@
     if (state.phase !== 'playing' || !cur) return '';
     if (state.stage === 'mini') return state.mini ? state.mini.title : '';
     if (state.hostAway && state.stage === 'await_spin') return '大画面の接続を待っています';
+    if (allowing()) return spinner() === myId ? '' : J.statusText(state, myId);
     if (myTurn) return state.stage === 'spinning' || state.stage === 'await_spin' ? '' : state.stage === 'moving' ? '移動しています' : state.event && state.event.actorId !== myId ? J.statusText(state, myId) : '';
     var who = cur.name + 'さん';
     if (!cur.connected) return who + 'はオフラインです';
@@ -340,7 +344,7 @@
     renderGuess();
     var can = canSpin(), gamble = can && state.pending.purpose === 'gamble', apr = can && state.pending.purpose === 'appraisal', add = state.mods && state.mods.moveAdd;
     $('#spinBtn').disabled = !can;
-    $('#spinBtn').textContent = gamble ? 'チャンスのルーレットを回す！' : apr ? '査定のルーレットを回す！' : 'ルーレットを回す！';
+    $('#spinBtn').textContent = can && allowing() ? 'お小遣いルーレットを回す！' : gamble ? 'チャンスのルーレットを回す！' : apr ? '査定のルーレットを回す！' : 'ルーレットを回す！';
     setText($('#hint'), can && add ? 'カードの効果で、出目に +' + add : ''); $('#hint').hidden = !(can && add);
     var uc = can ? usableCards().length : 0, hb = $('#nav [data-view=hand]');
     hb.classList.toggle('usable', uc > 0); hb.setAttribute('aria-label', '手札 ' + (me ? me.hand.length : 0) + '枚' + (uc ? '。いま使えるカードが' + uc + '枚あります' : ''));
@@ -437,7 +441,7 @@
   function renderSheet() {
     var ev = state && state.event;
     if (state && state.phase === 'playing' && state.stage === 'mini' && state.mini) { miniSheet(); return; }
-    var show = state && state.phase === 'playing' && ev && ev.actorId === myId && (state.stage === 'event' || state.stage === 'choice' || (state.stage === 'await_spin' && ['gamble', 'appraisal'].indexOf(state.pending.purpose) >= 0));
+    var show = state && state.phase === 'playing' && ev && ev.actorId === myId && (state.stage === 'event' || state.stage === 'choice' || (state.stage === 'await_spin' && ['gamble', 'appraisal', 'allowance'].indexOf(state.pending.purpose) >= 0));
     if (!show) { hideSheet(); return; }
     var ready = me && me.eventId === ev.id;
     if (!ready && linked && sheetKey !== 'wait' + ev.id) { // 本人だけの情報は少し後に届く。そろってから出す
@@ -456,14 +460,14 @@
     clearTimeout(sendTimer);
     if (sel.id !== ev.id) sel = { id: ev.id, key: null };
     var sh = $('#sheet');
-    if (!ev.detail || ['design', 'condo', 'villa'].indexOf(ev.detail.step) < 0) dropPreview();
+    if (!ev.detail || ['design', 'condo', 'villa', 'home'].indexOf(ev.detail.step) < 0) dropPreview();
     var keepView = preview && preview.el;
     J.clear(sh);
     sh.className = 'sheet' + (sheetOpen ? ' in' : '') + ' ' + ev.tone;
     var body = h('div', { class: 'sh-scroll' }), foot = h('div', { class: 'sh-btns' }), c = { ev: ev, priv: priv, secret: secret, body: body, foot: foot, keepView: keepView, gc: gc };
     var title = h('h2', { class: 'sh-title', id: 'shTitle' }, ev.title);
     body.appendChild(title);
-    (state.stage === 'choice' ? choiceSheet : state.stage === 'await_spin' ? (ev.kind === 'appraisal' ? appraisalSheet : gambleSheet) : resultSheet)(c, title);
+    (state.stage === 'choice' ? choiceSheet : state.stage === 'await_spin' ? (ev.kind === 'appraisal' ? appraisalSheet : ev.kind === 'allowanceSpin' ? allowanceSheet : gambleSheet) : resultSheet)(c, title);
     sh.appendChild(body); sh.appendChild(foot);
     if (!(state.stage === 'event' && ev.autoMs)) sh.appendChild(peekRow());
     showSheet(!same);
@@ -520,7 +524,15 @@
       add(body, ev.delta ? big('', U.signed(ev.delta), ev.delta > 0 ? 'plus' : 'minus') : null, para(ev.text), para(ev.kind === 'pay' && ev.note.indexOf('／') < 0 ? '' : ev.note, 'sh-note'));
     }
     if (ev.autoMs && ['jobDone', 'houseDone', 'estateDone', 'goal'].indexOf(ev.kind) >= 0) { foot.appendChild(h('p', { class: 'sh-look' }, '大画面をご覧ください')); return; }
-    foot.appendChild(op(ev.kind === 'talk' ? '次の人へ' : 'OK', 'main', function () { return send('player:ack', { eventId: ev.id }); }, 'okBtn'));
+    var early = ev.openAt ? P.left(ev.openAt) : 0, ok = op(ev.kind === 'talk' ? '次の人へ' : 'OK', 'main', function () { return send('player:ack', { eventId: ev.id }); }, 'okBtn', early > 0);
+    if (early > 0) setTimeout(function () { if (document.contains(ok) && linked) ok.disabled = false; }, early + 60); // 大画面で読む時間をとってから押せる
+    foot.appendChild(ok);
+  }
+  // お小遣い：移動の出目とは別に、もう一度だけ回す
+  function allowanceSheet(c) {
+    var per = c.ev.detail.per;
+    add(c.body, big('出目 × ' + U.yen(per), U.yen(per) + '〜' + U.yen(per * 10), 'plus'), para('車は動きません。出た数の分だけ、お小遣いがもらえます', 'sh-note'));
+    c.foot.appendChild(op('お小遣いルーレットを回す', 'main spin-op', function () { spin(); return true; }, 'allowBtn'));
   }
   // ゴール：物件ごとの査定。結果の表を見てから、本人が回す
   function appraisalSheet(c, title) {
@@ -617,7 +629,33 @@
     c.foot.appendChild(op(o ? U.yen(o.cost) + ' で加入する' : '保険を選んでください', 'main', function () { return choose(o.key, ev); }, 'confirmBtn', !o || o.disabled));
     c.foot.appendChild(op('加入しない', 'alt', function () { return choose('no', ev); }));
   }
+  // 株数を選んで、買う・売る・見送るのどれか1つ。金額はサーバーがもう一度計算する
+  function tradeSheet(c, ev) {
+    var d = ev.detail, a = (me && me.assets) || { shares: 0, stock: 0 }, cash = mine().money, by = {}, body = c.body;
+    c.priv.forEach(function (o) { by[o.key] = o; });
+    if (!by.buy) return;
+    var s = (sel.key || '').split(':'), act = by[s[0]] && !by[s[0]].disabled ? s[0] : by.buy.disabled ? 'sell' : 'buy', max = by[act].max, n = Math.max(1, Math.min(max, Number(s[1]) || 1)), buy = act === 'buy';
+    sel.key = act + ':' + n;
+    add(body, h('div', { class: 'price' }, h('div', null, h('span', null, '今の株価'), h('b', null, U.yen(d.price)), d.last ? U.move(d.last.delta) : null), U.spark(d.history, 130, 52)),
+      h('div', { class: 'cmp' }, U.facts([['現金', U.yen(cash)], ['持ち株', a.shares + '株']])),
+      h('div', { class: 'seg', role: 'group', 'aria-label': '取引の種類' }, ['buy', 'sell'].map(function (k) { var o = by[k]; return h('button', { type: 'button', 'aria-pressed': String(k === act && !o.disabled), disabled: o.disabled || !linked, dataset: { act: k }, onclick: function () { sel.key = k + ':1'; redraw(); } }, o.label, o.disabled ? h('small', null, o.reason) : h('small', null, o.max + '株まで')); })));
+    var num = h('b', { role: 'status', id: 'stNum' }), tot = h('dd'), left = h('dd'), own = h('dd'), minus, plus, top, go;
+    var paint = function () {
+      sel.key = act + ':' + n; var t = n * d.price;
+      setText(num, n + '株'); setText(tot, U.yen(t)); setText(left, U.yen(buy ? cash - t : cash + t)); setText(own, (buy ? a.shares + n : a.shares - n) + '株');
+      minus.disabled = !linked || n <= 1; plus.disabled = top.disabled = !linked || n >= max; setText(go, n + '株を ' + U.yen(t) + ' で' + (buy ? '買う' : '売る'));
+    };
+    var to = function (f) { return function () { n = Math.max(1, Math.min(max, f())); paint(); saveUi(); }; };
+    minus = h('button', { type: 'button', id: 'stMinus', 'aria-label': '1株減らす', onclick: to(function () { return n - 1; }) }, I.svg('minus'));
+    plus = h('button', { type: 'button', id: 'stPlus', 'aria-label': '1株増やす', onclick: to(function () { return n + 1; }) }, I.svg('plus'));
+    top = h('button', { type: 'button', id: 'stMax', class: 'st-max', onclick: to(function () { return max; }) }, 'MAX');
+    go = op('', 'main', function () { return choose(act + ':' + n, ev); }, 'confirmBtn');
+    add(body, h('div', { class: 'mn-step st' }, minus, num, plus, top), h('div', { class: 'cmp' }, h('dl', { class: 'facts' }, h('div', { class: 'strong' }, h('dt', null, buy ? '購入の総額' : '売却の総額'), tot), h('div', null, h('dt', null, '取引後の現金'), left), h('div', null, h('dt', null, '取引後の持ち株'), own))), para(U.LATE, 'sh-note'));
+    c.foot.appendChild(go); paint();
+    ev.options.forEach(function (o) { c.foot.appendChild(op(o.label, 'alt', function () { return choose(o.key, ev); }, 'stSkip')); });
+  }
   function stockSheet(c, ev) {
+    if (ev.detail.byCash) return tradeSheet(c, ev);
     var d = ev.detail, a = (me && me.assets) || { shares: 0, stock: 0 };
     add(c.body, h('div', { class: 'price' }, h('div', null, h('span', null, '今の株価'), h('b', null, U.yen(d.price)), d.last ? U.move(d.last.delta) : null), U.spark(d.history, 130, 52)),
       h('div', { class: 'cmp' }, U.facts([['持ち株', a.shares + '株（' + U.yen(a.stock) + '）'], ['現金', U.yen(mine().money)]])),
@@ -673,6 +711,7 @@
       ev.options.forEach(function (o) {
         if (o.key === 'skip' || o.key === 'back') return skip(o);
         var p = c.priv.filter(function (x) { return x.key === o.key; })[0], use = p || o, q = use.quote;
+        if (d.step === 'homes') { body.appendChild(pickRow({ key: o.key, icon: 'villa', title: o.label, text: o.grade + '・査定 ' + U.yen(q.low) + '〜' + U.yen(q.high), why: o.disabled ? o.reason : '', right: U.yen(q.price), disabled: o.disabled || !linked, go: function () { return choose(o.key, ev); } })); return; }
         body.appendChild(pickRow({ key: use.key, card: !!p, icon: { 'k:condo': 'condo', 'v:coast': 'villa', 'v:hill': 'villa' }[use.key] || 'house', title: use.label, text: (q ? (ev.kind === 'villa' ? use.text + '・' : '') + 'ゴールの査定 ' + U.yen(q.low) + '〜' + U.yen(q.high) : use.text) + (use.left ? '・あと' + use.left + '棟' : ''), why: use.disabled ? use.reason : '', disabled: use.disabled || !linked, go: function () { return choose(use.key, ev); } }));
       });
       return;
@@ -685,7 +724,7 @@
     }
     if (d.step === 'design' && def) colorPick(body, d, ev);
     if (d.units) body.appendChild(h('div', { class: 'sws two', role: 'group', 'aria-label': '建物' }, d.units.map(function (u) { return h('button', { type: 'button', class: 'sw op', 'aria-pressed': String(u.id === d.unit), disabled: !u.free || !linked, dataset: { unit: u.id }, onclick: function () { choose('u:' + u.id, ev); } }, u.name + (u.free ? '' : '（売り切れ）')); })));
-    if (d.step !== 'design') body.appendChild(para(d.place + '・' + d.note + (d.step === 'condo' ? '。空いている部屋は残り' + d.left + '戸' : ''), 'sh-note'));
+    if (d.step !== 'design') body.appendChild(para(d.place + '・' + (d.grade ? d.grade + '・' : '') + d.note + (d.step === 'condo' ? '。空いている部屋は残り' + d.left + '戸' : ''), 'sh-note'));
     body.appendChild(h('div', { class: 'cmp' }, U.facts(U.termRows(q).slice(2))));
     foot.appendChild(priceLine(q));
     if (def && def.party) body.appendChild(para(U.LATE, 'sh-note'));
@@ -763,7 +802,7 @@
   }
 
   // ---------- 対戦・全員参加・乾杯（110マス版）：1画面に1つの操作だけを出す ----------
-  var sw = null, draft = {}, misses = { id: null, seen: 0, mine: 0 };
+  var sw = null, tap = null, draft = {}, misses = { id: null, seen: 0, mine: 0 };
   function miniSend(k, v, q) {
     var m = state.mini, d = { id: m.id, round: m.round, k: k };
     if (v !== undefined) d.v = v;
@@ -772,7 +811,7 @@
   }
   function mbtn(label, cls, k, v, id) { return op(label, cls, function () { return miniSend(k, v); }, id); }
   // 受付中につながり直した人は、最初の回なら入れる
-  function canEnter(m) { return m.kind === 'group' && !m.reversal && m.round === 1 && m.phase === 'play' && m.ids.indexOf(myId) < 0 && !m.tables && ['highcard', 'poker', 'draw'].indexOf(m.game) < 0; }
+  function canEnter(m) { return m.kind === 'group' && !m.reversal && m.round === 1 && m.phase === 'play' && m.ids.indexOf(myId) < 0 && !(me && me.mini && me.mini.passed) && !m.tables && ['highcard', 'poker', 'draw'].indexOf(m.game) < 0; }
   function miniMode() {
     var m = state.mini, x = me && me.mini, by = m.by === myId;
     if (m.phase === 'result' || m.phase === 'reveal') return m.ids.indexOf(myId) >= 0 || (by && m.kind === 'duel') ? m.phase : null;
@@ -780,6 +819,7 @@
     if (m.phase === 'pick') return by ? 'pick' : null;
     if (m.phase === 'invite') return x.invited ? (x.answer == null ? 'invite' : 'sent') : by ? 'asking' : null;
     if (m.phase === 'talk') return by ? 'talk' : null;
+    if (m.phase === 'intro') return m.ids.indexOf(myId) >= 0 || m.drawer === myId ? 'intro' : null;
     if (m.drawer === myId) return 'drawer';
     if (x.inn) return x.sent ? 'sent' : 'play';
     return canEnter(m) ? 'play' : null;
@@ -792,7 +832,8 @@
     if (!mode) { hideSheet(); return; }
     if (mode === 'wait') return; // 本人向けの分が届くのを待つ（同時に届く）
     var running = !!(sw && sw.id === m.id && sw.round === m.round) || !!(x && x.running);
-    var key = ['mini' + m.id, m.phase, m.round, mode, linked, x && x.q, running, misses.mine, m.warn, mode === 'pick' ? x.cands.join() : '', mode === 'drawer' ? m.alive.join() : '', m.to, x && x.card ? x.card.join() : '', x && x.cands ? x.cands.join() : ''].join('|');
+    var tapping = tap && tap.id === m.id && tap.round === m.round ? (tap.done ? 'done' : 'run') : '';
+    var key = ['mini' + m.id, m.phase, m.round, mode, linked, x && x.q, running, tapping, x && x.dice ? x.dice.join() : '', misses.mine, m.warn, mode === 'pick' ? x.cands.join() : '', mode === 'drawer' ? m.alive.join() : '', m.to, x && x.card ? x.card.join() : '', x && x.cands ? x.cands.join() : ''].join('|');
     if (key === sheetKey) { setText($('#miniDone') || {}, countText(m)); return; }
     var same = sheetKey && sheetKey.split('|')[0] === 'mini' + m.id, screen = same && sheetKey.split('|').slice(1, 4).join() === [m.phase, m.round, mode].join(), keepTop = screen ? ($('#sheet .sh-scroll') || {}).scrollTop : 0, typing = document.activeElement && document.activeElement.id === 'miniText';
     sheetKey = key; clearTimeout(sendTimer); clearTimeout(waitTimer2); dropPreview();
@@ -800,7 +841,7 @@
     var sh = $('#sheet'), body = h('div', { class: 'sh-scroll mini' }), foot = h('div', { class: 'sh-btns' });
     J.clear(sh); sh.className = 'sheet' + (sheetOpen ? ' in' : '') + ' neutral';
     add(body, h('div', { class: 'mn-top' }, h('span', { class: 'mn-kind' }, P.kindText(m)), P.clockEl(m.endsAt)), h('h2', { class: 'sh-title', id: 'shTitle' }, m.title));
-    MINI[mode]({ m: m, x: x, body: body, foot: foot, running: running });
+    MINI[mode]({ m: m, x: x, body: body, foot: foot, running: running || !!tapping, tapping: tapping });
     if (m.warn && ['result', 'reveal', 'sent'].indexOf(mode) < 0) body.insertBefore(h('p', { class: 'mn-warn' }, m.warn), body.children[2] || null);
     sh.appendChild(body); sh.appendChild(foot);
     if (mode !== 'result' && mode !== 'reveal') sh.appendChild(peekRow());
@@ -810,11 +851,16 @@
     if (lastSound !== m.id) { if (!first && mode !== 'result') J.Sfx.pop(); lastSound = m.id; }
     if (mode === 'result' && lastSound !== m.id + 'r') { if (!first) J.Sfx.forTone(P.payOf(m, myId) > 0 ? 'good' : P.payOf(m, myId) < 0 ? 'bad' : 'neutral'); lastSound = m.id + 'r'; }
   }
-  function countText(m) { return m.phase === 'invite' ? '' : m.done + '／' + m.need + '人が回答ずみ'; }
+  function countText(m) { return m.phase === 'invite' ? '' : m.done + '／' + m.need + (m.input === 'roll' ? '人が振りました' : m.input === 'tap' ? '人が終わりました' : '人が回答ずみ'); }
   function personRow(id, o) { var p = P.person(state, id); return pickRow(Object.assign({ key: id, title: p.name, text: U.yen(p.money) + (p.job ? '・' + p.job.name : '') }, o)); }
   // 対面の結果などで、だれが相手かを1行で
   function rivals(m) { return m.kind === 'group' || m.kind.indexOf('toast') === 0 ? null : para('相手：' + P.names(state, m.ids.filter(function (id) { return id !== myId; })), 'sh-text mid'); }
   var MINI = {
+    intro: function (c) { // 第2版：遊び方を読んで、大画面の「次へ」で始まる
+      var m = c.m;
+      add(c.body, para(m.how, 'sh-text'), P.topicView(m), rivals(m), m.drawer === myId ? para('あなたが絵を描きます', 'sh-text mid') : null, para('大画面の「次へ」で始まります', 'sh-auto'));
+      if (c.x.inn) add(c.foot, mbtn('パス', 'alt', 'pass'));
+    },
     pick: function (c) {
       var m = c.m, x = c.x, l = (sel.key || '').split(',').filter(function (id) { return x.cands.indexOf(id) >= 0; }), two = x.max > 1;
       add(c.body, para(m.how, 'sh-note'), para(P.prizeText(m) + '。所持金より多くは払いません', 'sh-note'), h('h3', { class: 'sub' }, two ? '相手を選ぶ（2人まで）' : '相手を選ぶ'));
@@ -844,8 +890,8 @@
     },
     sent: function (c) {
       var m = c.m;
-      add(c.body, h('div', { class: 'mn-ok' }, h('i', null, I.svg('check')), h('b', null, m.phase === 'invite' ? '返事をしました' : '出しました')), c.x.card ? h('div', { class: 'mn-one' }, P.deck(c.x.card)) : null,
-        h('p', { class: 'sh-text mid', id: 'miniDone' }, countText(m)), para('そろうと、大画面に結果が出ます', 'sh-auto'));
+      add(c.body, h('div', { class: 'mn-ok' }, h('i', null, I.svg('check')), h('b', null, m.phase === 'invite' ? '返事をしました' : c.x.dice ? '合計 ' + (c.x.dice[0] + c.x.dice[1]) : m.input === 'tap' && m.phase === 'play' ? c.x.value + '回！' : '出しました')), c.x.dice ? h('div', { class: 'mn-one' }, P.dice(c.x.dice, 'in')) : null, c.x.card ? h('div', { class: 'mn-one' }, P.deck(c.x.card)) : null,
+        h('p', { class: 'sh-text mid', id: 'miniDone' }, countText(m)), para(m.free && m.kind.indexOf('toast') === 0 ? '大画面の「次へ」で先へ進みます' : m.input === 'fight' && m.free ? '全員の選択がそろったら勝負します' : 'そろうと、大画面に結果が出ます', 'sh-auto'));
     },
     reveal: function (c) { add(c.body, h('div', { class: 'mn-rv' }, P.reveal(state, c.m, myId)), c.m.warn ? h('p', { class: 'sh-text mid' }, c.m.warn) : null); },
     result: function (c) {
@@ -895,6 +941,26 @@
       }
       add(c.body, h('p', { class: 'sh-text mid' }, '10秒だと思ったら押す'), b);
     },
+    roll: function (c) { add(c.body, h('div', { class: 'mn-one' }, P.dice(null))); add(c.foot, mbtn('サイコロを振る', 'main', 'roll', undefined, 'rollBtn')); },
+    // 5秒連打。数えるのも計るのも画面の外側の変数なので、途中で通信が切れて画面を作り直しても続きから数える
+    tap: function (c) {
+      var m = c.m, mine = tap && tap.id === m.id && tap.round === m.round ? tap : null;
+      if (!mine) {
+        add(c.body, para('5秒たつと、自動で終わります', 'sh-note'));
+        add(c.foot, op('スタート', 'main', function () {
+          if (!miniSend('start')) return false;
+          var t = tap = { id: m.id, round: m.round, n: 0, done: false };
+          setTimeout(function () { t.done = true; if (tap === t && state && state.stage === 'mini') redraw(); }, 5000); setTimeout(redraw, 0); return true;
+        }, 'tapStart')); return;
+      }
+      if (mine.done) { // 送れていなければ、つながったときにここをもう一度通る
+        add(c.body, h('p', { class: 'mn-head' }, mine.n + '回！')); add(c.foot, op('結果を送る', 'main', function () { return miniSend('stop', mine.n); }, 'tapSend'));
+        if (linked) setTimeout(function () { if (tap === mine) miniSend('stop', mine.n); }, 0); return;
+      }
+      var b = h('button', { type: 'button', class: 'op mn-stop mn-tap', id: 'tapBtn', 'aria-label': '連打する' }, String(mine.n)), hit = function () { if (!mine.done) b.textContent = String(++mine.n); };
+      b.addEventListener('pointerdown', function (e) { e.preventDefault(); hit(); }); b.addEventListener('keydown', function (e) { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) { e.preventDefault(); hit(); } });
+      add(c.body, h('p', { class: 'sh-text mid' }, '連打！'), b);
+    },
     atodashi: function (c) {
       var x = c.x; if (!x.quiz) return;
       add(c.body, h('div', { class: 'mn-quiz' }, h('span', null, (x.q + 1) + '／' + x.of + '問目'), P.hand(x.quiz[0]), h('b', { class: 'q-' + x.quiz[1] }, { win: '勝つ手を出す', lose: '負ける手を出す', draw: 'あいこにする' }[x.quiz[1]])), three(function (k) { return miniSend('v', k, x.q); }));
@@ -902,7 +968,7 @@
     open: function (c) { add(c.body, h('div', { class: 'mn-one' }, P.deck(null))); add(c.foot, mbtn('カードをめくる', 'main', 'open')); },
     fight: function (c) {
       add(c.body, h('h3', { class: 'sub' }, 'ほかの人のカード（あなたのカードは見えません）'), h('div', { class: 'pu-cards' }, c.x.cards.map(function (q) { return h('div', null, P.deck(q.card), P.who(state, q.id)); })));
-      add(c.foot, mbtn('勝負する', 'main', 'v', 'fight'), mbtn('降りる', 'alt', 'v', 'fold'));
+      add(c.foot, mbtn('勝負する', 'main', 'v', 'fight'), c.m.free ? op(c.x.canSwap ? 'カードを変更する' : 'カードの変更は使いました', 'alt', function () { return miniSend('v', 'swap'); }, 'swapBtn', !c.x.canSwap) : mbtn('降りる', 'alt', 'v', 'fold'));
     },
     updown: function (c) {
       add(c.body, h('div', { class: 'mn-one' }, P.deck(c.m.card)), h('p', { class: 'sh-text mid' }, '次のカードは、これより上？ 下？（' + (c.m.redo ? '決着の1回' : c.m.round + '／3回目') + '）'), pair([['up', '上'], ['down', '下']].map(function (o) { return { key: o[0], title: o[1], go: function () { return miniSend('v', o[0]); } }; })));
@@ -968,7 +1034,7 @@
   function seatOut(msg) {
     clearTimeout(retryTimer); clearTimeout(quietTimer);
     leaving = null; $('#leaveBox').hidden = true;
-    joined = null; linked = false; state = null; me = null; lastNote = null; sw = null; wasOff = false; dropMap();
+    joined = null; linked = false; state = null; me = null; lastNote = null; sw = null; tap = null; wasOff = false; dropMap();
     J.store.del('jg_joined'); J.store.del('jg_ui'); J.store.del('jg_turn');
     try { history.replaceState(null, '', location.pathname); } catch (e) { /* noop */ }
     urlRoom = ''; $('#roomInput').value = ''; showScreen('join'); askRoom(); syncInert(); showError(msg); connView();

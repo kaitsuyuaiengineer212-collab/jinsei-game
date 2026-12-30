@@ -222,6 +222,7 @@ class AssetGame extends LifeGame {
     if (!this.once(p, t)) return;
     const S = this.def.assets.stock;
     if (t.event.update) this.moveMarket(p, t);
+    if (S.limit === 'cash') return this.askTrade(p, t, f);
     const price = this.market.price, n = p.stock.shares, canBuy = n < S.maxShares && p.money >= price;
     if (!canBuy && !n) { f.msg = `株価は ${this.cur.fmt(price)}。所持金が足りず見送りました`; this.note(p, 'info', '株は見送り', `株価 ${this.cur.fmt(price)} に所持金が足りませんでした`); if (this.onTrade) this.onTrade(p, t, 'poor'); return; }
     const priv = [
@@ -234,9 +235,47 @@ class AssetGame extends LifeGame {
     }, { price });
     return 'wait';
   }
+  // 所持金で買えるだけ買える盤面：株数を選んで、買う・売る・見送るのどれか1つを1回だけ
+  maxBuy(p) { return Math.floor(Math.max(0, p.money) / this.market.price); } // いま持っている株の数は関係ない
+  askTrade(p, t, f) {
+    const S = this.def.assets.stock, price = this.market.price, n = p.stock.shares, max = this.maxBuy(p);
+    if (!max && !n) { f.msg = `株価は ${this.cur.fmt(price)}。所持金が足りず見送りました`; this.note(p, 'info', '株は見送り', `株価 ${this.cur.fmt(price)} に所持金が足りませんでした`); if (this.onTrade) this.onTrade(p, t, 'poor'); return; }
+    this.ask(p, 'stock', {
+      event: { kind: 'stock', title: S.name, text: '買う・売る・見送るを1回だけ選べます', options: [{ key: 'no', label: '見送る' }], detail: { price, history: this.market.history, last: null, byCash: true } },
+      priv: [{ key: 'buy', label: '買う', max, disabled: !max, reason: max ? '' : '所持金が足りません' }, { key: 'sell', label: '売る', max: n, disabled: !n, reason: n ? '' : '株を持っていません' }], def: 'no', ms: MS.trade
+    }, { price, byCash: true });
+    return 'wait';
+  }
+  tradeOf(key) { const m = /^(buy|sell):([1-9]\d{0,8})$/.exec(key), n = m && Number(m[2]); return m && Number.isSafeInteger(n) ? { act: m[1], n } : null; }
+  amountKey(key) { return !!this.prompt && this.prompt.name === 'stock' && !!this.prompt.data.byCash && !!this.tradeOf(key); }
+  choose(pid, isHost, key, eventId) { // 株の注文は、どの画面で決めたものかが分からなければ受け取らない
+    if (this.prompt && this.prompt.name === 'stock' && this.prompt.data.byCash && eventId == null) return false;
+    return super.choose(pid, isHost, key, eventId);
+  }
+  trade(p, key) {
+    const o = this.tradeOf(key), price = this.market.price, k = p.stock;
+    if (!o || o.n > (o.act === 'buy' ? this.maxBuy(p) : k.shares)) return false; // 買い越し・売り越し・株数なしは受け取らない
+    const total = o.n * price;
+    if (!Number.isSafeInteger(total) || !this.tx(p, o.act === 'buy' ? -total : total, 'trade:' + this.spot(p))) return false;
+    if (o.act === 'buy') { k.shares += o.n; k.cost += total; this.flow.sum -= total; } else {
+      const base = o.n === k.shares ? k.cost : Math.round(k.cost * o.n / k.shares); // 取得額は株数の割合で減らす。全部売れば 0
+      k.shares -= o.n; k.cost -= base; k.realized += total - base; this.flow.sum += total;
+    }
+    k.trades += 1;
+    this.note(p, 'stock', `株を${o.n}株${o.act === 'buy' ? '買った' : '売った'}`, `${this.cur.signed(o.act === 'buy' ? -total : total)} ／ 持ち株 ${k.shares}株`, o.act === 'buy' ? -total : total);
+    return true;
+  }
   on_stock(p, key, d) {
     const f = this.flow, S = this.def.assets.stock, price = this.market.price, k = p.stock;
     if (price !== d.price) return false;
+    if (d.byCash) {
+      if (key !== 'no' && !this.trade(p, key)) return false;
+      if (this.onTrade) this.onTrade(p, this.tile(p.tileId), key);
+      f.msg = `株価は ${this.cur.fmt(price)}`;
+      this.log(`${p.name}さんが株の取引を終えた`);
+      this.runFlow();
+      return;
+    }
     if (key === 'buy') {
       if (k.shares >= S.maxShares || p.money < price) return false; // 借り入れでは買えない
       this.tx(p, -price, 'trade:' + this.spot(p));

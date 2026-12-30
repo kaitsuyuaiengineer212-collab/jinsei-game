@@ -30,6 +30,9 @@ const ok = (c, m) => { if (c) pass++; else fail++; console.log((c ? '  ✔ ' : '
   const hostPage = async (query, opt) => {
     const ctx = await browser.newContext(Object.assign({ viewport: { width: 1920, height: 1080 } }, opt)), p = await ctx.newPage();
     watch(p, 'host' + query);
+    // 進行役：110マス版の第2版は、競技を時間では進めず、大画面の「次へ」で進める
+    p.on('dialog', (d) => d.accept());
+    await p.addInitScript(() => setInterval(() => { const b = document.querySelector('#miniNext'); if (b && b.offsetHeight) b.click(); }, 250));
     await p.goto(BASE + '/host3d' + query);
     await p.waitForFunction(() => window.__jg && window.__jg.state, null, { timeout: 20000 });
     return p;

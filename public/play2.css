@@ -353,3 +353,14 @@ body.nolink .op { opacity: 0.45; }
 .mp-age { margin: 14px 4px 2px; font-size: 14px; font-weight: 800; color: var(--g); } .mp-age small { margin-left: 8px; font-size: 12.5px; font-weight: 700; color: var(--ink-2); }
 @media (max-width: 350px) { .mn-num:not(.six) { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
 .play2 .sheet .pair .vs { align-items: center; justify-content: center; min-height: 92px; } .pair .vs > b { font-size: 20px; text-align: center; }
+
+/* ===== 第2版：株の数量 ===== */
+.seg { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 10px 0; } .play2 .sheet .seg button { min-height: 52px; padding: 6px 8px; font-size: 17px; background: #fff; color: var(--ink); border: 1.5px solid var(--line-2, #cfc6b2); box-shadow: none; } .play2 .sheet .seg button[aria-pressed="true"] { background: var(--g); border-color: var(--g); color: #fff; } .seg small { display: block; font-size: 12px; font-weight: 700; }
+.mn-step.st { grid-template-columns: 56px 1fr 56px 68px; gap: 8px; margin: 10px 0; } .mn-step.st b { font-size: 30px; white-space: nowrap; } .play2 .sheet .mn-step.st button { height: 56px; padding: 14px; } .play2 .sheet .mn-step.st .st-max { padding: 0; font-size: 16px; font-weight: 800; }
+/* サイコロと5秒連打（110マス版の第2版） */
+.mn-one .pu-dice { font-size: 26px; } .pu-dice.in svg { animation: dice-in 0.45s ease-out; } .pu-dice.in svg + svg { animation-duration: 0.6s; }
+@keyframes dice-in { from { transform: rotate(-200deg) scale(0.6); } to { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .pu-dice.in svg { animation: none; } }
+.play2 .sheet .mn-tap { width: min(72vw, 270px); padding: 0; font-size: 64px; font-variant-numeric: tabular-nums; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; } .play2 .sheet .mn-tap:active { transform: scale(0.97); }
+@media (max-height: 640px) { .play2 .sheet .mn-tap { width: 190px; } } @media (max-height: 440px) { .play2 .sheet .mn-tap { width: 150px; font-size: 48px; } }
+.play2 .pu-list > .me { width: auto; min-height: 0; gap: 0.6em; padding: 0.25em 0.7em; } /* 自分の行だけ高くならないように（.play2 .me は上の所持金の欄のための指定） */

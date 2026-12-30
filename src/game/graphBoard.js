@@ -33,7 +33,9 @@ function validateLife(def, E) {
   for (const id of C.passGrantTiles || []) if (!ids.has(id)) E(`カード配布マス ${id} が存在しない`);
   const K = def.career || {};
   if (!Array.isArray(K.stages) || K.stages.length !== 4) E('キャリア段階が4つではない');
-  for (const k of ['promotion', 'license', 'training', 'jobChange', 'startup', 'sideJob', 'independent']) if (!K[k]) E(`career.${k} がない`);
+  const old = ['jobChange', 'startup', 'sideJob', 'independent'], rev2 = isRev2(def);
+  for (const k of ['promotion', 'license', 'training'].concat(rev2 ? [] : old)) if (!K[k]) E(`career.${k} がない`);
+  if (rev2 && ((K.choices || []).join() !== 'keep,promotion,license,training' || old.some((k) => K[k]))) E('キャリア見直しの選択肢が4つ（続ける・昇進・資格・研修）ではない');
   const H = def.housing || {};
   uniq(H.regions, 3, '住宅の地域'); uniq(H.grades, 3, '住宅の等級'); uniq(H.wallColors, 4, '外壁色'); uniq(H.roofColors, 4, '屋根色');
   for (const r of H.regions || []) for (const g of H.grades || []) {
@@ -59,7 +61,9 @@ function validateAssets(def, E) {
   if (!ins.size || ins.size !== I.types.length || !(isInt(I.hitMax) && I.hitMax >= 1 && I.hitMax <= 9)) E('保険の定義が不正');
   for (const x of ins.values()) if (!x.name || !x.event || !pos(x.premium) || !pos(x.loss) || !pos(x.cover) || x.cover > x.loss) E(`保険 ${x.id}: 金額が不正`);
   const S = A.stock || {};
-  if (!S.name || ![S.start, S.min, S.max, S.maxShares].every(pos) || S.min > S.start || S.start > S.max) E('株の定義が不正');
+  if (!S.name || ![S.start, S.min, S.max].every(pos) || S.min > S.start || S.start > S.max) E('株の定義が不正');
+  // 買える数：第2版は所持金だけで決まる（上限の数字を持たない）。それまでの盤面は合計の上限がある
+  if (isRev2(def) ? S.limit !== 'cash' || S.maxShares !== undefined : !pos(S.maxShares)) E('株を買える数の決め方が不正');
   if (!Array.isArray(S.moves) || !S.moves.length || !S.moves.every((m, i) => Array.isArray(m) && isInt(m[0]) && isInt(m[1]) && (!i || m[0] > S.moves[i - 1][0])) || S.moves[S.moves.length - 1][0] !== 10) E('株価の動きの表が1〜10を満たしていない');
   const N = A.note || {};
   if (![N.principal, N.face, N.keepCash].every(pos) || N.face < N.principal) E('約束手形の定義が不正');
@@ -85,10 +89,12 @@ function validateEstate(def, E) {
   }
   if (new Set(L.map((x) => x.id)).size !== L.length) E('物件IDが重複');
   for (const x of L) {
-    if (!x.id || !x.name || !x.place || !['primary', 'villa'].includes(x.slot) || !(A.types || []).includes(x.type) || ![x.purchase, x.base, x.maintenance, x.units].every(pos)) E(`物件 ${x.id}: 項目が不正`);
+    if (!x.id || !x.name || !x.place || !['primary', 'villa'].includes(x.slot) || !(A.types || []).includes(x.type) || !(x.homes ? [x.units] : [x.purchase, x.base, x.maintenance, x.units]).every(pos)) E(`物件 ${x.id}: 項目が不正`);
+    if (x.homes && (x.homes.length !== x.units || x.homes.some((h, i) => h.id !== x.id + '-' + i || !h.name || !h.grade || ![h.purchase, h.base, h.maintenance].every(pos)))) E(`物件 ${x.id}: 1棟ごとの定義が不正`);
     if ((def.housing.regions || []).some((r) => r.id === x.id)) E(`物件 ${x.id}: 住宅地域のIDと重複`);
   }
   for (const sl of ['primary', 'villa']) if (!L.some((x) => x.slot === sl)) E(`${sl} の物件がない`);
+  if (isRev2(def) && L.filter((x) => x.slot === 'villa').some((x) => !x.homes || x.units !== 4)) E('別荘が各地域4棟ずつではない');
   if (def.party) return;
   const at = def.tiles.filter((t) => t.event && t.event.villaOffer);
   if (at.length !== 1 || at[0].event.type !== 'pay') E('別荘を買えるマスが、給料日に1つだけ設定されていない');
@@ -102,31 +108,45 @@ function validateFamily(def, E) {
 }
 
 // 110マス・対戦パーティー版の検証：件数・年代・並び・1本道・強制停止・参照
-const PARTY_COUNT = { normal: 45, duel: 12, group: 20, toast: 12, groupToast: 6, card: 10, settlement: 5 };
+// 版ごとの内訳と決算の位置。進行中の部屋のために、第1版の数もそのまま残す
+const isRev2 = (def) => !!(def.party && def.party.version >= 2);
+const PARTY_REV = {
+  1: { count: { normal: 45, duel: 12, group: 20, toast: 12, groupToast: 6, card: 10, settlement: 5 }, plus: 25, minus: 20, settle: [20, 40, 51, 80, 110], segments: [[1, 19], [20, 39], [40, 50], [51, 79], [80, 109]] },
+  2: { count: { normal: 50, duel: 12, group: 17, toast: 12, groupToast: 6, card: 10, settlement: 3 }, plus: 27, minus: 23, settle: [51, 80, 110], segments: [[1, 50], [51, 79], [80, 109]] }
+};
 const PARTY_AGES = { child: [1, 10], middle: [11, 20], high: [21, 30], university: [31, 50], adult: [51, 110] };
 function validateParty(def, E) {
   const T = def.tiles, { GAMES } = require('./partyMini.js'), topics = require('./partyTopics.js'), P = def.party, n = (f) => T.filter(f).length;
+  const V = PARTY_REV[P.version];
+  if (!V || def.boardVersion !== P.version) return E('対戦パーティー版の版の番号が不正');
   if (T.length !== 110) E(`マスが110ではない：${T.length}`);
-  for (const [k, v] of Object.entries(PARTY_COUNT)) if (n((t) => t.category === k) !== v) E(`${k} が${v}マスではない：${n((t) => t.category === k)}`);
-  if (n((t) => t.normalPolarity === 'plus') !== 25 || n((t) => t.normalPolarity === 'minus') !== 20) E('ノーマルの内訳がプラス25・マイナス20ではない');
+  for (const [k, v] of Object.entries(V.count)) if (n((t) => t.category === k) !== v) E(`${k} が${v}マスではない：${n((t) => t.category === k)}`);
+  if (n((t) => t.normalPolarity === 'plus') !== V.plus || n((t) => t.normalPolarity === 'minus') !== V.minus) E(`ノーマルの内訳がプラス${V.plus}・マイナス${V.minus}ではない`);
   T.forEach((t, i) => {
     if (t.sequenceNo !== i + 1) E(`${t.id}: 番号が連続していない`);
     if (i < T.length - 1 ? t.next.length !== 1 || t.next[0] !== T[i + 1].id : t.next.length) E(`${t.id}: 次のマスが番号順ではない`);
     const a = PARTY_AGES[t.agePhase]; if (!a || t.sequenceNo < a[0] || t.sequenceNo > a[1]) E(`${t.id}: 年代が合わない`);
     const e = t.event, stop = [51, 80, 110].includes(t.sequenceNo);
     if (!!e.stop !== stop) E(`${t.id}: 強制停止の指定が合わない`);
-    if ((t.category === 'settlement') !== [20, 40, 51, 80, 110].includes(t.sequenceNo)) E(`${t.id}: 決算の位置が合わない`);
+    if ((t.category === 'settlement') !== V.settle.includes(t.sequenceNo)) E(`${t.id}: 決算の位置が合わない`);
     if ((e.type === 'allowance') !== [8, 25, 42].includes(t.sequenceNo)) E(`${t.id}: お小遣いの位置が合わない`);
     if (['duel', 'group'].includes(e.type) && e.game !== 'reversal' && !GAMES[e.game]) E(`${t.id}: 競技 ${e.game} がない`);
     if (e.type === 'group' && e.game === 'talk' && !topics.talk[e.topic]) E(`${t.id}: 話題がない`);
     if (['toast', 'groupToast'].includes(e.type) && !e.game && !topics.toast[e.theme]) E(`${t.id}: 乾杯のお題がない`);
     if (['group', 'groupToast'].includes(e.type) !== (t.scope === 'roomOnce')) E(`${t.id}: 発動の範囲が合わない`);
+    if (t.category === 'normal' && e.type === 'money' && (t.normalPolarity !== (e.delta > 0 ? 'plus' : 'minus') || t.trigger !== 'land' || t.scope !== 'playerRepeat' || t.eventKey !== 'money:' + t.sequenceNo || e.game || e.step || e.timing)) E(`${t.id}: 収入・出費マスの指定が合わない`);
     if (!Array.isArray(e.short) || !e.short.length || e.short.length > 3 || e.short.some((x) => Array.from(x).length > 5)) E(`${t.id}: 盤面の文字が長すぎる`);
   });
   const R = P.reward || {}, K = P.rules || {};
   for (const k of ['allowancePer', 'solo', 'shared', 'duel', 'gift', 'reversal', 'richTax', 'treat', 'settleBonus', 'comeback']) if (!isInt(R[k]) || R[k] <= 0) E(`賞金 ${k} が不正`);
   if (!Array.isArray(R.talk) || R.talk.length !== 4) E('トークの評価が4段階ではない');
   if (!Array.isArray(K.salaryTurns) || K.salaryTurns.length !== 3) E('給料が3回ではない');
+  if (JSON.stringify(K.segments) !== JSON.stringify(V.segments)) E('位置交換の区間が合わない');
+  if (P.version >= 2) {
+    if (K.review !== (T[80] || {}).id) E('キャリア見直しのマスが #81 ではない');
+    if (![K.popupMs, K.popupMinMs, K.heldMs].every((x) => isInt(x) && x > 0) || K.popupMinMs > K.popupMs) E('結果を出しておく時間が不正');
+    if (['duelMs', 'groupMs', 'talkMs'].some((k) => K[k] !== undefined)) E('第2版の競技に時間制限の設定が残っている');
+  }
   if ((K.allowance || []).join() !== T.filter((t) => t.event.type === 'allowance').map((t) => t.id).join()) E('お小遣いのマスの一覧が合わない');
 }
 
@@ -304,7 +324,7 @@ class GraphBoard {
 const BOARD_DIR = path.join(__dirname, '..', '..', 'public', 'shared', 'boards');
 const registry = new Map();
 function loadBoards() {
-  for (const f of ['kamakura-72-v1.json', 'kamakura-72-v2.json', 'kamakura-82-v3.json', 'kamakura-86-v4.json', 'kamakura-110-party-v1.json']) {
+  for (const f of ['kamakura-72-v1.json', 'kamakura-72-v2.json', 'kamakura-82-v3.json', 'kamakura-86-v4.json', 'kamakura-110-party-v1.json', 'kamakura-110-party-v2.json']) {
     try {
       const def = JSON.parse(fs.readFileSync(path.join(BOARD_DIR, f), 'utf8'));
       const errs = validateBoard(def);

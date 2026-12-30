@@ -36,6 +36,8 @@ export function inOrder(def) {
   while (q.length) { const t = by.get(q.shift()); out.push(t); for (const n of t.next) if (!--into[n]) q.unshift(n); }
   return out;
 }
+const villaPrice = (x, cur) => (x.homes ? cur.fmt(Math.min(...x.homes.map((y) => y.purchase))) + 'から（' + x.homes.length + '棟）' : cur.fmt(x.purchase) + '（' + x.units + '棟）');
+const rev2 = (def) => !!def.party && def.party.version >= 2;
 export function timing(def, t) {
   const ev = t.event;
   if (ev.stop) return '必ず止まる';
@@ -56,19 +58,19 @@ export function detail(def, t, S) {
       const x = ev.insurance && A && A.insurance.types.find((y) => y.id === ev.insurance), st = x && me && me.assets && me.assets.insurance && me.assets.insurance.find((y) => y.id === x.id);
       if (x) rows.push(['使える保険', x.name + (st ? '（' + { active: '契約中', used: '使用済み', none: '未加入' }[st.state] + '）' : '')]); break;
     }
-    case 'allowance': text = `出目 × ${cur.fmt(def.party.reward.allowancePer)} を受け取る`; break;
+    case 'allowance': text = rev2(def) ? `専用のルーレットをもう一度回し、出目 × ${cur.fmt(def.party.reward.allowancePer)} を受け取る` : `出目 × ${cur.fmt(def.party.reward.allowancePer)} を受け取る`; break;
     case 'settle': text = ev.step === 'job' ? '必ず止まり、3つの候補から仕事を選ぶ' : ev.step === 'marry' ? '必ず止まり、これからの生き方を選ぶ' : '所持金と順位を確認する'; break;
     case 'duel': text = ev.three ? '2人を指名して、3人で対戦' : '1人を指名して対戦'; rows.push(['勝つと', '相手から ' + cur.fmt(def.party.reward.duel)]); break;
     case 'group': case 'groupToast': text = ev.type === 'groupToast' && !ev.game ? '全員で乾杯。飲み物は自由' : ev.game === 'talk' ? '止まった人の話を、みんなで評価する' : '全員で遊ぶ';
       if (ev.game) rows.push(['賞金', ev.game === 'reversal' ? cur.fmt(def.party.reward.reversal) : ev.game === 'talk' ? range(def.party.reward.talk.map((x) => x.amount)) : ['unique', 'minority', 'majority'].includes(ev.game) ? '勝った人全員に ' + cur.fmt(def.party.reward.shared) : cur.fmt(def.party.reward.solo)]);
       rows.push(['開催', { ACTIVE: 'いま開催中', RESOLVED: '開催済み', SKIPPED: '開催済み' }[(S.held || {})[t.id]] || 'まだ']); break;
-    case 'toast': text = '乾杯のお題。飲み物は自由。パスもOK'; rows.push(['お金の増減', 'なし']); break;
+    case 'toast': text = ev.theme === 'refill' ? '' : '乾杯のお題。飲み物は自由。パスもOK'; rows.push(['お金の増減', 'なし']); break;
     case 'gift': text = `家族を迎えるか、友人と祝う。ほかの人から ${cur.fmt(def.party.reward.gift)} ずつ受け取る`; break;
-    case 'villa': text = '別荘を買うか、見送るかを選ぶ'; rows.push(...def.estate.listings.filter((x) => x.slot === 'villa').map((x) => [x.name, cur.fmt(x.price) + '（' + x.units.length + '棟）'])); break;
+    case 'villa': text = '別荘を買うか、見送るかを選ぶ'; rows.push(...def.estate.listings.filter((x) => x.slot === 'villa').map((x) => [x.name, villaPrice(x, cur)])); break;
     case 'pay': {
       const s = p && p.job && p.job.salary; text = '職業の給料を受け取る' + (ev.review ? '。続けてキャリアの見直しができる' : '');
       if (s) rows.push(['あなたの給料', s.type === 'fixed' ? cur.fmt(s.amount) : def.estate ? cur.fmt(s.bands[0]) + '〜' + cur.fmt(s.bands[2]) : cur.list(s.bands)]);
-      if (ev.villaOffer && def.estate) { const v = def.estate.listings.filter((x) => x.slot === 'villa'); text = '給料を受け取る。続けて別荘を買うか選べる'; rows.push(...v.map((x) => [x.name, cur.fmt(x.price) + '（' + x.units.length + '棟）'])); } break;
+      if (ev.villaOffer && def.estate) { const v = def.estate.listings.filter((x) => x.slot === 'villa'); text = '給料を受け取る。続けて別荘を買うか選べる'; rows.push(...v.map((x) => [x.name, villaPrice(x, cur)])); } break;
     }
     case 'chance': text = `出目${ev.threshold}以上で成功`; rows.push(['成功', cur.signed(ev.win), 'up'], ['失敗', cur.signed(-Math.abs(ev.lose)), 'down']); break;
     case 'talk': text = ev.prompt || text; break;
@@ -76,7 +78,7 @@ export function detail(def, t, S) {
     case 'job': text = '3つの候補から仕事を選ぶ'; break;
     case 'training': { const K = def.career && def.career.training; text = '研修を受けるか選ぶ'; if (K) rows.push(['費用', cur.fmt(K.cost)], ['受けると給料', cur.signed(K.raise), 'up']); break; }
     case 'fork': text = '進む道を選ぶ'; rows.push(...ev.options.map((o) => [o.label, S.chosen === o.to ? '選択済み' : ''])); break;
-    case 'house': text = def.estate ? '一戸建てかマンションを買う・見送る' : '家を買うか、見送るかを選ぶ'; if (def.estate) rows.push(...def.estate.listings.filter((x) => x.slot === 'primary').map((x) => [x.name, cur.fmt(x.price)])); rows.push([def.estate ? '一戸建て' : '購入額', range(Object.values(def.housing.prices).flatMap((g) => Object.values(g).map((x) => x.purchase)))]); break;
+    case 'house': text = def.estate ? '一戸建てかマンションを買う・見送る' : '家を買うか、見送るかを選ぶ'; if (def.estate) rows.push(...def.estate.listings.filter((x) => x.slot === 'primary').map((x) => [x.name, cur.fmt(x.purchase)])); rows.push([def.estate ? '一戸建て' : '購入額', range(Object.values(def.housing.prices).flatMap((g) => Object.values(g).map((x) => x.purchase)))]); break;
     case 'maintenance': text = '家を持っている人だけが払う'; { const own = me && me.assets && me.assets.properties, cost = own ? own.reduce((a, x) => a + (x.sold ? 0 : x.maintenance), 0) : p && p.house && !p.house.sold ? p.house.maintenance : 0; if (cost) rows.push(['あなたの点検費', cur.signed(-cost), 'down']); } break;
     case 'treasure': text = '限定お宝を1個獲得'; if (A) rows.push(['ゴールでの価格', range(A.treasure.items.map((x) => x.price))], ['持てる数', '1人' + A.treasure.maxPerPlayer + '個まで']); break;
     case 'insurance': text = '加入するか選ぶ'; if (A) ev.offers.forEach((id) => { const x = A.insurance.types.find((y) => y.id === id); rows.push([x.name + '　' + cur.fmt(x.premium), x.event + 'を' + cur.fmt(x.cover) + '補償']); }); break;
@@ -85,10 +87,11 @@ export function detail(def, t, S) {
       text = (x.needsHouse ? '家を持っている人だけ。' : '') + `10回に${A.insurance.hitMax}回の割合で出費になる`; amount = cur.signed(-x.loss);
       const st = me && me.assets && me.assets.insurance && me.assets.insurance.find((y) => y.id === x.id); rows.push(['対応する保険', x.name + (st ? '（' + { active: '契約中', used: '使用済み', none: '未加入' }[st.state] + '）' : '')]); break;
     }
-    case 'stock': text = ev.update ? '株価が動いたあと、1株ずつ売り買いできる' : '1株ずつ売り買いできる'; if (S.market) rows.push(['今の株価', cur.fmt(S.market.price)]); break;
+    case 'stock': text = def.assets.stock.limit === 'cash' ? (ev.update ? '株価が動いたあと、' : '') + '株数を選んで、買うか売るかを1回選べる' : ev.update ? '株価が動いたあと、1株ずつ売り買いできる' : '1株ずつ売り買いできる'; if (S.market) rows.push(['今の株価', cur.fmt(S.market.price)]); break;
     case 'family': text = { meet: '交流すると、気の合う人と出会える', love: '交際をはじめると、パートナーが車に乗る', marry: '交際中なら、結婚するか選べる', kids: '子どもを迎えるか選べる' }[ev.step]; rows.push(['お金の増減', 'なし'], ['タイミング', '通っても1回選べる']); break;
     case 'goal': text = def.estate ? '住まいを査定し、資産を精算してゴール' : '資産を精算してゴール'; if (def.finishBonus) rows.push(['着順ボーナス', range(def.finishBonus)]); break;
   }
+  if (rev2(def) && t.id === def.party.rules.review) rows.push(['キャリアの見直し', '通るだけでも1人1回']);
   return { text, amount, rows, when: timing(def, t) };
 }
 

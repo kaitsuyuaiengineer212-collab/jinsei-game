@@ -67,7 +67,7 @@
         showError(res ? res.error : '参加できませんでした');
         return;
       }
-      if (['kamakura-110-party-v1', 'kamakura-86-v4', 'kamakura-82-v3', 'kamakura-72-v2'].indexOf(res.boardId) >= 0) { J.remember(res.code, res.name); location.replace('/play?room=' + res.code); return; }
+      if (['kamakura-110-party-v2', 'kamakura-110-party-v1', 'kamakura-86-v4', 'kamakura-82-v3', 'kamakura-72-v2'].indexOf(res.boardId) >= 0) { J.remember(res.code, res.name); location.replace('/play?room=' + res.code); return; }
       showError('');
       retryCount = 0;
       $('#conn').hidden = true;

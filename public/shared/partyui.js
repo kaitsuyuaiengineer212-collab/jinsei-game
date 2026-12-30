@@ -31,6 +31,12 @@
     var r = RANK[c[0]] || String(c[0]);
     return h('span', { class: 'pu-card' + (c[1] === 1 || c[1] === 2 ? ' red' : '') + (cls ? ' ' + cls : ''), role: 'img', 'aria-label': SUIT_NAME[c[1]] + 'の' + r }, h('b', null, r), s('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' }, s('path', { d: SUIT[c[1]], fill: 'currentColor' })));
   }
+  var PIP = { 1: [[12, 12]], 2: [[7, 7], [17, 17]], 3: [[6.5, 6.5], [12, 12], [17.5, 17.5]], 4: [[7, 7], [17, 7], [7, 17], [17, 17]], 5: [[6.5, 6.5], [17.5, 6.5], [12, 12], [6.5, 17.5], [17.5, 17.5]], 6: [[7, 6], [17, 6], [7, 12], [17, 12], [7, 18], [17, 18]] };
+  function dice(d, cls) { // サイコロ2個。d がなければ、振る前の絵
+    return h('span', { class: 'pu-dice ' + (cls || ''), role: 'img', 'aria-label': d ? 'サイコロの目 ' + d[0] + 'と' + d[1] : 'サイコロ2個' }, (d || [5, 2]).map(function (n) {
+      return s('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' }, s('rect', { x: 1, y: 1, width: 22, height: 22, rx: 5, fill: '#fff', stroke: '#8d8b7c', 'stroke-width': 1.2 }), PIP[n].map(function (p) { return s('circle', { cx: p[0], cy: p[1], r: n === 1 ? 3.4 : 2.2, fill: n === 1 ? '#c8321f' : '#20302a' }); }));
+    }));
+  }
   function hand(k) { return h('span', { class: 'pu-hand', role: 'img', 'aria-label': HAND[k][1] }, I.svg(HAND[k][0])); }
   function person(state, id) { return J.findPlayer(state, id) || { id: id, name: '退出した人', color: '#999' }; }
   function who(state, id, my) { var p = person(state, id); return h('span', { class: 'pu-who' }, h('i', { style: { background: p.color } }), h('span', null, id === my ? 'あなた' : p.name)); }
@@ -53,7 +59,8 @@
     var r = m.reveal; if (!r) return null;
     var cls = function (x, more) { return 'pu-r' + (x.ok ? ' ok' : '') + (x.out || x.fold ? ' out' : '') + (x.id === my ? ' me' : '') + (more || ''); };
     if (r.hands) return h('div', { class: 'pu-tables' + (r.hands.length > 1 ? ' many' : '') }, r.hands.map(function (t) { return h('div', { class: 'pu-hands' }, t.map(function (x) { return h('div', { class: cls(x) }, hand(x.hand), who(state, x.id, my)); })); }));
-    if (r.cards) return h('div', { class: 'pu-cards' + (r.cards.length > 6 ? ' many' : '') }, r.cards.map(function (x) { return h('div', { class: cls(x) }, deck(x.card), who(state, x.id, my), x.fold ? h('small', null, '降りた') : null); }));
+    if (r.dice) return h('div', { class: 'pu-cards dice' + (r.dice.length > 6 ? ' many' : '') }, r.dice.map(function (x) { return h('div', { class: cls(x) }, dice(x.d), h('b', null, String(x.sum)), who(state, x.id, my)); }));
+    if (r.cards) return h('div', { class: 'pu-cards' + (r.cards.length > 6 ? ' many' : '') }, r.cards.map(function (x) { return h('div', { class: cls(x) }, deck(x.card), who(state, x.id, my), x.fold ? h('small', null, '降りた') : x.swap ? h('small', null, 'カードを変更') : null); }));
     if (r.sides) { var top = Math.max(r.sides[0].n, r.sides[1].n), low = Math.min(r.sides[0].n, r.sides[1].n); return h('div', { class: 'pu-two res' }, r.sides.map(function (x) { return h('div', { class: top !== low && x.n === (m.game === 'minority' ? low : top) ? 'ok' : '' }, h('b', null, x.label), h('strong', null, x.n + '人')); })); }
     var list = r.answers ? h('div', { class: 'pu-list' + (r.answers.length > 5 ? ' two' : '') + (r.answers.length > 12 ? ' three' : '') }, r.answers.map(function (x) { return h('div', { class: cls(x) }, who(state, x.id, my), h('b', null, x.text)); })) : null;
     if (r.to) return h('div', null, h('div', { class: 'pu-flow' }, deck(r.from), h('span', null, r.up ? '上' : '下'), deck(r.to, 'new')), list);
@@ -76,5 +83,5 @@
     if (m.phase !== 'play' && m.phase !== 'vote') return false;
     return (x.inn && !x.sent) || m.drawer === my;
   }
-  window.PartyUI = { sync: sync, left: left, clockEl: clockEl, remain: remain, deck: deck, hand: hand, HAND: HAND, who: who, person: person, names: names, kindText: kindText, prizeText: prizeText, topicView: topicView, reveal: reveal, headline: headline, payOf: payOf, needs: needs };
+  window.PartyUI = { sync: sync, left: left, clockEl: clockEl, remain: remain, deck: deck, dice: dice, hand: hand, HAND: HAND, who: who, person: person, names: names, kindText: kindText, prizeText: prizeText, topicView: topicView, reveal: reveal, headline: headline, payOf: payOf, needs: needs };
 })();

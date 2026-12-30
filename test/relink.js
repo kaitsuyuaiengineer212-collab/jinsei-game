@@ -55,8 +55,8 @@ const until = async (fn, ms = 10000) => { const t = Date.now(); while (Date.now(
     const wk = await webkit.launch(); brs.push(wk);
     const cr = await chromium.launch().catch(() => chromium.launch({ channel: 'chrome' })); brs.push(cr);
     await Promise.all([
-      run('Safari系・110マス', wk, 'kamakura-110-party-v1'), run('Safari系・86マス', wk, 'kamakura-86-v4'), run('Safari系・45マス', wk, 'classic-45'),
-      run('Chrome・110マス', cr, 'kamakura-110-party-v1'),
+      run('Safari系・110マス', wk, 'kamakura-110-party-v2'), run('Safari系・86マス', wk, 'kamakura-86-v4'), run('Safari系・45マス', wk, 'classic-45'),
+      run('Chrome・110マス', cr, 'kamakura-110-party-v2'),
     ]);
     ok(errs.length === 0, 'ページのエラーが0件' + (errs[0] ? '：' + errs[0] : ''));
   } finally { for (const b of brs) await b.close(); for (const o of open) o.close(); srv.kill(); }

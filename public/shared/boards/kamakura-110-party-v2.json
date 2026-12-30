@@ -1,0 +1,4525 @@
+{
+ "boardId": "kamakura-110-party-v2",
+ "boardVersion": 2,
+ "status": "active",
+ "language": "ja",
+ "startTileId": "T00",
+ "goalTileId": "T109",
+ "unit": "abstract board-space; not latitude/longitude/meters",
+ "currency": "USD",
+ "startMoney": 5000,
+ "zones": [
+  {
+   "id": "west",
+   "label": "西鎌倉",
+   "tileIds": [
+    "T00",
+    "T01",
+    "T02",
+    "T03",
+    "T04",
+    "T05",
+    "T06",
+    "T07",
+    "T08",
+    "T09",
+    "T10",
+    "T11"
+   ],
+   "season": "春"
+  },
+  {
+   "id": "tebiro",
+   "label": "手広",
+   "tileIds": [
+    "T12",
+    "T72",
+    "T13",
+    "T14",
+    "T15",
+    "T16",
+    "T17",
+    "T86",
+    "T87",
+    "T18",
+    "T19",
+    "T20",
+    "T21",
+    "T22"
+   ],
+   "season": "初夏"
+  },
+  {
+   "id": "ofuna",
+   "label": "大船",
+   "tileIds": [
+    "T82",
+    "T23",
+    "T24",
+    "T25",
+    "T26",
+    "T27",
+    "T28"
+   ],
+   "season": "夏"
+  },
+  {
+   "id": "kitakamakura",
+   "label": "北鎌倉",
+   "tileIds": [
+    "T29",
+    "T73",
+    "T30",
+    "T74",
+    "T31",
+    "T32",
+    "T83",
+    "T75",
+    "T33"
+   ],
+   "season": "秋"
+  },
+  {
+   "id": "yama",
+   "label": "鎌倉山",
+   "tileIds": [
+    "T34",
+    "T35",
+    "T84",
+    "T36",
+    "T42",
+    "T43",
+    "T44",
+    "T45",
+    "T46",
+    "T88",
+    "T89",
+    "T90",
+    "T37",
+    "T38",
+    "T39",
+    "T40",
+    "T41",
+    "T47"
+   ],
+   "season": "春"
+  },
+  {
+   "id": "coastwest",
+   "label": "腰越・鎌倉高校周辺",
+   "tileIds": [
+    "T48",
+    "T49",
+    "T76",
+    "T50",
+    "T51",
+    "T52",
+    "T77",
+    "T53",
+    "T54",
+    "T55",
+    "T78"
+   ],
+   "season": "夏"
+  },
+  {
+   "id": "shichiri",
+   "label": "七里ガ浜・稲村ヶ崎",
+   "tileIds": [
+    "T56",
+    "T85",
+    "T57",
+    "T58",
+    "T59",
+    "T79",
+    "T60",
+    "T61"
+   ],
+   "season": "夏"
+  },
+  {
+   "id": "central",
+   "label": "由比ヶ浜・若宮大路・鎌倉駅",
+   "tileIds": [
+    "T62",
+    "T63",
+    "T64",
+    "T65",
+    "T66",
+    "T80",
+    "T67",
+    "T81",
+    "T68",
+    "T69",
+    "T70",
+    "T71",
+    "T91",
+    "T92",
+    "T93",
+    "T94",
+    "T95",
+    "T96",
+    "T97",
+    "T98",
+    "T99",
+    "T100",
+    "T101"
+   ],
+   "season": "秋"
+  },
+  {
+   "id": "zushi",
+   "label": "逗子",
+   "season": "夏",
+   "tileIds": [
+    "T102",
+    "T103",
+    "T104",
+    "T105",
+    "T106",
+    "T107",
+    "T108",
+    "T109"
+   ]
+  }
+ ],
+ "jobs": [
+  {
+   "id": "J01",
+   "name": "会社員",
+   "field": "ビジネス",
+   "category": "business",
+   "payType": "fixed",
+   "fixedSalary": 2000,
+   "iconKey": "job-office",
+   "ability": {
+    "id": "bonus",
+    "name": "ボーナス",
+    "trigger": "move",
+    "text": "移動ルーレットで5か10を出すと、次の給料が2倍",
+    "limit": 1,
+    "on": [
+     5,
+     10
+    ]
+   }
+  },
+  {
+   "id": "J02",
+   "name": "医師",
+   "field": "医療",
+   "category": "medical",
+   "payType": "fixed",
+   "fixedSalary": 2100,
+   "iconKey": "job-doctor",
+   "ability": {
+    "id": "allowance",
+    "name": "特別手当",
+    "trigger": "pay",
+    "text": "就職後2回目の給料日に +$1,300",
+    "limit": 1,
+    "payNo": 2,
+    "amount": 1300
+   }
+  },
+  {
+   "id": "J03",
+   "name": "研究者",
+   "field": "研究・教育",
+   "category": "edu",
+   "payType": "fixed",
+   "fixedSalary": 2200,
+   "iconKey": "job-research",
+   "ability": {
+    "id": "retryMove",
+    "name": "再実験",
+    "trigger": "move",
+    "text": "移動ルーレットで1〜3を出したとき、回し直せる",
+    "limit": 1,
+    "on": [
+     1,
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "id": "J04",
+   "name": "大学教授",
+   "field": "研究・教育",
+   "category": "edu",
+   "payType": "fixed",
+   "fixedSalary": 2000,
+   "iconKey": "job-professor",
+   "ability": {
+    "id": "everyPay",
+    "name": "教授手当",
+    "trigger": "pay",
+    "text": "給料日のたびに +$300",
+    "limit": null,
+    "amount": 300
+   }
+  },
+  {
+   "id": "J05",
+   "name": "高校の先生",
+   "field": "研究・教育",
+   "category": "edu",
+   "payType": "fixed",
+   "fixedSalary": 2000,
+   "iconKey": "job-teacher",
+   "ability": {
+    "id": "moveMoney",
+    "name": "補習手当",
+    "trigger": "move",
+    "text": "移動ルーレットで1〜3を出すと +$700",
+    "limit": 3,
+    "on": [
+     1,
+     2,
+     3
+    ],
+    "amount": 700
+   }
+  },
+  {
+   "id": "J06",
+   "name": "弁護士",
+   "field": "法律",
+   "category": "law",
+   "payType": "variable",
+   "payBands": [
+    1100,
+    2100,
+    3000
+   ],
+   "iconKey": "job-lawyer",
+   "ability": {
+    "id": "payRoll",
+    "name": "最低報酬保証",
+    "trigger": "pay",
+    "text": "給与ルーレットで1〜3を出すと +$800",
+    "limit": 2,
+    "on": [
+     1,
+     2,
+     3
+    ],
+    "amount": 800
+   }
+  },
+  {
+   "id": "J07",
+   "name": "アニメーター",
+   "field": "クリエイティブ",
+   "category": "creative",
+   "payType": "fixed",
+   "fixedSalary": 2000,
+   "iconKey": "job-animator",
+   "ability": {
+    "id": "moveMoney",
+    "name": "制作報酬",
+    "trigger": "move",
+    "text": "移動ルーレットで偶数を出すと +$400",
+    "limit": 5,
+    "on": [
+     2,
+     4,
+     6,
+     8,
+     10
+    ],
+    "amount": 400
+   }
+  },
+  {
+   "id": "J08",
+   "name": "デザイナー",
+   "field": "クリエイティブ",
+   "category": "creative",
+   "payType": "variable",
+   "payBands": [
+    1200,
+    2100,
+    3000
+   ],
+   "iconKey": "job-designer",
+   "ability": {
+    "id": "payRoll",
+    "name": "デザイン料",
+    "trigger": "pay",
+    "text": "給与ルーレットで4〜7を出すと +$400",
+    "limit": 3,
+    "on": [
+     4,
+     5,
+     6,
+     7
+    ],
+    "amount": 400
+   }
+  },
+  {
+   "id": "J09",
+   "name": "タレント",
+   "field": "エンターテインメント",
+   "category": "stage",
+   "payType": "variable",
+   "payBands": [
+    700,
+    1800,
+    3600
+   ],
+   "iconKey": "job-talent",
+   "ability": {
+    "id": "payRoll",
+    "name": "人気ボーナス",
+    "trigger": "pay",
+    "text": "給与ルーレットで9か10を出すと +$1,500",
+    "limit": 1,
+    "on": [
+     9,
+     10
+    ],
+    "amount": 1500
+   }
+  },
+  {
+   "id": "J10",
+   "name": "ダンサー",
+   "field": "エンターテインメント",
+   "category": "stage",
+   "payType": "variable",
+   "payBands": [
+    1000,
+    2000,
+    3000
+   ],
+   "iconKey": "job-dancer",
+   "ability": {
+    "id": "moveMoney",
+    "name": "公演ボーナス",
+    "trigger": "move",
+    "text": "移動ルーレットで7〜10を出すと +$400",
+    "limit": 4,
+    "on": [
+     7,
+     8,
+     9,
+     10
+    ],
+    "amount": 400
+   }
+  },
+  {
+   "id": "J11",
+   "name": "俳優",
+   "field": "エンターテインメント",
+   "category": "stage",
+   "payType": "variable",
+   "payBands": [
+    800,
+    2000,
+    3400
+   ],
+   "iconKey": "job-actor",
+   "ability": {
+    "id": "retryPay",
+    "name": "オーディション再挑戦",
+    "trigger": "pay",
+    "text": "給与ルーレットで1〜3を出したとき、回し直せる",
+    "limit": 1,
+    "on": [
+     1,
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "id": "J12",
+   "name": "動画クリエイター",
+   "field": "デジタル",
+   "category": "digital",
+   "payType": "variable",
+   "payBands": [
+    600,
+    2000,
+    3600
+   ],
+   "iconKey": "job-video",
+   "ability": {
+    "id": "moveMoney",
+    "name": "大バズ",
+    "trigger": "move",
+    "text": "移動ルーレットで10を出すと +$1,000",
+    "limit": 1,
+    "on": [
+     10
+    ],
+    "amount": 1000
+   }
+  },
+  {
+   "id": "J13",
+   "name": "サッカー選手",
+   "field": "スポーツ",
+   "category": "sports",
+   "payType": "variable",
+   "payBands": [
+    1000,
+    2200,
+    3400
+   ],
+   "iconKey": "job-soccer",
+   "ability": {
+    "id": "moveStep",
+    "name": "スプリント",
+    "trigger": "move",
+    "text": "移動ルーレットで9か10を出すと、さらに2マス進む",
+    "limit": 2,
+    "on": [
+     9,
+     10
+    ],
+    "steps": 2
+   }
+  },
+  {
+   "id": "J14",
+   "name": "パティシエ",
+   "field": "職人",
+   "category": "craft",
+   "payType": "fixed",
+   "fixedSalary": 2100,
+   "iconKey": "job-patissier",
+   "ability": {
+    "id": "turnMoney",
+    "name": "人気商品発売",
+    "trigger": "turn",
+    "text": "就職後3・6・9回目の自分の番で +$400",
+    "limit": 3,
+    "turns": [
+     3,
+     6,
+     9
+    ],
+    "amount": 400
+   }
+  },
+  {
+   "id": "J15",
+   "name": "花火職人",
+   "field": "職人",
+   "category": "craft",
+   "payType": "variable",
+   "payBands": [
+    1200,
+    2000,
+    3000
+   ],
+   "iconKey": "job-firework",
+   "ability": {
+    "id": "payRoll",
+    "name": "大成功",
+    "trigger": "pay",
+    "text": "給与ルーレットで8〜10を出すと +$600",
+    "limit": 2,
+    "on": [
+     8,
+     9,
+     10
+    ],
+    "amount": 600
+   }
+  },
+  {
+   "id": "J16",
+   "name": "宇宙飛行士",
+   "field": "宇宙関連",
+   "category": "space",
+   "payType": "fixed",
+   "fixedSalary": 2300,
+   "iconKey": "job-astronaut",
+   "ability": {
+    "id": "moveStep",
+    "name": "ロケットブースト",
+    "trigger": "move",
+    "text": "移動ルーレットで1を出すと、さらに5マス進む",
+    "limit": 1,
+    "on": [
+     1
+    ],
+    "steps": 5
+   }
+  },
+  {
+   "id": "J17",
+   "name": "個人投資家",
+   "field": "金融",
+   "category": "finance",
+   "payType": "variable",
+   "payBands": [
+    200,
+    2000,
+    3900
+   ],
+   "iconKey": "job-investor",
+   "ability": {
+    "id": "linkPay",
+    "name": "連動収益",
+    "trigger": "pay",
+    "text": "最初の給料日に、直前の番の人の直近給料の半額を上乗せ（最大$1,500・相手は減らない）",
+    "limit": 1,
+    "payNo": 1,
+    "max": 1500
+   }
+  }
+ ],
+ "housing": {
+  "definitionVersion": 2,
+  "maxPerPlayer": 1,
+  "fictionalPrices": true,
+  "plotsPerRegion": 8,
+  "regions": [
+   {
+    "id": "west",
+    "name": "西鎌倉",
+    "note": "バランス型",
+    "defaultWall": "ivory",
+    "defaultRoof": "charcoal"
+   },
+   {
+    "id": "tebiro",
+    "name": "手広",
+    "note": "落ち着いた住宅街",
+    "defaultWall": "sand",
+    "defaultRoof": "redbrown"
+   },
+   {
+    "id": "yama",
+    "name": "鎌倉山",
+    "note": "資産が残りやすい",
+    "defaultWall": "sage",
+    "defaultRoof": "deepgreen"
+   }
+  ],
+  "grades": [
+   {
+    "id": "compact",
+    "name": "コンパクト"
+   },
+   {
+    "id": "standard",
+    "name": "スタンダード"
+   },
+   {
+    "id": "premium",
+    "name": "ゆとりのある住宅"
+   }
+  ],
+  "prices": {
+   "west": {
+    "compact": {
+     "purchase": 10000,
+     "maintenance": 400,
+     "resale": 11600
+    },
+    "standard": {
+     "purchase": 13000,
+     "maintenance": 600,
+     "resale": 15300
+    },
+    "premium": {
+     "purchase": 16000,
+     "maintenance": 900,
+     "resale": 19200
+    }
+   },
+   "tebiro": {
+    "compact": {
+     "purchase": 8000,
+     "maintenance": 400,
+     "resale": 9400
+    },
+    "standard": {
+     "purchase": 11000,
+     "maintenance": 600,
+     "resale": 13100
+    },
+    "premium": {
+     "purchase": 14000,
+     "maintenance": 900,
+     "resale": 17000
+    }
+   },
+   "yama": {
+    "compact": {
+     "purchase": 12000,
+     "maintenance": 400,
+     "resale": 13800
+    },
+    "standard": {
+     "purchase": 15000,
+     "maintenance": 600,
+     "resale": 17500
+    },
+    "premium": {
+     "purchase": 18000,
+     "maintenance": 900,
+     "resale": 21400
+    }
+   }
+  },
+  "wallColors": [
+   {
+    "id": "ivory",
+    "name": "アイボリー",
+    "hex": "#f8f1dd"
+   },
+   {
+    "id": "sand",
+    "name": "サンドベージュ",
+    "hex": "#e3cda4"
+   },
+   {
+    "id": "bluegrey",
+    "name": "淡いブルーグレー",
+    "hex": "#c3d2de"
+   },
+   {
+    "id": "sage",
+    "name": "セージグリーン",
+    "hex": "#bccfb0"
+   }
+  ],
+  "roofColors": [
+   {
+    "id": "charcoal",
+    "name": "チャコール",
+    "hex": "#454a52"
+   },
+   {
+    "id": "redbrown",
+    "name": "赤茶",
+    "hex": "#9a4b35"
+   },
+   {
+    "id": "deepgreen",
+    "name": "深緑",
+    "hex": "#2f5a45"
+   },
+   {
+    "id": "slate",
+    "name": "ブルーグレー",
+    "hex": "#58738c"
+   }
+  ]
+ },
+ "finishBonus": [
+  2000,
+  1200,
+  800,
+  500,
+  500,
+  500,
+  500,
+  500
+ ],
+ "landmarkNote": "Motifs are approximate placement; not real-world navigation or actual school geometry.",
+ "tiles": [
+  {
+   "id": "T00",
+   "sequenceNo": 1,
+   "agePhase": "child",
+   "category": "normal",
+   "normalPolarity": "plus",
+   "trigger": "start",
+   "scope": "playerOnce",
+   "eventKey": "start:1",
+   "zone": "west",
+   "anchor": {
+    "x": -11,
+    "z": 2
+   },
+   "next": [
+    "T01"
+   ],
+   "landmarkMotifs": [
+    "湘南モノレール西鎌倉駅"
+   ],
+   "visualScale": 2.6,
+   "event": {
+    "title": "スタート・新しい人生",
+    "short": [
+     "新しい",
+     "人生"
+    ],
+    "tileLabel": "$5,000を持って出発",
+    "type": "start"
+   }
+  },
+  {
+   "id": "T01",
+   "sequenceNo": 2,
+   "agePhase": "child",
+   "category": "normal",
+   "normalPolarity": "plus",
+   "trigger": "land",
+   "scope": "playerRepeat",
+   "eventKey": "money:2",
+   "zone": "west",
+   "anchor": {
+    "x": -12.3,
+    "z": 2
+   },
+   "next": [
+    "T02"
+   ],
+   "landmarkMotifs": [],
+   "event": {
+    "title": "お年玉をもらった",
+    "short": [
+     "お年玉を",
+     "もらった"
+    ],
+    "tileLabel": "収入",
+    "type": "money",
+    "delta": 500
+   }
+  },
+  {
+   "id": "T02",
+   "sequenceNo": 3,
+   "agePhase": "child",
+   "category": "group",
+   "trigger": "land",
+   "scope": "roomOnce",
+   "eventKey": "group:3",
+   "zone": "west",
+   "anchor": {
+    "x": -13.6,
+    "z": 1.8
+   },
+   "next": [
+    "T03"
+   ],
+   "landmarkMotifs": [],
+   "event": {
+    "title": "全員連打大会",
+    "short": [
+     "全員",
+     "連打大会"
+    ],
+    "tileLabel": "最初に止まった人から、全員で1回だけ",
+    "type": "group",
+    "game": "tap"
+   }
+  },
+  {
+   "id": "T03",
+   "sequenceNo": 4,
+   "agePhase": "child",
+   "category": "normal",
+   "normalPolarity": "minus",
+   "trigger": "land",
+   "scope": "playerRepeat",
+   "eventKey": "money:4",
+   "zone": "west",
+   "anchor": {
+    "x": -14.3,
+    "z": 0.6
+   },
+   "next": [
+    "T04"
+   ],
+   "landmarkMotifs": [
+    "西鎌倉並木通り（沿道）"
+   ],
+   "event": {
+    "title": "江の島でトンビに食べ物を奪われる",
+    "short": [
+     "トンビに",
+     "ごはんを",
+     "取られる"
+    ],
+    "tileLabel": "出費",
+    "type": "money",
+    "delta": -500
+   }
+  },
+  {
+   "id": "T04",
+   "sequenceNo": 5,
+   "agePhase": "child",
+   "category": "duel",
+   "trigger": "land",
+   "scope": "playerRepeat",
+   "eventKey": "duel:5",
+   "zone": "west",
+   "anchor": {
+    "x": -14.2,
+    "z": -0.8
+   },
+   "next": [
+    "T05"
+   ],
+   "landmarkMotifs": [
+    "西鎌倉並木通り"
+   ],
+   "event": {
+    "title": "サイコロ対決",
+    "short": [
+     "サイコロ",
+     "対決"
+    ],
+    "tileLabel": "1人を指名して対戦",
+    "type": "duel",
+    "game": "dice"
+   }
+  },
+  {
+   "id": "T05",
+   "sequenceNo": 6,
+   "agePhase": "child",
+   "category": "normal",
+   "normalPolarity": "plus",
+   "trigger": "land",
+   "scope": "playerRepeat",
+   "eventKey": "money:6",
+   "zone": "west",
+   "anchor": {
+    "x": -13.4,
+    "z": -2
+   },
+   "next": [
+    "T06"
+   ],
+   "landmarkMotifs": [],
+   "event": {
+    "title": "学校の大会で優勝する",
+    "short": [
+     "学校の",
+     "大会で優勝"
+    ],
+    "tileLabel": "収入",
+    "type": "money",
+    "delta": 1000
+   }
+  },
+  {
+   "id": "T06",
+   "sequenceNo": 7,
+   "agePhase": "child",
+   "category": "group",
+   "trigger": "land",
+   "scope": "roomOnce",
+   "eventKey": "group:7",
+   "zone": "west",
+   "anchor": {
+    "x": -12,
+    "z": -2.3
+   },
+   "next": [
+    "T07"
+   ],
+   "landmarkMotifs": [
+    "西鎌倉小学校（外観モチーフ）"
+   ],
+   "event": {
+    "title": "被っちゃダメゲーム",
+    "short": [
+     "被っちゃ",
+     "ダメ"
+    ],
+    "tileLabel": "最初に止まった人から、全員で1回だけ",
+    "type": "group",
+    "game": "unique"
+   }
+  },
+  {
+   "id": "T07",
+   "sequenceNo": 8,
+   "agePhase": "child",
+   "category": "normal",
+   "normalPolarity": "plus",
+   "trigger": "passOrLand",
+   "scope": "playerOnce",
+   "eventKey": "allowance:8",
+   "zone": "west",
+   "anchor": {
+    "x": -10.6,
+    "z": -2.7
+   },
+   "next": [
+    "T08"
+   ],
+   "landmarkMotifs": [],
+   "event": {
+    "title": "お小遣い①",
+    "short": [
+     "お小遣い"
+    ],
+    "tileLabel": "通ると、出目 × $2,000",
+    "type": "allowance",
+    "no": 1
+   }
+  },
+  {
+   "id": "T08",
+   "sequenceNo": 9,
+   "agePhase": "child",
+   "category": "card",
+   "trigger": "land",
+   "scope": "playerRepeat",
+   "eventKey": "card:9",
+   "zone": "west",
+   "anchor": {
+    "x": -9.4,
+    "z": -3.5
+   },
+   "next": [
+    "T09"
+   ],
+   "landmarkMotifs": [],
+   "event": {
+    "title": "カードをゲット！",
+    "short": [
+     "カードを",
+     "ゲット！"
+    ],
+    "tileLabel": "カードを1枚もらう",
+    "type": "card"
+   }
+  },
+  {
+   "id": "T09",
+   "sequenceNo": 10,
+   "agePhase": "child",
+   "category": "group",
+   "trigger": "land",
+   "scope": "roomOnce",
+   "eventKey": "group:10",
+   "zone": "west",
+   "anchor": {
+    "x": -9.4,
+    "z": -4.9
+   },
+   "next": [
+    "T10"
+   ],
+   "landmarkMotifs": [
+    "県道304号線沿い"
+   ],
+   "event": {
+    "title": "お絵描きクイズ",
+    "short": [
+     "お絵描き",
+     "クイズ"
+    ],
+    "tileLabel": "最初に止まった人から、全員で1回だけ",
+    "type": "group",
+    "game": "draw"
+   }
+  },
+  {
+   "id": "T10",
+   "sequenceNo": 11,
+   "agePhase": "middle",
+   "category": "normal",
+   "normalPolarity": "plus",
+   "trigger": "land",
+   "scope": "playerRepeat",
+   "eventKey": "money:11",
+   "zone": "west",
+   "anchor": {
+    "x": -10.5,
+    "z": -5.8
+   },
+   "next": [
+    "T11"
+   ],
+   "landmarkMotifs": [],
+   "event": {
+    "title": "鶴岡八幡宮で大吉を引く",
+    "short": [
+     "八幡宮で",
+     "大吉"
+    ],
+    "tileLabel": "収入",
+    "type": "money",
+    "delta": 2500
+   }
+  },
+  {
+   "id": "T11",
+   "sequenceNo": 12,
+   "agePhase": "middle",
+   "category": "group",
+   "trigger": "land",
+   "scope": "roomOnce",
+   "eventKey": "group:12",
+   "zone": "west",
+   "anchor": {
+    "x": -11.9,
+    "z": -6.1
+   },
+   "next": [
+    "T12"
+   ],
+   "landmarkMotifs": [],
+   "event": {
+    "title": "山手線ゲーム大会",
+    "short": [
+     "山手線",
+     "ゲーム大会"
+    ],
+    "tileLabel": "最初に止まった人から、全員で1回だけ",
+    "type": "group",
+    "game": "yamanote"
+   }
+  },
+  {
+   "id": "T12",
+   "sequenceNo": 13,
+   "agePhase": "middle",
+   "category": "normal",
+   "normalPolarity": "minus",
+   "trigger": "land",
+   "scope": "playerRepeat",
+   "eventKey": "money:13",
+   "zone": "tebiro",
+   "anchor": {
+    "x": -12,
+    "z": -7.5
+   },
+   "next": [
+    "T72"
+   ],
+   "landmarkMotifs": [
+    "手広中学校（外観モチーフ）"
+   ],
+   "event": {
+    "title": "江ノ電の混雑で遅刻する",
+    "short": [
+     "江ノ電が",
+     "混んで",
+     "遅刻"
+    ],
+    "tileLabel": "出費",
+    "type": "money",
+    "delta": -1000
+   }
+  },
+  {
+   "id": "T72",
+   "sequenceNo": 14,
+   "agePhase": "middle",
+   "category": "duel",
+   "trigger": "land",
+   "scope": "playerRepeat",
+   "eventKey": "duel:14",
+   "zone": "tebiro",
+   "anchor": {
+    "x": -12,
+    "z": -8.25
+   },
+   "next": [
+    "T13"
+   ],
+   "landmarkMotifs": [],
+   "event": {
+    "title": "連打対決",
+    "short": [
+     "連打",
+     "対決"
+    ],
+    "tileLabel": "1人を指名して対戦",
+    "type": "duel",
+    "game": "tap"
+   }
+  },
+  {
+   "id": "T13",
+   "sequenceNo": 15,
+   "agePhase": "middle",
+   "category": "normal",
+   "normalPolarity": "plus",
+   "trigger": "land",
+   "scope": "playerRepeat",
+   "eventKey": "money:15",
+   "zone": "tebiro",
+   "anchor": {
+    "x": -12,
+    "z": -9
+   },
+   "next": [
+    "T14"
+   ],
+   "landmarkMotifs": [],
+   "event": {
+    "title": "地元の友達が有名人になる",
+    "short": [
+     "友達が",
+     "有名人に"
+    ],
+    "tileLabel": "収入",
+    "type": "money",
+    "delta": 5000
+   }
+  },
+  {
+   "id": "T14",
+   "sequenceNo": 16,
+   "agePhase": "middle",
+   "category": "group",
+   "trigger": "land",
+   "scope": "roomOnce",
+   "eventKey": "group:16",
+   "zone": "tebiro",
+   "anchor": {
+    "x": -13.3,
+    "z": -9.6
+   },
+   "next": [
+    "T15"
+   ],
+   "landmarkMotifs": [],
+   "event": {
+    "title": "数字被り禁止ゲーム",
+    "short": [
+     "数字",
+     "被り禁止"
+    ],
+    "tileLabel": "最初に止まった人から、全員で1回だけ",
+    "type": "group",
+    "game": "number"
+   }
+  },
+  {
+   "id": "T15",
+   "sequenceNo": 17,
+   "agePhase": "middle",
+   "category": "card",
+   "trigger": "land",
+   "scope": "playerRepeat",
+   "eventKey": "card:17",
+   "zone": "tebiro",
+   "anchor": {
+    "x": -13.5,
+    "z": -11
+   },
+   "next": [
+    "T16"
+   ],
+   "landmarkMotifs": [],
+   "event": {
+    "title": "カードをゲット！",
+    "short": [
+     "カードを",
+     "ゲット！"
+    ],
+    "tileLabel": "カードを1枚もらう",
+    "type": "card"
+   }
+  },
+  {
+   "id": "T16",
+   "sequenceNo": 18,
+   "agePhase": "middle",
+   "category": "normal",
+   "normalPolarity": "minus",
+   "trigger": "land",
+   "scope": "playerRepeat",
+   "eventKey": "money:18",
+   "zone": "tebiro",
+   "anchor": {
+    "x": -12.6,
+    "z": -12.2
+   },
+   "next": [
+    "T17"
+   ],
+   "landmarkMotifs": [],
+   "event": {
+    "title": "海にスマホを落とす",
+    "short": [
+     "海に",
+     "スマホを",
+     "落とす"
+    ],
+    "tileLabel": "出費",
+    "type": "money",
+    "delta": -2500
+   }
+  },
+  {
+   "id": "T17",
+   "sequenceNo": 19,
+   "agePhase": "middle",
+   "category": "normal",
+   "normalPolarity": "minus",
+   "trigger": "land",
+   "scope": "playerRepeat",
+   "eventKey": "money:19",
+   "zone": "tebiro",
+   "anchor": {
+    "x": -11.1,
+    "z": -12.4
+   },
+   "next": [
+    "T86"
+   ],
+   "landmarkMotifs": [],
+   "event": {
+    "title": "部活の遠征費がかかる",
+    "short": [
+     "部活の",
+     "遠征費"
+    ],
+    "tileLabel": "出費",
+    "type": "money",
+    "delta": -1000
+   }
+  },
+  {
+   "id": "T86",
+   "sequenceNo": 20,
+   "agePhase": "middle",
+   "category": "normal",
+   "normalPolarity": "plus",
+   "trigger": "land",
+   "scope": "playerRepeat",
+   "eventKey": "money:20",
+   "zone": "tebiro",
+   "anchor": {
+    "x": -11.13,
+    "z": -10.12
+   },
+   "next": [
+    "T87"
+   ],
+   "landmarkMotifs": [],
+   "event": {
+    "title": "進級祝いをもらう",
+    "short": [
+     "進級祝い"
+    ],
+    "tileLabel": "収入",
+    "type": "money",
+    "delta": 1000
+   }
+  },
+  {
+   "id": "T87",
+   "sequenceNo": 21,
+   "agePhase": "high",
+   "category": "normal",
+   "normalPolarity": "plus",
+   "trigger": "land",
+   "scope": "playerRepeat",
+   "eventKey": "money:21",
+   "zone": "tebiro",
+   "anchor": {
+    "x": -11.17,
+    "z": -8.83
+   },
+   "next": [
+    "T18"
+   ],
+   "landmarkMotifs": [],
+   "event": {
+    "title": "七里ヶ浜で運命の出会い",
+    "short": [
+     "運命の",
+     "出会い"
+    ],
+    "tileLabel": "収入",
+    "type": "money",
+    "delta": 2500,
+    "family": "meet"
+   }
+  },
+  {
+   "id": "T18",
+   "sequenceNo": 22,
+   "agePhase": "high",
+   "category": "normal",
+   "normalPolarity": "minus",
+   "trigger": "land",
+   "scope": "playerRepeat",
+   "eventKey": "money:22",
+   "zone": "tebiro",
+   "anchor": {
+    "x": -10.6,
+    "z": -9.2
+   },
+   "next": [
+    "T19"
+   ],
+   "landmarkMotifs": [],
+   "event": {
+    "title": "部活のユニフォームを買う",
+    "short": [
+     "部活の",
+     "ユニ代"
+    ],
+    "tileLabel": "出費",
+    "type": "money",
+    "delta": -1500
+   }
+  },
+  {
+   "id": "T19",
+   "sequenceNo": 23,
+   "agePhase": "high",
+   "category": "normal",
+   "normalPolarity": "minus",
+   "trigger": "land",
+   "scope": "playerRepeat",
+   "eventKey": "money:23",
+   "zone": "tebiro",
+   "anchor": {
+    "x": -9.35,
+    "z": -9.8
+   },
+   "next": [
+    "T20"
+   ],
+   "landmarkMotifs": [],
+   "event": {
+    "title": "七里ヶ浜で告白するも振られる",
+    "short": [
+     "告白して",
+     "振られる"
+    ],
+    "tileLabel": "出費",
+    "type": "money",
+    "delta": -2500
+   }
+  },
+  {
+   "id": "T20",
+   "sequenceNo": 24,
+   "agePhase": "high",
+   "category": "duel",
+   "trigger": "land",
+   "scope": "playerRepeat",
+   "eventKey": "duel:24",
+   "zone": "tebiro",
+   "anchor": {
+    "x": -8.8,
+    "z": -11.1
+   },
+   "next": [
+    "T21"
+   ],
+   "landmarkMotifs": [],
+   "event": {
+    "title": "早口言葉対決",
+    "short": [
+     "早口言葉",
+     "対決"
+    ],
+    "tileLabel": "1人を指名して対戦",
+    "type": "duel",
+    "game": "tongue"
+   }
+  },
+  {
+   "id": "T21",
+   "sequenceNo": 25,
+   "agePhase": "high",
+   "category": "normal",
+   "normalPolarity": "plus",
+   "trigger": "passOrLand",
+   "scope": "playerOnce",
+   "eventKey": "allowance:25",
+   "zone": "tebiro",
+   "anchor": {
+    "x": -8.6,
+    "z": -12.5
+   },
+   "next": [
+    "T22"
+   ],
+   "landmarkMotifs": [],
+   "event": {
+    "title": "お小遣い②",
+    "short": [
+     "お小遣い"
+    ],
+    "tileLabel": "通ると、出目 × $2,000",
+    "type": "allowance",
+    "no": 2
+   }
+  },
+  {
+   "id": "T22",
+   "sequenceNo": 26,
+   "agePhase": "high",
+   "category": "group",
+   "trigger": "land",
+   "scope": "roomOnce",
+   "eventKey": "group:26",
+   "zone": "tebiro",
+   "anchor": {
+    "x": -9.8,
+    "z": -12.6
+   },
+   "next": [
+    "T82"
+   ],
+   "landmarkMotifs": [
+    "手広交差点モチーフ（県道304号・32号）"
+   ],
+   "event": {
+    "title": "少数派ゲーム",
+    "short": [
+     "少数派",
+     "ゲーム"
+    ],
+    "tileLabel": "最初に止まった人から、全員で1回だけ",
+    "type": "group",
+    "game": "minority"
+   }
+  },
+  {
+   "id": "T82",
+   "sequenceNo": 27,
+   "agePhase": "high",
+   "category": "normal",
+   "normalPolarity": "plus",
+   "trigger": "land",
+   "scope": "playerRepeat",
+   "eventKey": "money:27",
+   "zone": "ofuna",
+   "anchor": {
+    "x": -9.4,
+    "z": -13.3
+   },
+   "next": [
+    "T23"
+   ],
+   "landmarkMotifs": [],
+   "event": {
+    "title": "SNSに投稿した動画がバズる",
+    "short": [
+     "動画が",
+     "バズる"
+    ],
+    "tileLabel": "収入",
+    "type": "money",
+    "delta": 5000
+   }
+  },
+  {
+   "id": "T23",
+   "sequenceNo": 28,
+   "agePhase": "high",
+   "category": "card",
+   "trigger": "land",
+   "scope": "playerRepeat",
+   "eventKey": "card:28",
+   "zone": "ofuna",
+   "anchor": {
+    "x": -9,
+    "z": -14
+   },
+   "next": [
+    "T24"
+   ],
+   "landmarkMotifs": [],
+   "event": {
+    "title": "カードをゲット！",
+    "short": [
+     "カードを",
+     "ゲット！"
+    ],
+    "tileLabel": "カードを1枚もらう",
+    "type": "card"
+   }
+  },
+  {
+   "id": "T24",
+   "sequenceNo": 29,
+   "agePhase": "high",
+   "category": "normal",
+   "normalPolarity": "minus",
+   "trigger": "land",
+   "scope": "playerRepeat",
+   "eventKey": "money:29",
+   "zone": "ofuna",
+   "anchor": {
+    "x": -8.3,
+    "z": -15.3
+   },
+   "next": [
+    "T25"
+   ],
+   "landmarkMotifs": [],
+   "event": {
+    "title": "バイトの面接に寝坊する",
+    "short": [
+     "バイトの",
+     "面接に",
+     "寝坊"
+    ],
+    "tileLabel": "出費",
+    "type": "money",
+    "delta": -2500
+   }
+  },
+  {
+   "id": "T25",
+   "sequenceNo": 30,
+   "agePhase": "high",
+   "category": "group",
+   "trigger": "land",
+   "scope": "roomOnce",
+   "eventKey": "group:30",
+   "zone": "ofuna",
+   "anchor": {
+    "x": -7.1,
+    "z": -16.1
+   },
+   "next": [
+    "T26"
+   ],
+   "landmarkMotifs": [
+    "大船駅周辺"
+   ],
+   "event": {
+    "title": "ランキング投票",
+    "short": [
+     "ランキング",
+     "投票"
+    ],
+    "tileLabel": "最初に止まった人から、全員で1回だけ",
+    "type": "group",
+    "game": "rankvote"
+   }
+  },
+  {
+   "id": "T26",
+   "sequenceNo": 31,
+   "agePhase": "university",
+   "category": "normal",
+   "normalPolarity": "plus",
+   "trigger": "land",
+   "scope": "playerRepeat",
+   "eventKey": "money:31",
+   "zone": "ofuna",
+   "anchor": {
+    "x": -5.7,
+    "z": -16.1
+   },
+   "next": [
+    "T27"
+   ],
+   "landmarkMotifs": [],
+   "event": {
+    "title": "大学のコンテストで優勝する",
+    "short": [
+     "コンテスト",
+     "で優勝"
+    ],
+    "tileLabel": "収入",
+    "type": "money",
+    "delta": 1500
+   }
+  },
+  {
+   "id": "T27",
+   "sequenceNo": 32,
+   "agePhase": "university",
+   "category": "toast",
+   "trigger": "land",
+   "scope": "playerRepeat",
+   "eventKey": "toast:32",
+   "zone": "ofuna",
+   "anchor": {
+    "x": -4.3,
+    "z": -15.9
+   },
+   "next": [
+    "T28"
+   ],
+   "landmarkMotifs": [],
+   "event": {
+    "title": "右隣の人と乾杯",
+    "short": [
+     "右隣と",
+     "乾杯"
+    ],
+    "tileLabel": "乾杯・パスは自由",
+    "type": "toast",
+    "theme": "right"
+   }
+  },
+  {
+   "id": "T28",
+   "sequenceNo": 33,
+   "agePhase": "university",
+   "category": "group",
+   "trigger": "land",
+   "scope": "roomOnce",
+   "eventKey": "group:33",
+   "zone": "ofuna",
+   "anchor": {
+    "x": -3,
+    "z": -15.1
+   },
+   "next": [
+    "T29"
+   ],
+   "landmarkMotifs": [],
+   "event": {
+    "title": "ストップウォッチ10秒ぴったり大会",
+    "short": [
+     "10秒",
+     "ぴったり"
+    ],
+    "tileLabel": "最初に止まった人から、全員で1回だけ",
+    "type": "group",
+    "game": "stopwatch"
+   }
+  },
+  {
+   "id": "T29",
+   "sequenceNo": 34,
+   "agePhase": "university",
+   "category": "normal",
+   "normalPolarity": "minus",
+   "trigger": "land",
+   "scope": "playerRepeat",
+   "eventKey": "money:34",
+   "zone": "kitakamakura",
+   "anchor": {
+    "x": -1.9,
+    "z": -14.2
+   },
+   "next": [
+    "T73"
+   ],
+   "landmarkMotifs": [],
+   "event": {
+    "title": "大学を留年する",
+    "short": [
+     "大学を",
+     "留年"
+    ],
+    "tileLabel": "出費",
+    "type": "money",
+    "delta": -2500
+   }
+  },
+  {
+   "id": "T73",
+   "sequenceNo": 35,
+   "agePhase": "university",
+   "category": "duel",
+   "trigger": "land",
+   "scope": "playerRepeat",
+   "eventKey": "duel:35",
+   "zone": "kitakamakura",
+   "anchor": {
+    "x": -1.3,
+    "z": -13.85
+   },
+   "next": [
+    "T30"
+   ],
+   "landmarkMotifs": [],
+   "event": {
+    "title": "ストップウォッチ10秒ぴったり対決",
+    "short": [
+     "10秒",
+     "ぴったり",
+     "対決"
+    ],
+    "tileLabel": "1人を指名して対戦",
+    "type": "duel",
+    "game": "stopwatch"
+   }
+  },
+  {
+   "id": "T30",
+   "sequenceNo": 36,
+   "agePhase": "university",
+   "category": "toast",
+   "trigger": "land",
+   "scope": "playerRepeat",
+   "eventKey": "toast:36",
+   "zone": "kitakamakura",
+   "anchor": {
+    "x": -0.7,
+    "z": -13.5
+   },
+   "next": [
+    "T74"
+   ],
+   "landmarkMotifs": [
+    "北鎌倉駅周辺"
+   ],
+   "event": {
+    "title": "左隣の人と乾杯",
+    "short": [
+     "左隣と",
+     "乾杯"
+    ],
+    "tileLabel": "乾杯・パスは自由",
+    "type": "toast",
+    "theme": "left"
+   }
+  },
+  {
+   "id": "T74",
+   "sequenceNo": 37,
+   "agePhase": "university",
+   "category": "normal",
+   "normalPolarity": "plus",
+   "trigger": "land",
+   "scope": "playerRepeat",
+   "eventKey": "money:37",
+   "zone": "kitakamakura",
+   "anchor": {
+    "x": -0.1,
+    "z": -13.15
+   },
+   "next": [
+    "T31"
+   ],
+   "landmarkMotifs": [],
+   "event": {
+    "title": "成人式のビンゴ大会で1等を当てる",
+    "short": [
+     "ビンゴで",
+     "1等"
+    ],
+    "tileLabel": "収入",
+    "type": "money",
+    "delta": 2500
+   }
+  },
+  {
+   "id": "T31",
+   "sequenceNo": 38,
+   "agePhase": "university",
+   "category": "groupToast",
+   "trigger": "land",
+   "scope": "roomOnce",
+   "eventKey": "groupToast:38",
+   "zone": "kitakamakura",
+   "anchor": {
+    "x": 0.5,
+    "z": -12.8
+   },
+   "next": [
+    "T32"
+   ],
+   "landmarkMotifs": [],
+   "event": {
+    "title": "全員で地元に乾杯",
+    "short": [
+     "地元に",
+     "乾杯"
+    ],
+    "tileLabel": "最初に止まった人から、全員で1回だけ",
+    "type": "groupToast",
+    "theme": "hometown"
+   }
+  },
+  {
+   "id": "T32",
+   "sequenceNo": 39,
+   "agePhase": "university",
+   "category": "toast",
+   "trigger": "land",
+   "scope": "playerRepeat",
+   "eventKey": "toast:39",
+   "zone": "kitakamakura",
+   "anchor": {
+    "x": 1.1,
+    "z": -11.5
+   },
+   "next": [
+    "T83"
+   ],
+   "landmarkMotifs": [],
+   "event": {
+    "title": "水分補給タイム！！！",
+    "short": [
+     "水分補給",
+     "タイム"
+    ],
+    "tileLabel": "乾杯・パスは自由",
+    "type": "toast",
+    "theme": "refill"
+   }
+  },
+  {
+   "id": "T83",
+   "sequenceNo": 40,
+   "agePhase": "university",
+   "category": "normal",
+   "normalPolarity": "minus",
+   "trigger": "land",
+   "scope": "playerRepeat",
+   "eventKey": "money:40",
+   "zone": "kitakamakura",
+   "anchor": {
+    "x": 1.02,
+    "z": -11.15
+   },
+   "next": [
+    "T75"
+   ],
+   "landmarkMotifs": [],
+   "event": {
+    "title": "大学の教材費を支払う",
+    "short": [
+     "大学の",
+     "教材費"
+    ],
+    "tileLabel": "出費",
+    "type": "money",
+    "delta": -1500
+   }
+  },
+  {
+   "id": "T75",
+   "sequenceNo": 41,
+   "agePhase": "university",
+   "category": "normal",
+   "normalPolarity": "minus",
+   "trigger": "land",
+   "scope": "playerRepeat",
+   "eventKey": "money:41",
+   "zone": "kitakamakura",
+   "anchor": {
+    "x": 0.95,
+    "z": -10.8
+   },
+   "next": [
+    "T33"
+   ],
+   "landmarkMotifs": [],
+   "event": {
+    "title": "成人式で調子に乗りすぎる",
+    "short": [
+     "成人式で",
+     "調子に",
+     "乗る"
+    ],
+    "tileLabel": "出費",
+    "type": "money",
+    "delta": -2500
+   }
+  },
+  {
+   "id": "T33",
+   "sequenceNo": 42,
+   "agePhase": "university",
+   "category": "normal",
+   "normalPolarity": "plus",
+   "trigger": "passOrLand",
+   "scope": "playerOnce",
+   "eventKey": "allowance:42",
+   "zone": "kitakamakura",
+   "anchor": {
+    "x": 0.8,
+    "z": -10.1
+   },
+   "next": [
+    "T34"
+   ],
+   "landmarkMotifs": [],
+   "event": {
+    "title": "お小遣い③",
+    "short": [
+     "お小遣い"
+    ],
+    "tileLabel": "通ると、出目 × $2,000",
+    "type": "allowance",
+    "no": 3
+   }
+  },
+  {
+   "id": "T34",
+   "sequenceNo": 43,
+   "agePhase": "university",
+   "category": "duel",
+   "trigger": "land",
+   "scope": "playerRepeat",
+   "eventKey": "duel:43",
+   "zone": "yama",
+   "anchor": {
+    "x": -0.4,
+    "z": -8.7
+   },
+   "next": [
+    "T35"
+   ],
+   "landmarkMotifs": [
+    "鎌倉山の丘陵"
+   ],
+   "event": {
+    "title": "高速しりとり対決",
+    "short": [
+     "しりとり",
+     "対決"
+    ],
+    "tileLabel": "1人を指名して対戦",
+    "type": "duel",
+    "game": "shiritori"
+   }
+  },
+  {
+   "id": "T35",
+   "sequenceNo": 44,
+   "agePhase": "university",
+   "category": "normal",
+   "normalPolarity": "plus",
+   "trigger": "land",
+   "scope": "playerRepeat",
+   "eventKey": "money:44",
+   "zone": "yama",
+   "anchor": {
+    "x": -1.8,
+    "z": -7.6
+   },
+   "next": [
+    "T84"
+   ],
+   "landmarkMotifs": [],
+   "event": {
+    "title": "アルバイトの臨時ボーナス",
+    "short": [
+     "バイトの",
+     "臨時収入"
+    ],
+    "tileLabel": "収入",
+    "type": "money",
+    "delta": 2000
+   }
+  },
+  {
+   "id": "T84",
+   "sequenceNo": 45,
+   "agePhase": "university",
+   "category": "normal",
+   "normalPolarity": "plus",
+   "trigger": "land",
+   "scope": "playerRepeat",
+   "eventKey": "money:45",
+   "zone": "yama",
+   "anchor": {
+    "x": -2.5,
+    "z": -7.25
+   },
+   "next": [
+    "T36"
+   ],
+   "landmarkMotifs": [],
+   "event": {
+    "title": "実家暮らしを続けて貯金に成功",
+    "short": [
+     "貯金に",
+     "成功"
+    ],
+    "tileLabel": "収入",
+    "type": "money",
+    "delta": 5000
+   }
+  },
+  {
+   "id": "T36",
+   "sequenceNo": 46,
+   "agePhase": "university",
+   "category": "groupToast",
+   "trigger": "land",
+   "scope": "roomOnce",
+   "eventKey": "groupToast:46",
+   "zone": "yama",
+   "anchor": {
+    "x": -3.2,
+    "z": -6.9
+   },
+   "next": [
+    "T42"
+   ],
+   "landmarkMotifs": [],
+   "event": {
+    "title": "山手線ゲーム＋乾杯",
+    "short": [
+     "山手線",
+     "ゲーム",
+     "＋乾杯"
+    ],
+    "tileLabel": "最初に止まった人から、全員で1回だけ",
+    "type": "groupToast",
+    "theme": "yamanote",
+    "game": "yamanote"
+   }
+  },
+  {
+   "id": "T42",
+   "sequenceNo": 47,
+   "agePhase": "university",
+   "category": "card",
+   "trigger": "land",
+   "scope": "playerRepeat",
+   "eventKey": "card:47",
+   "zone": "yama",
+   "anchor": {
+    "x": -2.8,
+    "z": -5.4
+   },
+   "next": [
+    "T43"
+   ],
+   "landmarkMotifs": [],
+   "event": {
+    "title": "カードをゲット！",
+    "short": [
+     "カードを",
+     "ゲット！"
+    ],
+    "tileLabel": "カードを1枚もらう",
+    "type": "card"
+   }
+  },
+  {
+   "id": "T43",
+   "sequenceNo": 48,
+   "agePhase": "university",
+   "category": "toast",
+   "trigger": "land",
+   "scope": "playerRepeat",
+   "eventKey": "toast:48",
+   "zone": "yama",
+   "anchor": {
+    "x": -2.5,
+    "z": -4
+   },
+   "next": [
+    "T44"
+   ],
+   "landmarkMotifs": [],
+   "event": {
+    "title": "今年の自分の頑張りに乾杯",
+    "short": [
+     "頑張りに",
+     "乾杯"
+    ],
+    "tileLabel": "乾杯・パスは自由",
+    "type": "toast",
+    "theme": "effort"
+   }
+  },
+  {
+   "id": "T44",
+   "sequenceNo": 49,
+   "agePhase": "university",
+   "category": "normal",
+   "normalPolarity": "plus",
+   "trigger": "land",
+   "scope": "playerRepeat",
+   "eventKey": "money:49",
+   "zone": "yama",
+   "anchor": {
+    "x": -3.2,
+    "z": -2.6
+   },
+   "next": [
+    "T45"
+   ],
+   "landmarkMotifs": [],
+   "event": {
+    "title": "第一志望の企業に内定する",
+    "short": [
+     "第一志望",
+     "に内定"
+    ],
+    "tileLabel": "収入",
+    "type": "money",
+    "delta": 5000
+   }
+  },
+  {
+   "id": "T45",
+   "sequenceNo": 50,
+   "agePhase": "university",
+   "category": "group",
+   "trigger": "land",
+   "scope": "roomOnce",
+   "eventKey": "group:50",
+   "zone": "yama",
+   "anchor": {
+    "x": -4.1,
+    "z": -1.5
+   },
+   "next": [
+    "T46"
+   ],
+   "landmarkMotifs": [],
+   "event": {
+    "title": "多数派ゲーム",
+    "short": [
+     "多数派",
+     "ゲーム"
+    ],
+    "tileLabel": "最初に止まった人から、全員で1回だけ",
+    "type": "group",
+    "game": "majority"
+   }
+  },
+  {
+   "id": "T46",
+   "sequenceNo": 51,
+   "agePhase": "adult",
+   "category": "settlement",
+   "trigger": "forcedStop",
+   "scope": "playerOnce",
+   "eventKey": "settle:51",
+   "zone": "yama",
+   "anchor": {
+    "x": -5.4,
+    "z": -1.2
+   },
+   "next": [
+    "T88"
+   ],
+   "landmarkMotifs": [],
+   "visualScale": 2,
+   "event": {
+    "title": "社会人・職業選択",
+    "short": [
+     "社会人",
+     "職業選択"
+    ],
+    "tileLabel": "必ず止まり、3つの候補から仕事を選ぶ",
+    "type": "settle",
+    "step": "job",
+    "stop": true
+   }
+  },
+  {
+   "id": "T88",
+   "sequenceNo": 52,
+   "agePhase": "adult",
+   "category": "normal",
+   "normalPolarity": "plus",
+   "trigger": "land",
+   "scope": "playerRepeat",
+   "eventKey": "money:52",
+   "zone": "yama",
+   "anchor": {
+    "x": -4.5,
+    "z": -1.78
+   },
+   "next": [
+    "T89"
+   ],
+   "landmarkMotifs": [],
+   "event": {
+    "title": "会社から臨時ボーナス",
+    "short": [
+     "臨時",
+     "ボーナス"
+    ],
+    "tileLabel": "収入",
+    "type": "money",
+    "delta": 2500
+   }
+  },
+  {
+   "id": "T89",
+   "sequenceNo": 53,
+   "agePhase": "adult",
+   "category": "duel",
+   "trigger": "land",
+   "scope": "playerRepeat",
+   "eventKey": "duel:53",
+   "zone": "yama",
+   "anchor": {
+    "x": -4.48,
+    "z": -3.66
+   },
+   "next": [
+    "T90"
+   ],
+   "landmarkMotifs": [],
+   "event": {
+    "title": "にらめっこ対決",
+    "short": [
+     "にらめっこ",
+     "対決"
+    ],
+    "tileLabel": "1人を指名して対戦",
+    "type": "duel",
+    "game": "stare"
+   }
+  },
+  {
+   "id": "T90",
+   "sequenceNo": 54,
+   "agePhase": "adult",
+   "category": "normal",
+   "normalPolarity": "plus",
+   "trigger": "land",
+   "scope": "playerRepeat",
+   "eventKey": "money:54",
+   "zone": "yama",
+   "anchor": {
+    "x": -4.46,
+    "z": -5.53
+   },
+   "next": [
+    "T37"
+   ],
+   "landmarkMotifs": [],
+   "event": {
+    "title": "実家を観光客向けの民泊にする",
+    "short": [
+     "実家を",
+     "民泊に"
+    ],
+    "tileLabel": "収入",
+    "type": "money",
+    "delta": 7500
+   }
+  },
+  {
+   "id": "T37",
+   "sequenceNo": 55,
+   "agePhase": "adult",
+   "category": "card",
+   "trigger": "land",
+   "scope": "playerRepeat",
+   "eventKey": "card:55",
+   "zone": "yama",
+   "anchor": {
+    "x": -4.6,
+    "z": -7.6
+   },
+   "next": [
+    "T38"
+   ],
+   "landmarkMotifs": [],
+   "event": {
+    "title": "カードをゲット！",
+    "short": [
+     "カードを",
+     "ゲット！"
+    ],
+    "tileLabel": "カードを1枚もらう",
+    "type": "card"
+   }
+  },
+  {
+   "id": "T38",
+   "sequenceNo": 56,
+   "agePhase": "adult",
+   "category": "group",
+   "trigger": "land",
+   "scope": "roomOnce",
+   "eventKey": "group:56",
+   "zone": "yama",
+   "anchor": {
+    "x": -5.9,
+    "z": -6.7
+   },
+   "next": [
+    "T39"
+   ],
+   "landmarkMotifs": [],
+   "event": {
+    "title": "インディアンポーカー",
+    "short": [
+     "インディ",
+     "アンポ",
+     "ーカー"
+    ],
+    "tileLabel": "最初に止まった人から、全員で1回だけ",
+    "type": "group",
+    "game": "poker"
+   }
+  },
+  {
+   "id": "T39",
+   "sequenceNo": 57,
+   "agePhase": "adult",
+   "category": "normal",
+   "normalPolarity": "plus",
+   "trigger": "land",
+   "scope": "playerRepeat",
+   "eventKey": "money:57",
+   "zone": "yama",
+   "anchor": {
+    "x": -6.5,
+    "z": -5.4
+   },
+   "next": [
+    "T40"
+   ],
+   "landmarkMotifs": [
+    "鎌倉山の桜並木モチーフ"
+   ],
+   "event": {
+    "title": "小町通りで古民家カフェを開業",
+    "short": [
+     "古民家",
+     "カフェ開業"
+    ],
+    "tileLabel": "収入",
+    "type": "money",
+    "delta": 7500
+   }
+  },
+  {
+   "id": "T40",
+   "sequenceNo": 58,
+   "agePhase": "adult",
+   "category": "toast",
+   "trigger": "land",
+   "scope": "playerRepeat",
+   "eventKey": "toast:58",
+   "zone": "yama",
+   "anchor": {
+    "x": -6.7,
+    "z": -4
+   },
+   "next": [
+    "T41"
+   ],
+   "landmarkMotifs": [],
+   "event": {
+    "title": "好きな人を指名して乾杯",
+    "short": [
+     "指名して",
+     "乾杯"
+    ],
+    "tileLabel": "乾杯・パスは自由",
+    "type": "toast",
+    "theme": "pick"
+   }
+  },
+  {
+   "id": "T41",
+   "sequenceNo": 59,
+   "agePhase": "adult",
+   "category": "normal",
+   "normalPolarity": "minus",
+   "trigger": "passOrLand",
+   "scope": "playerOnce",
+   "eventKey": "insurance:59",
+   "zone": "yama",
+   "anchor": {
+    "x": -6.2,
+    "z": -2.7
+   },
+   "next": [
+    "T47"
+   ],
+   "landmarkMotifs": [],
+   "event": {
+    "title": "保険の加入チャンス",
+    "short": [
+     "保険の",
+     "加入"
+    ],
+    "tileLabel": "通ると、保険に入れる",
+    "type": "insurance",
+    "timing": "pass",
+    "offers": [
+     "life",
+     "auto",
+     "fire"
+    ]
+   }
+  },
+  {
+   "id": "T47",
+   "sequenceNo": 60,
+   "agePhase": "adult",
+   "category": "groupToast",
+   "trigger": "land",
+   "scope": "roomOnce",
+   "eventKey": "groupToast:60",
+   "zone": "yama",
+   "anchor": {
+    "x": -6.7,
+    "z": -1.1
+   },
+   "next": [
+    "T48"
+   ],
+   "landmarkMotifs": [],
+   "event": {
+    "title": "全員で今年一年に乾杯",
+    "short": [
+     "今年一年",
+     "に乾杯"
+    ],
+    "tileLabel": "最初に止まった人から、全員で1回だけ",
+    "type": "groupToast",
+    "theme": "year"
+   }
+  },
+  {
+   "id": "T48",
+   "sequenceNo": 61,
+   "agePhase": "adult",
+   "category": "normal",
+   "normalPolarity": "plus",
+   "trigger": "land",
+   "scope": "playerRepeat",
+   "eventKey": "money:61",
+   "zone": "coastwest",
+   "anchor": {
+    "x": -8.2,
+    "z": -0.6
+   },
+   "next": [
+    "T49"
+   ],
+   "landmarkMotifs": [
+    "腰越大船線モチーフ（県道304号）"
+   ],
+   "event": {
+    "title": "宝くじに当選する",
+    "short": [
+     "宝くじに",
+     "当選"
+    ],
+    "tileLabel": "収入",
+    "type": "money",
+    "delta": 15000
+   }
+  },
+  {
+   "id": "T49",
+   "sequenceNo": 62,
+   "agePhase": "adult",
+   "category": "duel",
+   "trigger": "land",
+   "scope": "playerRepeat",
+   "eventKey": "duel:62",
+   "zone": "coastwest",
+   "anchor": {
+    "x": -9.6,
+    "z": 0.2
+   },
+   "next": [
+    "T76"
+   ],
+   "landmarkMotifs": [],
+   "event": {
+    "title": "山手線ゲーム対決",
+    "short": [
+     "山手線",
+     "対決"
+    ],
+    "tileLabel": "1人を指名して対戦",
+    "type": "duel",
+    "game": "yamanote"
+   }
+  },
+  {
+   "id": "T76",
+   "sequenceNo": 63,
+   "agePhase": "adult",
+   "category": "normal",
+   "normalPolarity": "minus",
+   "trigger": "passOrLand",
+   "scope": "playerOnce",
+   "eventKey": "house:63",
+   "zone": "coastwest",
+   "anchor": {
+    "x": -9.9,
+    "z": 0.8
+   },
+   "next": [
+    "T50"
+   ],
+   "landmarkMotifs": [],
+   "event": {
+    "title": "自宅購入チャンス",
+    "short": [
+     "自宅を",
+     "買う？"
+    ],
+    "tileLabel": "通ると、自宅を買える",
+    "type": "house",
+    "timing": "pass"
+   }
+  },
+  {
+   "id": "T50",
+   "sequenceNo": 64,
+   "agePhase": "adult",
+   "category": "card",
+   "trigger": "land",
+   "scope": "playerRepeat",
+   "eventKey": "card:64",
+   "zone": "coastwest",
+   "anchor": {
+    "x": -10.2,
+    "z": 1.4
+   },
+   "next": [
+    "T51"
+   ],
+   "landmarkMotifs": [],
+   "event": {
+    "title": "カードをゲット！",
+    "short": [
+     "カードを",
+     "ゲット！"
+    ],
+    "tileLabel": "カードを1枚もらう",
+    "type": "card"
+   }
+  },
+  {
+   "id": "T51",
+   "sequenceNo": 65,
+   "agePhase": "adult",
+   "category": "toast",
+   "trigger": "land",
+   "scope": "playerRepeat",
+   "eventKey": "toast:65",
+   "zone": "coastwest",
+   "anchor": {
+    "x": -10.3,
+    "z": 2.9
+   },
+   "next": [
+    "T52"
+   ],
+   "landmarkMotifs": [],
+   "event": {
+    "title": "所持金1位の人と乾杯",
+    "short": [
+     "1位と",
+     "乾杯"
+    ],
+    "tileLabel": "乾杯・パスは自由",
+    "type": "toast",
+    "theme": "top"
+   }
+  },
+  {
+   "id": "T52",
+   "sequenceNo": 66,
+   "agePhase": "adult",
+   "category": "normal",
+   "normalPolarity": "plus",
+   "trigger": "land",
+   "scope": "playerRepeat",
+   "eventKey": "money:66",
+   "zone": "coastwest",
+   "anchor": {
+    "x": -11.6,
+    "z": 4
+   },
+   "next": [
+    "T77"
+   ],
+   "landmarkMotifs": [
+    "鎌倉高等学校（周辺景観）"
+   ],
+   "event": {
+    "title": "鎌倉の土地を相続する",
+    "short": [
+     "土地を",
+     "相続"
+    ],
+    "tileLabel": "収入",
+    "type": "money",
+    "delta": 10000
+   }
+  },
+  {
+   "id": "T77",
+   "sequenceNo": 67,
+   "agePhase": "adult",
+   "category": "group",
+   "trigger": "land",
+   "scope": "roomOnce",
+   "eventKey": "group:67",
+   "zone": "coastwest",
+   "anchor": {
+    "x": -12.2,
+    "z": 4.55
+   },
+   "next": [
+    "T53"
+   ],
+   "landmarkMotifs": [],
+   "event": {
+    "title": "トランプのハイ＆ロー",
+    "short": [
+     "ハイ＆",
+     "ロー"
+    ],
+    "tileLabel": "最初に止まった人から、全員で1回だけ",
+    "type": "group",
+    "game": "highlow"
+   }
+  },
+  {
+   "id": "T53",
+   "sequenceNo": 68,
+   "agePhase": "adult",
+   "category": "normal",
+   "normalPolarity": "minus",
+   "trigger": "land",
+   "scope": "playerRepeat",
+   "eventKey": "money:68",
+   "zone": "coastwest",
+   "anchor": {
+    "x": -12.8,
+    "z": 5.1
+   },
+   "next": [
+    "T54"
+   ],
+   "landmarkMotifs": [
+    "国道134号・鎌倉高校前駅周辺"
+   ],
+   "event": {
+    "title": "大船で終電を逃してタクシー帰宅",
+    "short": [
+     "終電を",
+     "逃して",
+     "タクシー"
+    ],
+    "tileLabel": "出費",
+    "type": "money",
+    "delta": -1500
+   }
+  },
+  {
+   "id": "T54",
+   "sequenceNo": 69,
+   "agePhase": "adult",
+   "category": "normal",
+   "normalPolarity": "minus",
+   "trigger": "land",
+   "scope": "playerRepeat",
+   "eventKey": "money:69",
+   "zone": "coastwest",
+   "anchor": {
+    "x": -12.5,
+    "z": 6.5
+   },
+   "next": [
+    "T55"
+   ],
+   "landmarkMotifs": [],
+   "event": {
+    "title": "原付で事故を起こす",
+    "short": [
+     "原付で",
+     "事故"
+    ],
+    "tileLabel": "出費（保険の対象）",
+    "type": "money",
+    "delta": -5000,
+    "insurance": "auto"
+   }
+  },
+  {
+   "id": "T55",
+   "sequenceNo": 70,
+   "agePhase": "adult",
+   "category": "groupToast",
+   "trigger": "land",
+   "scope": "roomOnce",
+   "eventKey": "groupToast:70",
+   "zone": "coastwest",
+   "anchor": {
+    "x": -11.1,
+    "z": 7.2
+   },
+   "next": [
+    "T78"
+   ],
+   "landmarkMotifs": [],
+   "event": {
+    "title": "サイコロ大会＋乾杯",
+    "short": [
+     "サイコロ",
+     "大会",
+     "＋乾杯"
+    ],
+    "tileLabel": "最初に止まった人から、全員で1回だけ",
+    "type": "groupToast",
+    "theme": "dice",
+    "game": "dice"
+   }
+  },
+  {
+   "id": "T78",
+   "sequenceNo": 71,
+   "agePhase": "adult",
+   "category": "normal",
+   "normalPolarity": "plus",
+   "trigger": "land",
+   "scope": "playerRepeat",
+   "eventKey": "money:71",
+   "zone": "coastwest",
+   "anchor": {
+    "x": -10.35,
+    "z": 7.2
+   },
+   "next": [
+    "T56"
+   ],
+   "landmarkMotifs": [],
+   "event": {
+    "title": "地元の友達と起業して大成功",
+    "short": [
+     "起業して",
+     "大成功"
+    ],
+    "tileLabel": "収入",
+    "type": "money",
+    "delta": 10000
+   }
+  },
+  {
+   "id": "T56",
+   "sequenceNo": 72,
+   "agePhase": "adult",
+   "category": "duel",
+   "trigger": "land",
+   "scope": "playerRepeat",
+   "eventKey": "duel:72",
+   "zone": "shichiri",
+   "anchor": {
+    "x": -9.6,
+    "z": 7.2
+   },
+   "next": [
+    "T85"
+   ],
+   "landmarkMotifs": [
+    "七里ガ浜高等学校（周辺景観）"
+   ],
+   "event": {
+    "title": "指スマ対決",
+    "short": [
+     "指スマ",
+     "対決"
+    ],
+    "tileLabel": "1人を指名して対戦",
+    "type": "duel",
+    "game": "thumbs"
+   }
+  },
+  {
+   "id": "T85",
+   "sequenceNo": 73,
+   "agePhase": "adult",
+   "category": "toast",
+   "trigger": "land",
+   "scope": "playerRepeat",
+   "eventKey": "toast:73",
+   "zone": "shichiri",
+   "anchor": {
+    "x": -8.9,
+    "z": 7.3
+   },
+   "next": [
+    "T57"
+   ],
+   "landmarkMotifs": [],
+   "event": {
+    "title": "所持金最下位の人と乾杯",
+    "short": [
+     "最下位と",
+     "乾杯"
+    ],
+    "tileLabel": "乾杯・パスは自由",
+    "type": "toast",
+    "theme": "bottom"
+   }
+  },
+  {
+   "id": "T57",
+   "sequenceNo": 74,
+   "agePhase": "adult",
+   "category": "normal",
+   "normalPolarity": "minus",
+   "trigger": "passOrLand",
+   "scope": "playerOnce",
+   "eventKey": "stock:74",
+   "zone": "shichiri",
+   "anchor": {
+    "x": -8.2,
+    "z": 7.4
+   },
+   "next": [
+    "T58"
+   ],
+   "landmarkMotifs": [
+    "七里ヶ浜・国道134号"
+   ],
+   "event": {
+    "title": "株の売買チャンス",
+    "short": [
+     "株の",
+     "売買"
+    ],
+    "tileLabel": "通ると、株を売り買いできる",
+    "type": "stock",
+    "timing": "pass"
+   }
+  },
+  {
+   "id": "T58",
+   "sequenceNo": 75,
+   "agePhase": "adult",
+   "category": "card",
+   "trigger": "land",
+   "scope": "playerRepeat",
+   "eventKey": "card:75",
+   "zone": "shichiri",
+   "anchor": {
+    "x": -6.7,
+    "z": 7.7
+   },
+   "next": [
+    "T59"
+   ],
+   "landmarkMotifs": [],
+   "event": {
+    "title": "カードをゲット！",
+    "short": [
+     "カードを",
+     "ゲット！"
+    ],
+    "tileLabel": "カードを1枚もらう",
+    "type": "card"
+   }
+  },
+  {
+   "id": "T59",
+   "sequenceNo": 76,
+   "agePhase": "adult",
+   "category": "normal",
+   "normalPolarity": "plus",
+   "trigger": "land",
+   "scope": "playerRepeat",
+   "eventKey": "money:76",
+   "zone": "shichiri",
+   "anchor": {
+    "x": -5.2,
+    "z": 7.9
+   },
+   "next": [
+    "T79"
+   ],
+   "landmarkMotifs": [],
+   "event": {
+    "title": "株で大儲けする",
+    "short": [
+     "株で",
+     "大儲け"
+    ],
+    "tileLabel": "収入",
+    "type": "money",
+    "delta": 10000
+   }
+  },
+  {
+   "id": "T79",
+   "sequenceNo": 77,
+   "agePhase": "adult",
+   "category": "group",
+   "trigger": "land",
+   "scope": "roomOnce",
+   "eventKey": "group:77",
+   "zone": "shichiri",
+   "anchor": {
+    "x": -4.45,
+    "z": 8.05
+   },
+   "next": [
+    "T60"
+   ],
+   "landmarkMotifs": [],
+   "event": {
+    "title": "学生時代の一番恥ずかしい黒歴史",
+    "short": [
+     "学生時代",
+     "の黒歴史"
+    ],
+    "tileLabel": "最初に止まった人から、全員で1回だけ",
+    "type": "group",
+    "game": "talk",
+    "topic": "school"
+   }
+  },
+  {
+   "id": "T60",
+   "sequenceNo": 78,
+   "agePhase": "adult",
+   "category": "normal",
+   "normalPolarity": "minus",
+   "trigger": "land",
+   "scope": "playerRepeat",
+   "eventKey": "money:78",
+   "zone": "shichiri",
+   "anchor": {
+    "x": -3.7,
+    "z": 8.2
+   },
+   "next": [
+    "T61"
+   ],
+   "landmarkMotifs": [
+    "稲村ヶ崎"
+   ],
+   "event": {
+    "title": "酔った勢いで高級時計を買う",
+    "short": [
+     "勢いで",
+     "高級時計"
+    ],
+    "tileLabel": "出費",
+    "type": "money",
+    "delta": -7500
+   }
+  },
+  {
+   "id": "T61",
+   "sequenceNo": 79,
+   "agePhase": "adult",
+   "category": "toast",
+   "trigger": "land",
+   "scope": "playerRepeat",
+   "eventKey": "toast:79",
+   "zone": "shichiri",
+   "anchor": {
+    "x": -2.2,
+    "z": 8.5
+   },
+   "next": [
+    "T62"
+   ],
+   "landmarkMotifs": [],
+   "event": {
+    "title": "一番付き合いが長い友達と乾杯",
+    "short": [
+     "長い友達",
+     "と乾杯"
+    ],
+    "tileLabel": "乾杯・パスは自由",
+    "type": "toast",
+    "theme": "longest"
+   }
+  },
+  {
+   "id": "T62",
+   "sequenceNo": 80,
+   "agePhase": "adult",
+   "category": "settlement",
+   "trigger": "forcedStop",
+   "scope": "playerOnce",
+   "eventKey": "settle:80",
+   "zone": "central",
+   "anchor": {
+    "x": 0,
+    "z": 8.5
+   },
+   "next": [
+    "T63"
+   ],
+   "landmarkMotifs": [
+    "由比ヶ浜"
+   ],
+   "visualScale": 2,
+   "event": {
+    "title": "人生の岐路・結婚",
+    "short": [
+     "人生の",
+     "岐路"
+    ],
+    "tileLabel": "必ず止まり、これからの生き方を選ぶ",
+    "type": "settle",
+    "step": "marry",
+    "stop": true
+   }
+  },
+  {
+   "id": "T63",
+   "sequenceNo": 81,
+   "agePhase": "adult",
+   "category": "normal",
+   "normalPolarity": "plus",
+   "trigger": "land",
+   "scope": "playerRepeat",
+   "eventKey": "money:81",
+   "zone": "central",
+   "anchor": {
+    "x": 2,
+    "z": 8.5
+   },
+   "next": [
+    "T64"
+   ],
+   "landmarkMotifs": [],
+   "event": {
+    "title": "玉の輿に乗る",
+    "short": [
+     "玉の輿に",
+     "乗る"
+    ],
+    "tileLabel": "収入",
+    "type": "money",
+    "delta": 7500,
+    "alone": "思わぬ臨時収入"
+   }
+  },
+  {
+   "id": "T64",
+   "sequenceNo": 82,
+   "agePhase": "adult",
+   "category": "duel",
+   "trigger": "land",
+   "scope": "playerRepeat",
+   "eventKey": "duel:82",
+   "zone": "central",
+   "anchor": {
+    "x": 3.5,
+    "z": 7.3
+   },
+   "next": [
+    "T65"
+   ],
+   "landmarkMotifs": [
+    "若宮大路（海側）"
+   ],
+   "event": {
+    "title": "トランプ一発勝負",
+    "short": [
+     "トランプ",
+     "一発勝負"
+    ],
+    "tileLabel": "1人を指名して対戦",
+    "type": "duel",
+    "game": "highcard"
+   }
+  },
+  {
+   "id": "T65",
+   "sequenceNo": 83,
+   "agePhase": "adult",
+   "category": "card",
+   "trigger": "land",
+   "scope": "playerRepeat",
+   "eventKey": "card:83",
+   "zone": "central",
+   "anchor": {
+    "x": 3.6,
+    "z": 5.6
+   },
+   "next": [
+    "T66"
+   ],
+   "landmarkMotifs": [
+    "若宮大路"
+   ],
+   "event": {
+    "title": "カードをゲット！",
+    "short": [
+     "カードを",
+     "ゲット！"
+    ],
+    "tileLabel": "カードを1枚もらう",
+    "type": "card"
+   }
+  },
+  {
+   "id": "T66",
+   "sequenceNo": 84,
+   "agePhase": "adult",
+   "category": "normal",
+   "normalPolarity": "minus",
+   "trigger": "land",
+   "scope": "playerRepeat",
+   "eventKey": "money:84",
+   "zone": "central",
+   "anchor": {
+    "x": 3.7,
+    "z": 4
+   },
+   "next": [
+    "T80"
+   ],
+   "landmarkMotifs": [
+    "若宮大路"
+   ],
+   "event": {
+    "title": "結婚式に友達を呼びすぎる",
+    "short": [
+     "友達を",
+     "呼び",
+     "すぎる"
+    ],
+    "tileLabel": "出費",
+    "type": "money",
+    "delta": -5000,
+    "alone": "大きな祝い会の出費"
+   }
+  },
+  {
+   "id": "T80",
+   "sequenceNo": 85,
+   "agePhase": "adult",
+   "category": "normal",
+   "normalPolarity": "plus",
+   "trigger": "land",
+   "scope": "playerRepeat",
+   "eventKey": "gift:85",
+   "zone": "central",
+   "anchor": {
+    "x": 3.75,
+    "z": 3.15
+   },
+   "next": [
+    "T67"
+   ],
+   "landmarkMotifs": [],
+   "event": {
+    "title": "家族が増えた",
+    "short": [
+     "家族が",
+     "増えた"
+    ],
+    "tileLabel": "ほかの人から$150ずつ",
+    "type": "gift",
+    "family": "kids",
+    "alone": "友人とのお祝い"
+   }
+  },
+  {
+   "id": "T67",
+   "sequenceNo": 86,
+   "agePhase": "adult",
+   "category": "group",
+   "trigger": "land",
+   "scope": "roomOnce",
+   "eventKey": "group:86",
+   "zone": "central",
+   "anchor": {
+    "x": 3.8,
+    "z": 2.3
+   },
+   "next": [
+    "T81"
+   ],
+   "landmarkMotifs": [],
+   "event": {
+    "title": "トランプ一発勝負",
+    "short": [
+     "トランプ",
+     "一発勝負"
+    ],
+    "tileLabel": "最初に止まった人から、全員で1回だけ",
+    "type": "group",
+    "game": "highcard"
+   }
+  },
+  {
+   "id": "T81",
+   "sequenceNo": 87,
+   "agePhase": "adult",
+   "category": "toast",
+   "trigger": "land",
+   "scope": "playerRepeat",
+   "eventKey": "toast:87",
+   "zone": "central",
+   "anchor": {
+    "x": 3.85,
+    "z": 1.5
+   },
+   "next": [
+    "T68"
+   ],
+   "landmarkMotifs": [],
+   "event": {
+    "title": "小さなグラスで乾杯",
+    "short": [
+     "小さな",
+     "グラスで",
+     "乾杯"
+    ],
+    "tileLabel": "乾杯・パスは自由",
+    "type": "toast",
+    "theme": "glass"
+   }
+  },
+  {
+   "id": "T68",
+   "sequenceNo": 88,
+   "agePhase": "adult",
+   "category": "normal",
+   "normalPolarity": "minus",
+   "trigger": "passOrLand",
+   "scope": "playerOnce",
+   "eventKey": "villa:88",
+   "zone": "central",
+   "anchor": {
+    "x": 3.9,
+    "z": 0.7
+   },
+   "next": [
+    "T69"
+   ],
+   "landmarkMotifs": [
+    "鶴岡八幡宮（モチーフ）"
+   ],
+   "event": {
+    "title": "別荘購入チャンス",
+    "short": [
+     "別荘を",
+     "買う？"
+    ],
+    "tileLabel": "通ると、別荘を買える",
+    "type": "villa",
+    "timing": "pass"
+   }
+  },
+  {
+   "id": "T69",
+   "sequenceNo": 89,
+   "agePhase": "adult",
+   "category": "duel",
+   "trigger": "land",
+   "scope": "playerRepeat",
+   "eventKey": "duel:89",
+   "zone": "central",
+   "anchor": {
+    "x": 2.5,
+    "z": 0.4
+   },
+   "next": [
+    "T70"
+   ],
+   "landmarkMotifs": [],
+   "event": {
+    "title": "インディアンポーカー対決",
+    "short": [
+     "ポーカー",
+     "対決"
+    ],
+    "tileLabel": "1人を指名して対戦",
+    "type": "duel",
+    "game": "poker"
+   }
+  },
+  {
+   "id": "T70",
+   "sequenceNo": 90,
+   "agePhase": "adult",
+   "category": "normal",
+   "normalPolarity": "plus",
+   "trigger": "land",
+   "scope": "playerRepeat",
+   "eventKey": "money:90",
+   "zone": "central",
+   "anchor": {
+    "x": 1.6,
+    "z": 1.5
+   },
+   "next": [
+    "T71"
+   ],
+   "landmarkMotifs": [],
+   "event": {
+    "title": "鎌倉市長に当選する",
+    "short": [
+     "市長に",
+     "当選"
+    ],
+    "tileLabel": "収入",
+    "type": "money",
+    "delta": 10000
+   }
+  },
+  {
+   "id": "T71",
+   "sequenceNo": 91,
+   "agePhase": "adult",
+   "category": "groupToast",
+   "trigger": "land",
+   "scope": "roomOnce",
+   "eventKey": "groupToast:91",
+   "zone": "central",
+   "anchor": {
+    "x": 1.4,
+    "z": 3
+   },
+   "next": [
+    "T91"
+   ],
+   "landmarkMotifs": [
+    "鎌倉駅周辺"
+   ],
+   "event": {
+    "title": "全員で10年前の思い出を振り返って乾杯",
+    "short": [
+     "10年前の",
+     "思い出に",
+     "乾杯"
+    ],
+    "tileLabel": "最初に止まった人から、全員で1回だけ",
+    "type": "groupToast",
+    "theme": "decade"
+   }
+  },
+  {
+   "id": "T91",
+   "sequenceNo": 92,
+   "agePhase": "adult",
+   "category": "normal",
+   "normalPolarity": "minus",
+   "trigger": "land",
+   "scope": "playerRepeat",
+   "eventKey": "money:92",
+   "zone": "central",
+   "anchor": {
+    "x": 3.2,
+    "z": -4.45
+   },
+   "next": [
+    "T92"
+   ],
+   "landmarkMotifs": [],
+   "event": {
+    "title": "鎌倉市長選挙に落選する",
+    "short": [
+     "市長選挙",
+     "に落選"
+    ],
+    "tileLabel": "出費",
+    "type": "money",
+    "delta": -5000
+   }
+  },
+  {
+   "id": "T92",
+   "sequenceNo": 93,
+   "agePhase": "adult",
+   "category": "card",
+   "trigger": "land",
+   "scope": "playerRepeat",
+   "eventKey": "card:93",
+   "zone": "central",
+   "anchor": {
+    "x": 4.62,
+    "z": -4.45
+   },
+   "next": [
+    "T93"
+   ],
+   "landmarkMotifs": [],
+   "event": {
+    "title": "カードをゲット！",
+    "short": [
+     "カードを",
+     "ゲット！"
+    ],
+    "tileLabel": "カードを1枚もらう",
+    "type": "card"
+   }
+  },
+  {
+   "id": "T93",
+   "sequenceNo": 94,
+   "agePhase": "adult",
+   "category": "toast",
+   "trigger": "land",
+   "scope": "playerRepeat",
+   "eventKey": "toast:94",
+   "zone": "central",
+   "anchor": {
+    "x": 5.95,
+    "z": -4.45
+   },
+   "next": [
+    "T94"
+   ],
+   "landmarkMotifs": [],
+   "event": {
+    "title": "昔の思い出を話して乾杯",
+    "short": [
+     "思い出を",
+     "話して",
+     "乾杯"
+    ],
+    "tileLabel": "乾杯・パスは自由",
+    "type": "toast",
+    "theme": "memory"
+   }
+  },
+  {
+   "id": "T94",
+   "sequenceNo": 95,
+   "agePhase": "adult",
+   "category": "group",
+   "trigger": "land",
+   "scope": "roomOnce",
+   "eventKey": "group:95",
+   "zone": "central",
+   "anchor": {
+    "x": 7.28,
+    "z": -4.45
+   },
+   "next": [
+    "T95"
+   ],
+   "landmarkMotifs": [],
+   "event": {
+    "title": "このメンバーとの一番面白かった思い出",
+    "short": [
+     "みんなとの",
+     "思い出"
+    ],
+    "tileLabel": "最初に止まった人から、全員で1回だけ",
+    "type": "group",
+    "game": "talk",
+    "topic": "member"
+   }
+  },
+  {
+   "id": "T95",
+   "sequenceNo": 96,
+   "agePhase": "adult",
+   "category": "normal",
+   "normalPolarity": "minus",
+   "trigger": "land",
+   "scope": "playerRepeat",
+   "eventKey": "money:96",
+   "zone": "central",
+   "anchor": {
+    "x": 8.61,
+    "z": -4.45
+   },
+   "next": [
+    "T96"
+   ],
+   "landmarkMotifs": [],
+   "event": {
+    "title": "会社をクビになる",
+    "short": [
+     "会社を",
+     "クビに"
+    ],
+    "tileLabel": "出費（保険の対象）",
+    "type": "money",
+    "delta": -7500,
+    "insurance": "life",
+    "covered": "休養・失職に伴う出費"
+   }
+  },
+  {
+   "id": "T96",
+   "sequenceNo": 97,
+   "agePhase": "adult",
+   "category": "duel",
+   "trigger": "land",
+   "scope": "playerRepeat",
+   "eventKey": "duel:97",
+   "zone": "central",
+   "anchor": {
+    "x": 9.94,
+    "z": -4.45
+   },
+   "next": [
+    "T97"
+   ],
+   "landmarkMotifs": [],
+   "event": {
+    "title": "2人を指名して3人で連打対決",
+    "short": [
+     "3人で",
+     "連打対決"
+    ],
+    "tileLabel": "2人を指名して対戦",
+    "type": "duel",
+    "game": "tap",
+    "three": true
+   }
+  },
+  {
+   "id": "T97",
+   "sequenceNo": 98,
+   "agePhase": "adult",
+   "category": "normal",
+   "normalPolarity": "plus",
+   "trigger": "land",
+   "scope": "playerRepeat",
+   "eventKey": "money:98",
+   "zone": "central",
+   "anchor": {
+    "x": 11.18,
+    "z": -4.1
+   },
+   "next": [
+    "T98"
+   ],
+   "landmarkMotifs": [],
+   "event": {
+    "title": "旅行キャンペーンで賞金を獲得",
+    "short": [
+     "旅行で",
+     "賞金"
+    ],
+    "tileLabel": "収入",
+    "type": "money",
+    "delta": 1500
+   }
+  },
+  {
+   "id": "T98",
+   "sequenceNo": 99,
+   "agePhase": "adult",
+   "category": "toast",
+   "trigger": "land",
+   "scope": "playerRepeat",
+   "eventKey": "toast:99",
+   "zone": "central",
+   "anchor": {
+    "x": 12.05,
+    "z": -3.05
+   },
+   "next": [
+    "T99"
+   ],
+   "landmarkMotifs": [],
+   "event": {
+    "title": "今日一番面白かった人と乾杯",
+    "short": [
+     "面白い人",
+     "と乾杯"
+    ],
+    "tileLabel": "乾杯・パスは自由",
+    "type": "toast",
+    "theme": "funniest"
+   }
+  },
+  {
+   "id": "T99",
+   "sequenceNo": 100,
+   "agePhase": "adult",
+   "category": "group",
+   "trigger": "land",
+   "scope": "roomOnce",
+   "eventKey": "group:100",
+   "zone": "central",
+   "anchor": {
+    "x": 12.35,
+    "z": -1.65
+   },
+   "next": [
+    "T100"
+   ],
+   "landmarkMotifs": [],
+   "event": {
+    "title": "今までの恋愛で一番ダサかったエピソード",
+    "short": [
+     "ダサい",
+     "恋愛話"
+    ],
+    "tileLabel": "最初に止まった人から、全員で1回だけ",
+    "type": "group",
+    "game": "talk",
+    "topic": "love"
+   }
+  },
+  {
+   "id": "T100",
+   "sequenceNo": 101,
+   "agePhase": "adult",
+   "category": "normal",
+   "normalPolarity": "minus",
+   "trigger": "land",
+   "scope": "playerRepeat",
+   "eventKey": "money:101",
+   "zone": "central",
+   "anchor": {
+    "x": 12.03,
+    "z": -0.35
+   },
+   "next": [
+    "T101"
+   ],
+   "landmarkMotifs": [],
+   "event": {
+    "title": "起業するも半年で倒産する",
+    "short": [
+     "半年で",
+     "倒産"
+    ],
+    "tileLabel": "出費",
+    "type": "money",
+    "delta": -7500
+   }
+  },
+  {
+   "id": "T101",
+   "sequenceNo": 102,
+   "agePhase": "adult",
+   "category": "card",
+   "trigger": "land",
+   "scope": "playerRepeat",
+   "eventKey": "card:102",
+   "zone": "central",
+   "anchor": {
+    "x": 11.18,
+    "z": 0.68
+   },
+   "next": [
+    "T102"
+   ],
+   "landmarkMotifs": [],
+   "event": {
+    "title": "カードをゲット！",
+    "short": [
+     "カードを",
+     "ゲット！"
+    ],
+    "tileLabel": "カードを1枚もらう",
+    "type": "card"
+   }
+  },
+  {
+   "id": "T102",
+   "sequenceNo": 103,
+   "agePhase": "adult",
+   "category": "groupToast",
+   "trigger": "land",
+   "scope": "roomOnce",
+   "eventKey": "groupToast:103",
+   "zone": "zushi",
+   "anchor": {
+    "x": 10.15,
+    "z": 1.52
+   },
+   "next": [
+    "T103"
+   ],
+   "landmarkMotifs": [],
+   "event": {
+    "title": "忘年会の乾杯",
+    "short": [
+     "忘年会の",
+     "乾杯"
+    ],
+    "tileLabel": "最初に止まった人から、全員で1回だけ",
+    "type": "groupToast",
+    "theme": "yearEnd"
+   }
+  },
+  {
+   "id": "T103",
+   "sequenceNo": 104,
+   "agePhase": "adult",
+   "category": "normal",
+   "normalPolarity": "minus",
+   "trigger": "land",
+   "scope": "playerRepeat",
+   "eventKey": "money:104",
+   "zone": "zushi",
+   "anchor": {
+    "x": 9.35,
+    "z": 2.6
+   },
+   "next": [
+    "T104"
+   ],
+   "landmarkMotifs": [],
+   "event": {
+    "title": "観光客の混雑に嫌気が差して引っ越す",
+    "short": [
+     "混雑で",
+     "引っ越す"
+    ],
+    "tileLabel": "出費",
+    "type": "money",
+    "delta": -2500
+   }
+  },
+  {
+   "id": "T104",
+   "sequenceNo": 105,
+   "agePhase": "adult",
+   "category": "duel",
+   "trigger": "land",
+   "scope": "playerRepeat",
+   "eventKey": "duel:105",
+   "zone": "zushi",
+   "anchor": {
+    "x": 9.1,
+    "z": 3.92
+   },
+   "next": [
+    "T105"
+   ],
+   "landmarkMotifs": [],
+   "event": {
+    "title": "2人を指名して3人でインディアンポーカー",
+    "short": [
+     "3人で",
+     "ポーカー"
+    ],
+    "tileLabel": "2人を指名して対戦",
+    "type": "duel",
+    "game": "poker",
+    "three": true
+   }
+  },
+  {
+   "id": "T105",
+   "sequenceNo": 106,
+   "agePhase": "adult",
+   "category": "normal",
+   "normalPolarity": "minus",
+   "trigger": "land",
+   "scope": "playerRepeat",
+   "eventKey": "money:106",
+   "zone": "zushi",
+   "anchor": {
+    "x": 9.5,
+    "z": 5.18
+   },
+   "next": [
+    "T106"
+   ],
+   "landmarkMotifs": [],
+   "event": {
+    "title": "住宅・生活の点検費用",
+    "short": [
+     "住宅・",
+     "生活の点検"
+    ],
+    "tileLabel": "出費（保険の対象）",
+    "type": "money",
+    "delta": -1500,
+    "insurance": "fire",
+    "needsHouse": true
+   }
+  },
+  {
+   "id": "T106",
+   "sequenceNo": 107,
+   "agePhase": "adult",
+   "category": "group",
+   "trigger": "land",
+   "scope": "roomOnce",
+   "eventKey": "group:107",
+   "zone": "zushi",
+   "anchor": {
+    "x": 10.45,
+    "z": 6.08
+   },
+   "next": [
+    "T107"
+   ],
+   "landmarkMotifs": [],
+   "event": {
+    "title": "全員による人気投票",
+    "short": [
+     "みんなの",
+     "人気投票"
+    ],
+    "tileLabel": "最初に止まった人から、全員で1回だけ",
+    "type": "group",
+    "game": "popular"
+   }
+  },
+  {
+   "id": "T107",
+   "sequenceNo": 108,
+   "agePhase": "adult",
+   "category": "toast",
+   "trigger": "land",
+   "scope": "playerRepeat",
+   "eventKey": "toast:108",
+   "zone": "zushi",
+   "anchor": {
+    "x": 11.72,
+    "z": 6.42
+   },
+   "next": [
+    "T108"
+   ],
+   "landmarkMotifs": [],
+   "event": {
+    "title": "30秒間の乾杯スピーチ",
+    "short": [
+     "30秒",
+     "スピーチ"
+    ],
+    "tileLabel": "乾杯・パスは自由",
+    "type": "toast",
+    "theme": "speech"
+   }
+  },
+  {
+   "id": "T108",
+   "sequenceNo": 109,
+   "agePhase": "adult",
+   "category": "group",
+   "trigger": "land",
+   "scope": "roomOnce",
+   "eventKey": "group:109",
+   "zone": "zushi",
+   "anchor": {
+    "x": 13.05,
+    "z": 6.42
+   },
+   "next": [
+    "T109"
+   ],
+   "landmarkMotifs": [],
+   "event": {
+    "title": "人生逆転イベント",
+    "short": [
+     "人生",
+     "逆転"
+    ],
+    "tileLabel": "最初に止まった人から、全員で1回だけ",
+    "type": "group",
+    "game": "reversal"
+   }
+  },
+  {
+   "id": "T109",
+   "sequenceNo": 110,
+   "agePhase": "adult",
+   "category": "settlement",
+   "trigger": "goal",
+   "scope": "playerOnce",
+   "eventKey": "goal:110",
+   "zone": "zushi",
+   "anchor": {
+    "x": 15.4,
+    "z": 6.42
+   },
+   "next": [],
+   "landmarkMotifs": [],
+   "visualScale": 2.6,
+   "event": {
+    "title": "ゴール・最終決算",
+    "short": [
+     "最終決算"
+    ],
+    "tileLabel": "資産を現金にしてゴール",
+    "type": "goal",
+    "stop": true
+   }
+  }
+ ],
+ "ruleset": "life",
+ "title": "鎌倉人生ゲーム",
+ "career": {
+  "stages": [
+   {
+    "id": "new",
+    "name": "新卒",
+    "add": 0
+   },
+   {
+    "id": "young",
+    "name": "若手",
+    "add": 100
+   },
+   {
+    "id": "middle",
+    "name": "中堅",
+    "add": 200
+   },
+   {
+    "id": "veteran",
+    "name": "ベテラン",
+    "add": 300
+   }
+  ],
+  "raiseCap": 400,
+  "promotion": {
+   "raise": 200,
+   "minStage": 1,
+   "cost": 400
+  },
+  "license": {
+   "cost": 800,
+   "raise": 300
+  },
+  "training": {
+   "cost": 500,
+   "raise": 200
+  },
+  "choices": [
+   "keep",
+   "promotion",
+   "license",
+   "training"
+  ]
+ },
+ "cards": {
+  "version": 2,
+  "handMax": 3,
+  "passGrantTiles": [],
+  "types": [
+   {
+    "id": "C01",
+    "name": "ダブルアップカード",
+    "kind": "予約",
+    "timing": "preSpin",
+    "text": "次に止まる収入マスの金額が2倍になる（お小遣い・給料・対戦・賞金は対象外）",
+    "when": "自分の番、ルーレットを回す前",
+    "iconKey": "p-double",
+    "weight": 1
+   },
+   {
+    "id": "C02",
+    "name": "免除カード",
+    "kind": "防御",
+    "timing": "loss",
+    "text": "出費マスの支払いをなくす（保険を使ったあとの残りに使う）",
+    "when": "出費マスで支払う前",
+    "iconKey": "p-free",
+    "weight": 1
+   },
+   {
+    "id": "C03",
+    "name": "もう一回カード",
+    "kind": "移動",
+    "timing": "after",
+    "text": "もう一度ルーレットを回して進む",
+    "when": "止まったマスの出来事が終わったあと",
+    "iconKey": "p-again",
+    "weight": 1
+   },
+   {
+    "id": "C04",
+    "name": "指定進行カード",
+    "kind": "移動",
+    "timing": "preSpin",
+    "text": "1〜6の好きな数だけ進む",
+    "when": "自分の番、ルーレットを回す前",
+    "iconKey": "p-steps",
+    "weight": 1
+   },
+   {
+    "id": "C05",
+    "name": "位置交換カード",
+    "kind": "移動",
+    "timing": "preSpin",
+    "text": "同じ区間にいる1人と場所を入れ替える",
+    "when": "自分の番、ルーレットを回す前",
+    "iconKey": "p-swap",
+    "weight": 1
+   },
+   {
+    "id": "C06",
+    "name": "強制対戦カード",
+    "kind": "対戦",
+    "timing": "preSpin",
+    "text": "1人を指名してサイコロ勝負。負けた人から勝った人へ$2,500",
+    "when": "自分の番、ルーレットを回す前",
+    "iconKey": "p-duel",
+    "weight": 1
+   },
+   {
+    "id": "C07",
+    "name": "富裕税カード",
+    "kind": "攻撃",
+    "timing": "preSpin",
+    "text": "自分以外で所持金がいちばん多い人から$5,000もらう",
+    "when": "自分の番、ルーレットを回す前",
+    "iconKey": "p-tax",
+    "weight": 1
+   },
+   {
+    "id": "C08",
+    "name": "カード泥棒",
+    "kind": "攻撃",
+    "timing": "preSpin",
+    "text": "1人の手札から、ランダムで1枚もらう",
+    "when": "自分の番、ルーレットを回す前",
+    "iconKey": "p-steal",
+    "weight": 1
+   },
+   {
+    "id": "C09",
+    "name": "カウンターカード",
+    "kind": "防御",
+    "timing": "react",
+    "text": "自分に向けられたカードの効果をなくす",
+    "when": "ほかの人のカードの対象になったとき",
+    "iconKey": "p-counter",
+    "weight": 1
+   },
+   {
+    "id": "C10",
+    "name": "ごっつぁんカード",
+    "kind": "収入",
+    "timing": "preSpin",
+    "text": "すぐに$5,000もらえる",
+    "when": "自分の番、ルーレットを回す前",
+    "iconKey": "p-treat",
+    "weight": 1
+   },
+   {
+    "id": "C11",
+    "name": "決算ボーナスカード",
+    "kind": "予約",
+    "timing": "preSpin",
+    "text": "次の決算で$5,000もらえる",
+    "when": "自分の番、ルーレットを回す前",
+    "iconKey": "p-bonus",
+    "weight": 1
+   },
+   {
+    "id": "C12",
+    "name": "大逆転カード",
+    "kind": "収入",
+    "timing": "preSpin",
+    "text": "所持金が下から3人のときだけ、$10,000もらえる",
+    "when": "自分の番、ルーレットを回す前",
+    "iconKey": "p-comeback",
+    "weight": 1
+   },
+   {
+    "id": "C13",
+    "name": "身代わりカード",
+    "kind": "攻撃",
+    "timing": "loss",
+    "text": "出費マスの支払いを、1人に代わってもらう（その番のカードとして数える）",
+    "when": "出費マスで支払う前",
+    "iconKey": "p-proxy",
+    "weight": 1
+   },
+   {
+    "id": "C14",
+    "name": "カード交換カード",
+    "kind": "交流",
+    "timing": "preSpin",
+    "text": "自分のカード1枚と、相手のランダム1枚を交換する",
+    "when": "自分の番、ルーレットを回す前",
+    "iconKey": "p-trade",
+    "weight": 1
+   }
+  ]
+ },
+ "currencyNote": "fictional game dollars",
+ "assets": {
+  "treasure": {
+   "maxPerPlayer": 2,
+   "items": [
+    {
+     "id": "R01",
+     "name": "湘南のガラス工芸",
+     "price": 500,
+     "stock": 3,
+     "iconKey": "tr-glass"
+    },
+    {
+     "id": "R02",
+     "name": "手づくり木彫り",
+     "price": 600,
+     "stock": 3,
+     "iconKey": "tr-wood"
+    },
+    {
+     "id": "R03",
+     "name": "レトロカメラ",
+     "price": 800,
+     "stock": 3,
+     "iconKey": "tr-camera"
+    },
+    {
+     "id": "R04",
+     "name": "記念モノレール模型",
+     "price": 900,
+     "stock": 3,
+     "iconKey": "tr-monorail"
+    },
+    {
+     "id": "R05",
+     "name": "伝統工芸の逸品",
+     "price": 1300,
+     "stock": 1,
+     "iconKey": "tr-craft"
+    },
+    {
+     "id": "R06",
+     "name": "海景の一点もの絵画",
+     "price": 1500,
+     "stock": 1,
+     "iconKey": "tr-paint"
+    },
+    {
+     "id": "R07",
+     "name": "星の観測機器",
+     "price": 1800,
+     "stock": 1,
+     "iconKey": "tr-scope"
+    },
+    {
+     "id": "R08",
+     "name": "特別な湘南の記念宝箱",
+     "price": 2400,
+     "stock": 1,
+     "iconKey": "tr-chest"
+    }
+   ]
+  },
+  "insurance": {
+   "hitMax": 3,
+   "types": [
+    {
+     "id": "life",
+     "name": "生命保険",
+     "premium": 300,
+     "loss": 1200,
+     "cover": 960,
+     "event": "休養・入院の出費",
+     "iconKey": "heart"
+    },
+    {
+     "id": "auto",
+     "name": "自動車保険",
+     "premium": 350,
+     "loss": 1500,
+     "cover": 1200,
+     "event": "車のトラブルの修理代",
+     "iconKey": "car"
+    },
+    {
+     "id": "fire",
+     "name": "火災保険",
+     "premium": 400,
+     "loss": 1800,
+     "cover": 1440,
+     "event": "住宅の火災・修繕費",
+     "iconKey": "house",
+     "needsHouse": true
+    }
+   ]
+  },
+  "stock": {
+   "name": "まちづくり株",
+   "start": 1000,
+   "min": 700,
+   "max": 1400,
+   "moves": [
+    [
+     2,
+     -200
+    ],
+    [
+     4,
+     -100
+    ],
+    [
+     6,
+     0
+    ],
+    [
+     8,
+     100
+    ],
+    [
+     10,
+     200
+    ]
+   ],
+   "limit": "cash"
+  },
+  "note": {
+   "principal": 1000,
+   "face": 1100,
+   "keepCash": 1000
+  }
+ },
+ "estate": {
+  "appraisal": {
+   "types": [
+    "condo",
+    "house",
+    "villa"
+   ],
+   "table": [
+    [
+     1,
+     85,
+     70,
+     40
+    ],
+    [
+     3,
+     95,
+     85,
+     75
+    ],
+    [
+     7,
+     100,
+     100,
+     100
+    ],
+    [
+     9,
+     105,
+     115,
+     125
+    ],
+    [
+     10,
+     115,
+     130,
+     160
+    ]
+   ]
+  },
+  "listings": [
+   {
+    "id": "condo",
+    "slot": "primary",
+    "type": "condo",
+    "name": "大船のマンション",
+    "place": "大船駅の近く",
+    "note": "値動きが小さい",
+    "purchase": 9000,
+    "base": 10600,
+    "maintenance": 400,
+    "units": 8
+   },
+   {
+    "id": "coast",
+    "slot": "villa",
+    "type": "villa",
+    "name": "海沿いの別荘",
+    "place": "七里ガ浜",
+    "note": "海が見えるテラス",
+    "units": 4,
+    "homes": [
+     {
+      "id": "coast-0",
+      "name": "白いテラスの別荘",
+      "grade": "標準",
+      "purchase": 10000,
+      "base": 11600,
+      "maintenance": 500
+     },
+     {
+      "id": "coast-1",
+      "name": "青い屋根の別荘",
+      "grade": "標準",
+      "purchase": 10000,
+      "base": 11600,
+      "maintenance": 500
+     },
+     {
+      "id": "coast-2",
+      "name": "オーシャンテラス",
+      "grade": "上級",
+      "purchase": 14000,
+      "base": 16200,
+      "maintenance": 700
+     },
+     {
+      "id": "coast-3",
+      "name": "シーサイド・ヴィラ",
+      "grade": "最上級",
+      "purchase": 18000,
+      "base": 20900,
+      "maintenance": 900
+     }
+    ]
+   },
+   {
+    "id": "hill",
+    "slot": "villa",
+    "type": "villa",
+    "name": "鎌倉山の別荘",
+    "place": "鎌倉山",
+    "note": "緑に囲まれた高台",
+    "units": 4,
+    "homes": [
+     {
+      "id": "hill-0",
+      "name": "大窓の山荘",
+      "grade": "標準",
+      "purchase": 12000,
+      "base": 14100,
+      "maintenance": 600
+     },
+     {
+      "id": "hill-1",
+      "name": "石積みの山荘",
+      "grade": "標準",
+      "purchase": 12000,
+      "base": 14100,
+      "maintenance": 600
+     },
+     {
+      "id": "hill-2",
+      "name": "展望の別荘",
+      "grade": "上級",
+      "purchase": 16000,
+      "base": 18500,
+      "maintenance": 800
+     },
+     {
+      "id": "hill-3",
+      "name": "鎌倉山レジデンス",
+      "grade": "最上級",
+      "purchase": 22000,
+      "base": 25400,
+      "maintenance": 1100
+     }
+    ]
+   }
+  ]
+ },
+ "family": {
+  "maxKids": 2,
+  "twinRoll": 1,
+  "partners": [
+   {
+    "id": "a",
+    "color": "#e9a23b"
+   },
+   {
+    "id": "b",
+    "color": "#5fa8a0"
+   },
+   {
+    "id": "c",
+    "color": "#b98ac9"
+   },
+   {
+    "id": "d",
+    "color": "#d9776a"
+   }
+  ]
+ },
+ "party": {
+  "version": 2,
+  "reward": {
+   "allowancePer": 2000,
+   "solo": 5000,
+   "shared": 1500,
+   "duel": 2500,
+   "gift": 150,
+   "reversal": 10000,
+   "talk": [
+    {
+     "key": "1",
+     "name": "普通",
+     "amount": 500
+    },
+    {
+     "key": "2",
+     "name": "面白い",
+     "amount": 2500
+    },
+    {
+     "key": "3",
+     "name": "大爆笑",
+     "amount": 5000
+    },
+    {
+     "key": "4",
+     "name": "伝説級",
+     "amount": 7500
+    }
+   ],
+   "richTax": 5000,
+   "treat": 5000,
+   "settleBonus": 5000,
+   "comeback": 10000
+  },
+  "rules": {
+   "salaryTurns": [
+    3,
+    6,
+    9
+   ],
+   "allowance": [
+    "T07",
+    "T21",
+    "T33"
+   ],
+   "limits": [
+    0,
+    60,
+    90,
+    120,
+    150
+   ],
+   "segments": [
+    [
+     1,
+     50
+    ],
+    [
+     51,
+     79
+    ],
+    [
+     80,
+     109
+    ]
+   ],
+   "review": "T63",
+   "popupMs": 5500,
+   "popupMinMs": 2500,
+   "heldMs": 2500
+  },
+  "ages": [
+   {
+    "id": "child",
+    "label": "幼少期〜小学校",
+    "from": 1,
+    "to": 10
+   },
+   {
+    "id": "middle",
+    "label": "中学校",
+    "from": 11,
+    "to": 20
+   },
+   {
+    "id": "high",
+    "label": "高校",
+    "from": 21,
+    "to": 30
+   },
+   {
+    "id": "university",
+    "label": "大学",
+    "from": 31,
+    "to": 50
+   },
+   {
+    "id": "adult",
+    "label": "社会人・大人",
+    "from": 51,
+    "to": 110
+   }
+  ]
+ },
+ "goalPlace": "逗子の海辺"
+}

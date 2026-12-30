@@ -28,8 +28,8 @@ export function createHousePreview(o) {
     drop();
     house = x.estate ? makeEstate(x.estate, x.color) : makeHouse(x.regionId, x.gradeId, x.wall, x.roof, x.color);
     // 別荘・マンションは敷地が広いので、少し引いて全体を見せる
-    const s = x.estate ? estateSpec(x.estate) : null; far = s ? (s.top > 1.2 ? 1.75 : 1.42) : 1; eye = s ? s.top * 0.42 : 0.24;
-    lawn.scale.set(s ? 1.5 : 1, 1, s ? 1.5 : 1); Object.assign(sun.shadow.camera, { left: -far, right: far, top: far, bottom: -far }); sun.shadow.camera.updateProjectionMatrix();
+    const s = x.estate ? estateSpec(x.estate) : null; const wide = s && s.top < 1.2 && s.hx > 0.78; far = s ? (s.top > 1.2 ? 1.75 : wide ? 1.62 : 1.42) : 1; eye = s ? s.top * 0.42 : 0.24;
+    { const q = wide ? 1.72 : s ? 1.5 : 1; lawn.scale.set(q, 1, q); } Object.assign(sun.shadow.camera, { left: -far, right: far, top: far, bottom: -far }); sun.shadow.camera.updateProjectionMatrix();
     pivot.add(house);
   }
   set(o);

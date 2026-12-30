@@ -1,14 +1,14 @@
 'use strict';
-/* 110マス・対戦パーティー版：設計書の数字どおりか（仮想の時計なので待ち時間はない） */
+/* 110マス・対戦パーティー版の第1版（進行中の部屋のために残してある決まり）：設計書の数字どおりか（仮想の時計なので待ち時間はない）。第2版は party2.test.js */
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { SimGame, board } = require('../tools/party-sim.js');
+const { SimGame, BOARDS } = require('../tools/party-sim.js'), board = BOARDS[1];
 const { validateBoard } = require('../src/game/graphBoard.js');
 const tool = require('../tools/make-party.js');
 const def = board.def, R = def.party.reward, at = (n) => def.tiles[n - 1].id;
 
 function table(n, seed = 5) {
-  const g = new SimGame('TEST', seed), ids = [];
+  const g = new SimGame('TEST', seed, 1), ids = [];
   for (let i = 0; i < n; i++) { const id = 'player' + String(i).padStart(2, '0'); ids.push(id); g.addPlayer(id, 'P' + i); g.setConnected(id, true); }
   assert.ok(g.start());
   for (const p of g.players.values()) p.hand = [];
@@ -24,7 +24,7 @@ const pickKey = (g, f) => { const o = (g.event.options || []).concat(g.prompt.pr
 test('盤面：内訳・年代・並びが設計書どおり。書き出し元と一致する', async () => {
   assert.deepEqual(tool.tally(def), { total: 110, normal: 45, plus: 25, minus: 20, duel: 12, group: 20, toast: 12, groupToast: 6, card: 10, settlement: 5 });
   assert.deepEqual(validateBoard(def), []);
-  assert.deepEqual(JSON.parse(JSON.stringify(await tool.finish(tool.build()))), def);
+  assert.deepEqual(JSON.parse(JSON.stringify(await tool.finish(tool.build(1)))), def);
   const old = require('../public/shared/boards/kamakura-86-v4.json');
   for (const t of old.tiles) { const u = def.tiles.find((x) => x.id === t.id); assert.ok(u, t.id); assert.deepEqual(u.anchor, t.anchor); assert.equal(u.zone, t.zone); }
   for (const [n, f] of [['件数', (d) => d.tiles.pop()], ['内訳', (d) => { d.tiles[3].category = 'duel'; }], ['停止', (d) => { d.tiles[19].event.stop = true; }], ['年代', (d) => { d.tiles[10].agePhase = 'adult'; }], ['並び', (d) => { d.tiles[4].next = [d.tiles[6].id]; }]]) { const d = JSON.parse(JSON.stringify(def)); f(d); assert.ok(validateBoard(d).length, n); }

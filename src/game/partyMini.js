@@ -7,7 +7,9 @@
  *   約束ごと
  *     ・勝敗・配札・金額はすべてここで決める。端末からは「今の競技の・今の回の・自分の1回だけの入力」しか受け付けない
  *     ・対人の送金は、払う人の所持金まで。借り入れはしない。成立しなかった試合ではお金を動かさない
- *     ・時計は1本。次に起きること（回の締切・公開の終わり・切断の待ち・全体の締切）のいちばん早い時刻に合わせる
+ *     ・第2版（rev2）には制限時間がない。全員が答えるか、大画面の「次へ」（next）でだけ進む。次へは、見ていた画面（phase・round）と一致したときだけ効き、
+ *       まだ答えていない人がいるときは force（確認ずみ）がなければ進まない。答えていない人はパスとして扱い、勝者にはしない
+ *     ・時計は1本（第1版だけ）。次に起きること（回の締切・公開の終わり・切断の待ち・全体の締切）のいちばん早い時刻に合わせる
  */
 const T = require('./partyTopics.js');
 
@@ -46,8 +48,13 @@ const GAMES = {
   stare: { name: 'にらめっこ', input: 'claim', ms: 90000, face: true, how: '先に笑った人の負け。' },
   tongue: { name: '早口言葉', input: 'claim', ms: 90000, topic: 'tongue', face: true, how: '順番に3回ずつ言う。正しく速く言えた人の勝ち。' },
   thumbs: { name: '指スマ', input: 'claim', ms: 90000, face: true, how: '上がる親指の数を当てたら片手を抜く。先に両手が抜けた人の勝ち。' },
+  // 第2版で、じゃんけんを使う競技の代わりに使う（手の出し合いや、あいこのくり返しがない）
+  dice: { name: 'サイコロ勝負', input: 'roll', ms: 25000, how: 'サイコロを2個振って、合計がいちばん大きい人の勝ち。同点の人だけ、もう一度。' },
+  tap: { name: '5秒連打', input: 'tap', ms: 45000, how: 'スタートを押してから5秒間、ボタンを連打。いちばん多く押した人の勝ち。' },
   toast: { name: '乾杯', input: 'toast', ms: 60000, how: '飲み物は自由。水でも、手を挙げるだけでもOK。' }
 };
+// 第2版で変わる遊び方：降りるのをやめ、カードの変更を1回だけできる
+const POKER2 = '自分のカードだけ見えない。いちばん強いカードの人の勝ち。変更は1回。全員の選択後に勝負します。';
 const FACE_DUEL = { yamanote: 1, shiritori: 1 }; // 2人のときは「勝った・負けた」の申告にする
 
 const Mini = {
@@ -81,25 +88,36 @@ const Mini = {
   startGroup(p, t) {
     const ev = t.event, talk = ev.game === 'talk', rev = ev.game === 'reversal';
     this.held[t.id] = 'ACTIVE';
-    const game = ev.type === 'groupToast' && !ev.game ? 'toast' : rev ? 'janken' : ev.game;
+    const game = ev.type === 'groupToast' && !ev.game ? 'toast' : rev ? (this.rev2 ? 'dice' : 'janken') : ev.game;
     let ids = this.online(this.order);
     if (rev) ids = this.poorest(3).filter((id) => this.players.get(id).connected);
     const m = this.openMini({ kind: ev.type === 'groupToast' && !ev.game ? 'toastAll' : 'group', game, tileId: t.id, title: ev.title, by: p.id, ids: ids.slice(), alive: ids.slice(), prize: rev ? this.reward.reversal : GAMES[game].shared ? this.reward.shared : this.reward.solo, reversal: rev, withToast: ev.type === 'groupToast' });
     this.log(`${t.event.title}がはじまった`);
     if (m.kind === 'toastAll') { m.topic = T.toast[ev.theme]; return this.beginRound(m); }
     if (ids.length < 2) return this.closeMini(m, { skip: true, text: '参加できる人が2人に満たないので、今回はなし' });
-    m.deadlineAt = this.now() + S(this.def.party.rules.groupMs);
+    if (!this.rev2) m.deadlineAt = this.now() + S(this.def.party.rules.groupMs);
     if (talk) {
       m.phase = 'talk'; m.data.topics = T.talk[ev.topic]; m.data.k = 0; m.topic = m.data.topics[0]; m.alive = ids.filter((id) => id !== p.id);
-      m.nextAt = this.now() + S(this.def.party.rules.talkMs * 2); m.nextAct = 'vote';
+      if (!this.rev2) { m.nextAt = this.now() + S(this.def.party.rules.talkMs * 2); m.nextAct = 'vote'; }
       if (!ids.includes(p.id)) return this.closeMini(m, { skip: true, text: '話す人がいないので、今回はなし' });
       this.miniArm(); this.emit(); return;
     }
     if (game === 'draw') { m.alive = ids.filter((id) => id !== p.id); m.data.drawer = p.id; if (!ids.includes(p.id)) return this.closeMini(m, { skip: true, text: '描く人がいないので、今回はなし' }); }
+    this.openRound(m);
+  },
+  // 第2版：遊び方の説明を出して待ち、大画面の「次へ」で始める
+  openRound(m) {
+    if (!this.rev2) return this.beginRound(m);
+    m.phase = 'intro'; m.nextAt = null; m.nextAct = null;
+    this.miniArm(); this.emit();
+  },
+  startPlay(m) {
+    if (m.kind === 'group' && !m.reversal) for (const id of this.online(this.order)) if (!m.ids.includes(id) && !(m.data.passed || []).includes(id) && id !== m.data.drawer) { m.ids.push(id); m.alive.push(id); } // 説明の間につながった人も入る
+    if (m.alive.length < (m.game === 'draw' ? 1 : 2)) return this.closeMini(m, { skip: true, text: '参加できる人が2人に満たないので、今回はなし' });
     this.beginRound(m);
   },
   startToast(p, t) {
-    const th = t.event.theme, m = this.openMini({ kind: 'toast', game: 'toast', tileId: t.id, title: t.event.title, by: p.id, ids: [p.id], alive: [p.id], topic: T.toast[th] });
+    const th = t.event.theme, m = this.openMini({ kind: 'toast', game: 'toast', tileId: t.id, title: t.event.title, by: p.id, ids: [p.id], alive: [p.id], topic: th === 'refill' ? null : T.toast[th], plain: th === 'refill' });
     const i = this.order.indexOf(p.id), n = this.order.length, at = (d) => this.order[(i + d + n) % n], money = this.order.map((id) => this.players.get(id).money);
     const best = th === 'top' ? Math.max(...money) : th === 'bottom' ? Math.min(...money) : null, tops = best == null ? [] : this.order.filter((id) => this.players.get(id).money === best && id !== p.id);
     // 相手の候補（決まりきった人がいればその人。自分が当てはまるときと、友人関係のお題は、自由に選ぶかパス）
@@ -110,10 +128,10 @@ const Mini = {
   },
   // カードC06：相手の返事を待つところから始める
   startCardDuel(p, q, iid) {
-    this.openMini({ kind: 'card', game: 'janken1', title: '強制対戦カード', by: p.id, phase: 'invite', stake: this.reward.duel, card: iid, invited: { [q.id]: null } });
+    this.openMini({ kind: 'card', game: this.rev2 ? 'dice' : 'janken1', title: '強制対戦カード', by: p.id, phase: 'invite', stake: this.reward.duel, card: iid, invited: { [q.id]: null } });
     this.askInvite(this.mini); this.emit();
   },
-  askInvite(m) { m.phase = 'invite'; m.nextAt = this.now() + INVITE; m.nextAct = 'inviteEnd'; this.miniArm(); },
+  askInvite(m) { m.phase = 'invite'; if (this.rev2) { this.miniArm(); return; } m.nextAt = this.now() + INVITE; m.nextAct = 'inviteEnd'; this.miniArm(); },
   resolveInvite(m) {
     const yes = Object.keys(m.invited).filter((id) => m.invited[id] === 'join'), no = Object.keys(m.invited).filter((id) => m.invited[id] !== 'join');
     m.declined.push(...no);
@@ -123,11 +141,11 @@ const Mini = {
       if (!this.duelCands(m).length) return this.closeMini(m, { skip: true, text: '対戦できる人がいないので、パスします' });
       this.miniArm(); this.emit(); return;
     }
-    if (m.kind === 'card') { const p = this.players.get(m.by), c = p.hand.find((x) => x.iid === m.card); if (c) this.consume(p, c, `${this.players.get(yes[0]).name}さんとじゃんけん勝負`); }
+    if (m.kind === 'card') { const p = this.players.get(m.by), c = p.hand.find((x) => x.iid === m.card); if (c) this.consume(p, c, `${this.players.get(yes[0]).name}さんと${this.rev2 ? 'サイコロ' : 'じゃんけん'}勝負`); }
     m.ids = [m.by].concat(yes); m.alive = m.ids.slice(); m.invited = {}; m.warn = '';
     if (m.game === 'janken' && m.ids.length === 2) m.game = 'janken1';
-    m.deadlineAt = this.now() + S(this.def.party.rules.duelMs);
-    this.beginRound(m);
+    if (!this.rev2) m.deadlineAt = this.now() + S(this.def.party.rules.duelMs);
+    this.openRound(m);
   },
   duelCands(m) { return this.others(m.by).filter((id) => !m.declined.includes(id) && this.players.get(id).connected); },
   inputOf(m) { return m.kind !== 'group' && FACE_DUEL[m.game] ? 'claim' : this.gameOf(m).input; },
@@ -135,14 +153,22 @@ const Mini = {
   beginRound(m) {
     const G = this.gameOf(m), first = !m.round;
     m.round += 1; m.inputs = {}; m.phase = 'play'; m.reveal = null; m.nextAt = null; m.nextAct = null;
-    m.roundAt = this.now() + S(m.kind === 'duel' && G.ms > 90000 ? 90000 : G.ms);
-    if (!m.deadlineAt) m.deadlineAt = m.roundAt + S(1000);
+    if (!this.rev2) {
+      m.roundAt = this.now() + S(m.kind === 'duel' && G.ms > 90000 ? 90000 : G.ms);
+      if (!m.deadlineAt) m.deadlineAt = m.roundAt + S(1000);
+    }
     if (first || (m.redo && ['unique', 'binary', 'associate'].includes(G.topic))) this.topicFor(m);
     const D = m.data;
-    if (m.game === 'highcard' || m.game === 'poker') { const deck = []; for (let s = 0; s < 4; s++) for (let r = 2; r <= 14; r++) deck.push([r, s]); D.cards = {}; for (const id of m.alive) D.cards[id] = deck.splice(this.rng(deck.length) - 1, 1)[0]; }
+    if (m.game === 'highcard' || m.game === 'poker') {
+      // 第2版のポーカーは、同点の再戦まで1組の山札を使い続ける（配ったカードも、変更で手放したカードも戻さない）。20人でも、20＋変更20＋再戦4で足りる
+      const keep = this.rev2 && m.game === 'poker', deck = keep && D.deck ? D.deck : [];
+      if (!deck.length) for (let s = 0; s < 4; s++) for (let r = 2; r <= 14; r++) deck.push([r, s]);
+      if (keep) { D.deck = deck; D.swapped = D.swapped || {}; }
+      D.cards = {}; for (const id of m.alive) D.cards[id] = deck.splice(this.rng(deck.length) - 1, 1)[0];
+    }
     if (m.game === 'highlow') { if (!D.card) D.card = [this.rng(13) + 1, this.rng(4) - 1]; do D.nextCard = [this.rng(13) + 1, this.rng(4) - 1]; while (D.nextCard[0] === D.card[0]); }
     if (m.game === 'atodashi') { D.q = Array.from({ length: m.redo ? 1 : 5 }, () => [HANDS[this.rng(3) - 1], ['win', 'lose', 'draw'][this.rng(3) - 1]]); D.ans = {}; }
-    if (m.game === 'stopwatch') D.at = {};
+    if (m.game === 'stopwatch' || m.game === 'tap') D.at = {};
     if (m.game === 'janken' && m.alive.length > 4) { // 大人数では3種類の手が必ず出そろうので、3〜4人ずつの組に分けて同時に行う
       const l = m.alive.slice(), mix = []; while (l.length) mix.push(l.splice(this.rng(l.length) - 1, 1)[0]);
       const k = Math.ceil(mix.length / 4); D.tables = Array.from({ length: k }, () => []); mix.forEach((id, i) => D.tables[i % k].push(id));
@@ -151,9 +177,11 @@ const Mini = {
   },
 
   // ---------- 時計 ----------
-  waiting(m) { const now = this.now(); return m.alive.filter((id) => { const p = this.players.get(id); return p && !p.left && m.inputs[id] === undefined && (p.connected || now < (p.offAt || 0) + GRACE); }); },
+  silent(m) { return m.alive.filter((id) => m.inputs[id] === undefined); }, // まだ答えていない人（切れている人も含む）
+  waiting(m) { if (this.rev2) return this.silent(m); const now = this.now(); return m.alive.filter((id) => { const p = this.players.get(id); return p && !p.left && m.inputs[id] === undefined && (p.connected || now < (p.offAt || 0) + GRACE); }); },
   miniArm() {
     const m = this.mini; if (!m) return;
+    if (this.rev2) { this.clearTimer(); return; } // 時間では何も進まない
     const l = [m.deadlineAt, m.nextAt, m.phase === 'play' || m.phase === 'vote' ? m.roundAt : null], now = this.now();
     if (m.phase === 'play' || m.phase === 'vote') for (const id of m.alive) { const p = this.players.get(id); if (p && !p.connected && m.inputs[id] === undefined && p.offAt && now < p.offAt + GRACE) l.push(p.offAt + GRACE); }
     if (m.phase === 'pick' && !this.players.get(m.by).connected) l.push((this.players.get(m.by).offAt || now) + INVITE);
@@ -162,7 +190,7 @@ const Mini = {
     if (Number.isFinite(at)) this.arm('mini', Math.max(1, at - now));
   },
   miniTick() {
-    const m = this.mini, now = this.now(); if (!m) return;
+    const m = this.mini, now = this.now(); if (!m || this.rev2) return;
     if (m.nextAt != null && now >= m.nextAt - 1) {
       const act = m.nextAct; m.nextAt = null; m.nextAct = null;
       if (act === 'inviteEnd') { for (const id of Object.keys(m.invited)) if (m.invited[id] == null) m.invited[id] = 'pass'; return this.resolveInvite(m); }
@@ -178,10 +206,11 @@ const Mini = {
     this.miniArm();
   },
   checkRound(m) {
+    if (this.rev2 && this.inputOf(m) === 'toast') { this.emit(); return; } // 乾杯は、大画面の「次へ」でだけ終わる
     if (['out', 'claim', 'guess'].includes(this.inputOf(m)) ? !this.canGoOn(m) : !this.waiting(m).length) return this.resolveRound(m, false);
     this.miniArm(); this.emit();
   },
-  canGoOn(m) { return this.online(m.alive).length > (this.inputOf(m) === 'guess' ? 0 : 1); },
+  canGoOn(m) { return (this.rev2 ? m.alive : this.online(m.alive)).length > (this.inputOf(m) === 'guess' ? 0 : 1); },
   // 全体の締切：勝ち残りの途中なら残った人で分け、決めようがないものはなしにする
   miniDeadline(m) {
     if (m.phase === 'vote' || (m.phase === 'play' && !['out', 'claim', 'guess', 'janken'].includes(this.inputOf(m)))) return this.resolveRound(m, true, true);
@@ -223,6 +252,14 @@ const Mini = {
       if (k === 'pass') { this.closeMini(m, { skip: true, text: '今回は話さないことにしました' }); return true; }
       return false;
     }
+    if (m.phase === 'intro') { // はじまる前のパス
+      if (k !== 'pass' || !m.alive.includes(pid)) return false;
+      if (m.kind !== 'group') { this.closeMini(m, { skip: true, text: '対戦はなしになりました' }); return true; }
+      (m.data.passed = m.data.passed || []).push(pid);
+      m.ids = m.ids.filter((x) => x !== pid); m.alive = m.alive.filter((x) => x !== pid);
+      if (m.alive.length < 2) this.closeMini(m, { skip: true, text: '参加できる人が2人に満たないので、今回はなし' }); else this.emit();
+      return true;
+    }
     if (m.phase !== 'play' && m.phase !== 'vote') return false;
     if (d.round !== m.round) return false; // 前の回の入力が遅れて届いた
     const G = this.gameOf(m), inp = this.inputOf(m);
@@ -232,7 +269,7 @@ const Mini = {
       return false;
     }
     if (!m.alive.includes(pid)) { // 受付中につながり直した人は、最初の回なら参加できる
-      if (m.kind !== 'group' || m.reversal || m.round !== 1 || m.phase !== 'play' || m.ids.includes(pid) || m.data.cards || m.data.tables) return false;
+      if (m.kind !== 'group' || m.reversal || m.round !== 1 || m.phase !== 'play' || m.ids.includes(pid) || (m.data.passed || []).includes(pid) || m.data.cards || m.data.tables) return false;
       m.ids.push(pid); m.alive.push(pid);
     }
     if (m.inputs[pid] !== undefined) return false; // 1回につき1度だけ
@@ -269,12 +306,19 @@ const Mini = {
       m.inputs[pid] = Math.abs(real - v) > 3000 ? real : v; // 通信の遅れは数えない。ただし、かけ離れた値は受け取らずサーバーの計測を使う
       this.checkRound(m); return true;
     }
+    if (inp === 'tap') { // 数えるのはスマホ。計りはじめてから3秒もたっていないものと、ありえない回数は受け取らない
+      if (k === 'start') { m.data.at[pid] = this.now(); this.enter(m, pid); this.emit(); return true; } // 開き直したら、はじめから
+      if (k !== 'stop' || !m.data.at[pid] || !Number.isInteger(v) || v < 0 || v > 1000 || this.now() - m.data.at[pid] < 3000) return false;
+      m.inputs[pid] = Math.min(v, 150);
+      this.checkRound(m); return true;
+    }
     let x;
-    if (inp === 'janken') x = HANDS.includes(v) ? v : undefined;
+    if (inp === 'roll') x = k === 'roll' ? [this.rng(6), this.rng(6)] : undefined; // 目はサーバーが決める
+    else if (inp === 'janken') x = HANDS.includes(v) ? v : undefined;
     else if (inp === 'text') { x = typeof v === 'string' ? Array.from(v.replace(/[\u0000-\u001f\u007f]/g, '').trim()).slice(0, 20).join('') : ''; if (!norm(x)) x = undefined; } else if (inp === 'number') x = Number.isInteger(v) && v >= 1 && v <= 30 ? v : undefined;
     else if (inp === 'binary') x = v === 0 || v === 1 ? v : undefined;
     else if (inp === 'open') x = 1;
-    else if (inp === 'fight') x = v === 'fight' || v === 'fold' ? v : undefined;
+    else if (inp === 'fight') x = v === 'fight' || (this.rev2 ? v === 'swap' && !m.data.swapped[pid] : v === 'fold') ? v : undefined;
     else if (inp === 'updown') x = v === 'up' || v === 'down' ? v : undefined;
     else if (inp === 'person') x = this.votables(m).includes(v) && v !== pid ? v : undefined;
     else if (inp === 'count') x = Number.isInteger(v) && v >= 0 && v <= 60 ? v : undefined;
@@ -303,10 +347,12 @@ const Mini = {
   miniHost(d) {
     const m = this.mini;
     if (this.expired() || this.phase !== 'playing' || this.stage !== 'mini' || !m || !d || d.id !== m.id) return false;
+    if (this.rev2 && (d.phase !== m.phase || d.round !== m.round)) return false; // 前の画面で押したものが遅れて届いた
+    if (this.rev2 && d.act === 'next') return this.miniNext(m, d.force === true);
     if (d.act === 'next' && m.phase === 'result') { this.endMini(); return true; }
     if (m.phase === 'result') return false;
     if (d.act === 'cancel') { if (m.kind === 'card' && m.phase === 'invite') { for (const id of Object.keys(m.invited)) m.invited[id] = 'pass'; this.resolveInvite(m); } else this.closeMini(m, { skip: true, text: '大画面で中止しました' }); return true; }
-    if (d.act === 'close') { if (m.phase === 'talk') { this.startVote(m); return true; } if (m.phase !== 'play' && m.phase !== 'vote') return false; if (['out', 'claim', 'guess'].includes(this.inputOf(m))) return false; this.resolveRound(m, true); return true; }
+    if (d.act === 'close' && !this.rev2) { if (m.phase === 'talk') { this.startVote(m); return true; } if (m.phase !== 'play' && m.phase !== 'vote') return false; if (['out', 'claim', 'guess'].includes(this.inputOf(m))) return false; this.resolveRound(m, true); return true; }
     if (m.phase !== 'play') return false;
     const judge = this.gameOf(m).face || m.game === 'associate' || m.game === 'draw';
     if (!judge) return false;
@@ -316,12 +362,27 @@ const Mini = {
     return false;
   },
 
+  // 大画面の「次へ」（第2版）。決まっていないことがあるときは、確認（force）がなければ進まない
+  miniNext(m, force) {
+    if (m.phase === 'result') { this.endMini(); return true; }
+    if (m.phase === 'reveal') { this.beginRound(m); return true; }
+    if (m.phase === 'intro') { this.startPlay(m); return true; }
+    if (m.phase === 'talk') { this.startVote(m); return true; }
+    const toast = m.phase === 'play' && this.inputOf(m) === 'toast';
+    if (toast) { this.closeMini(m, { text: '' }); return true; }
+    if (!force) return false;
+    if (m.phase === 'pick') { this.closeMini(m, { skip: true, text: '対戦はしませんでした' }); return true; }
+    if (m.phase === 'invite') { for (const id of Object.keys(m.invited)) if (m.invited[id] == null) m.invited[id] = 'pass'; this.resolveInvite(m); return true; } // 返事のない人はパス。だれもいなければ選び直しへ
+    if (['out', 'claim', 'guess'].includes(this.inputOf(m))) { this.closeMini(m, { skip: true, text: m.secretTopic ? `今回は正解なし。答えは「${m.secretTopic}」` : '勝者が決まらなかったので、今回はなし' }); return true; }
+    this.resolveRound(m, true); return true;
+  },
+
   // ---------- 判定 ----------
   resolveRound(m, late, final) {
     const G = this.gameOf(m), inp = this.inputOf(m), I = m.inputs, group = m.kind === 'group';
     if (inp === 'toast') return this.closeMini(m, { text: '' });
-    if (inp === 'watch') for (const id of m.alive) if (I[id] === undefined && late && m.data.at[id]) I[id] = this.now() - m.data.at[id]; // 止め忘れ
-    if (inp === 'open') for (const id of m.alive) if (I[id] === undefined && this.players.get(id).connected) { I[id] = 1; this.enter(m, id); } // めくり忘れは自動で開く
+    if (inp === 'watch' && !this.rev2) for (const id of m.alive) if (I[id] === undefined && late && m.data.at[id]) I[id] = this.now() - m.data.at[id]; // 止め忘れ
+    if (inp === 'open' && !this.rev2) for (const id of m.alive) if (I[id] === undefined && this.players.get(id).connected) { I[id] = 1; this.enter(m, id); } // めくり忘れは自動で開く
     if (inp === 'rate') return this.settleTalk(m);
     if (inp === 'claim') return this.closeMini(m, { skip: true, text: '結果が決まらなかったので、お金は動きません' });
     if (inp === 'out' || inp === 'guess') {
@@ -334,6 +395,7 @@ const Mini = {
     m.alive = inn;
     if (!inn.length && m.data.only) return this.award(m, m.data.only, '同じ票数なので、賞金を分けました');
     if (m.entered.length < 2 || !inn.length) return this.closeMini(m, { skip: true, text: '参加した人が2人に満たないので、今回はなし' });
+    if (this.rev2 && late && inn.length < 2 && inp !== 'person') return this.closeMini(m, { skip: true, text: '答えた人が2人に満たないので、賞金はなし' });
     if (inn.length === 1 && m.round > 1 && !['person', 'text', 'binary'].includes(inp)) return this.award(m, inn, '');
     const top = (f) => { const b = Math.max(...inn.map(f)); return inn.filter((id) => f(id) === b); };
     if (inp === 'janken') return this.resolveJanken(m, inn, final);
@@ -361,12 +423,25 @@ const Mini = {
       m.reveal = { answers: l.map((id, i) => ({ id, text: (I[id] / 1000).toFixed(2) + '秒', ok: f(id) === f(l[0]) })) };
       return this.one(m, top(f), '');
     }
-    if (inp === 'atodashi' || inp === 'count') {
+    if (inp === 'roll') {
+      const f = (id) => I[id][0] + I[id][1], w = top(f);
+      m.reveal = { dice: inn.map((id) => ({ id, d: I[id], sum: f(id), ok: w.includes(id) })).sort((a, b) => b.sum - a.sum) };
+      if (w.length === 1) return this.award(m, w, `合計${f(w[0])}で勝利`);
+      m.alive = w; return this.nextRound(m, `${w.length}人が同点。もう一度`); // 決まるまで、同点の人だけで
+    }
+    if (inp === 'atodashi' || inp === 'count' || inp === 'tap') {
       const w = top((id) => I[id]);
-      m.reveal = { answers: inn.slice().sort((a, b) => I[b] - I[a]).map((id) => ({ id, text: I[id] + (inp === 'count' ? '個' : '問正解'), ok: w.includes(id) })) };
+      m.reveal = { answers: inn.slice().sort((a, b) => I[b] - I[a]).map((id) => ({ id, text: I[id] + (inp === 'count' ? '個' : inp === 'tap' ? '回' : '問正解'), ok: w.includes(id) })) };
       return this.one(m, w, '');
     }
     if (inp === 'open') { const C = m.data.cards, w = top((id) => C[id][0]); m.reveal = { cards: inn.map((id) => ({ id, card: C[id], ok: w.includes(id) })).sort((a, b) => b.card[0] - a.card[0]) }; return this.one(m, w, ''); }
+    if (inp === 'fight' && this.rev2) { // 全員の選択がそろってから、変更する人のカードを山札の残りから一斉に引き直して勝負
+      const D = m.data, C = D.cards, swap = inn.filter((id) => I[id] === 'swap');
+      for (const id of swap) { D.swapped[id] = true; C[id] = D.deck.splice(this.rng(D.deck.length) - 1, 1)[0]; }
+      const w = top((id) => C[id][0]);
+      m.reveal = { cards: inn.map((id) => ({ id, card: C[id], swap: swap.includes(id), ok: w.includes(id) })).sort((x, y) => y.card[0] - x.card[0]) };
+      return this.one(m, w, '');
+    }
     if (inp === 'fight') {
       const C = m.data.cards, on = inn.filter((id) => I[id] === 'fight'), b = Math.max(0, ...on.map((id) => C[id][0])), w = on.filter((id) => C[id][0] === b);
       m.reveal = { cards: inn.map((id) => ({ id, card: C[id], fold: I[id] === 'fold', ok: w.includes(id) })).sort((x, y) => x.fold - y.fold || y.card[0] - x.card[0]) };
@@ -403,7 +478,7 @@ const Mini = {
     if (final) return m.kind === 'group' ? this.award(m, m.alive, '時間になったので、残った人で分けました') : this.closeMini(m, { skip: true, text: '決着がつかなかったので、お金は動きません' });
     this.nextRound(m, lose.length ? `あと${m.alive.length}人` : 'あいこ。もう一度');
   },
-  nextRound(m, text) { m.phase = 'reveal'; m.warn = text; m.nextAt = this.now() + REVEAL; m.nextAct = 'round'; m.roundAt = null; this.miniArm(); this.emit(); },
+  nextRound(m, text) { m.phase = 'reveal'; m.warn = text; if (this.rev2) { this.miniArm(); this.emit(); return; } m.nextAt = this.now() + REVEAL; m.nextAct = 'round'; m.roundAt = null; this.miniArm(); this.emit(); },
   // 同点：1回だけやり直す
   redo(m, ids, text, give) { if (m.redo && give) return give(); m.redo = 1; m.alive = ids.slice(); if (m.game === 'highlow') m.score = {}; this.nextRound(m, text); },
   one(m, win, text) {
@@ -425,7 +500,7 @@ const Mini = {
     }
     this.closeMini(m, { win, pay, text });
   },
-  startVote(m) { m.phase = 'vote'; m.round += 1; m.inputs = {}; m.alive = this.online(m.ids).filter((id) => id !== m.by); m.nextAt = null; m.nextAct = null; m.roundAt = this.now() + S(GAMES.talk.ms); this.checkRound(m); },
+  startVote(m) { m.phase = 'vote'; m.round += 1; m.inputs = {}; m.alive = this.online(m.ids).filter((id) => id !== m.by); m.nextAt = null; m.nextAct = null; m.roundAt = this.rev2 ? null : this.now() + S(GAMES.talk.ms); this.checkRound(m); },
   settleTalk(m) {
     const l = Object.values(m.inputs).sort((a, b) => a - b);
     if (!l.length) return this.closeMini(m, { skip: true, text: '評価がなかったので、賞金はなし' });
@@ -443,7 +518,7 @@ const Mini = {
     for (const x of m.result.pay) if (x.amount) this.effect('money', this.players.get(x.id), { title: m.title, amount: x.amount });
     if (this.onMini) this.onMini(m);
     if (m.kind.startsWith('toast')) return this.endMini();
-    m.phase = 'result'; m.nextAt = this.now() + (m.reveal || m.result.win.length > 1 ? RESULT_LONG : m.result.skip ? this.ms.notice : RESULT); m.nextAct = 'end'; m.roundAt = null; m.deadlineAt = null; m.warn = '';
+    m.phase = 'result'; m.nextAt = this.rev2 ? null : this.now() + (m.reveal || m.result.win.length > 1 ? RESULT_LONG : m.result.skip ? this.ms.notice : RESULT); m.nextAct = 'end'; m.roundAt = null; m.deadlineAt = null; m.warn = '';
     this.miniArm(); this.emit();
   },
   endMini() {
@@ -479,10 +554,11 @@ const Mini = {
   // 全員向け：提出は人数だけ。手・票・札・お題の答えは、結果が出るまで出さない
   miniView() {
     const m = this.mini; if (!m) return null;
-    const G = this.gameOf(m), n = m.alive.filter((id) => m.inputs[id] !== undefined).length, end = m.phase === 'invite' ? m.nextAt : m.phase === 'play' || m.phase === 'vote' ? Math.min(m.roundAt || Infinity, m.deadlineAt || Infinity) : null;
+    const G0 = this.gameOf(m), G = this.rev2 && m.game === 'poker' ? Object.assign({}, G0, { how: POKER2 }) : m.plain ? Object.assign({}, G0, { how: '' }) : G0, n = m.alive.filter((id) => m.inputs[id] !== undefined).length, end = m.phase === 'invite' ? m.nextAt : m.phase === 'play' || m.phase === 'vote' ? Math.min(m.roundAt || Infinity, m.deadlineAt || Infinity) : null;
     const secret = m.game === 'draw' && m.phase !== 'result';
     return {
       id: m.id, kind: m.kind, game: m.game, name: G.name, how: m.kind !== 'group' && FACE_DUEL[m.game] ? G.how.replace('抜けていき、最後の1人が勝ち', '負け') : G.how, input: this.inputOf(m), face: !!G.face, tileId: m.tileId, title: m.title, by: m.by, phase: m.phase, round: m.round, redo: m.redo, three: !!m.three,
+      free: this.rev2, plain: !!m.plain, left: this.rev2 && (m.phase === 'play' || m.phase === 'vote') ? this.silent(m) : null,
       topic: m.topic, ids: m.ids, alive: m.alive, done: n, need: m.alive.length, invited: Object.keys(m.invited).map((id) => ({ id, ok: m.invited[id] })), stake: m.stake, prize: m.prize, shared: !!G.shared, withToast: !!m.withToast, reversal: !!m.reversal,
       endsAt: Number.isFinite(end) ? end : null, now: this.now(), warn: m.warn, reveal: m.phase === 'reveal' || m.phase === 'result' ? m.reveal : null, result: m.result, score: m.game === 'highlow' || m.game === 'janken3' ? m.score : null,
       card: m.game === 'highlow' ? m.data.card : null, to: m.data.to || null, tables: m.data.tables && m.phase === 'play' ? m.data.tables : null, drawer: m.data.drawer || null, only: m.data.only || null, miss: secret ? m.data.miss || 0 : 0, lastMiss: secret ? m.data.last || null : null
@@ -494,13 +570,16 @@ const Mini = {
     const inn = m.alive.includes(pid), o = { id: m.id, round: m.round, phase: m.phase, role: pid === m.by ? 'by' : 'other', inn, sent: m.inputs[pid] !== undefined, value: m.inputs[pid] === undefined ? null : m.inputs[pid], canPass: m.kind === 'group' || !m.entered.includes(pid) };
     if (m.phase === 'pick' && pid === m.by) { o.cands = this.duelCands(m); o.max = m.three ? 2 : 1; }
     if (m.phase === 'invite' && pid in m.invited) { o.invited = true; o.answer = m.invited[pid]; o.counter = m.kind === 'card' && p.hand.some((c) => c.type === 'C09'); }
+    if (m.phase === 'play' && m.game === 'poker' && inn && this.rev2) o.canSwap = !m.data.swapped[pid];
     if (m.phase === 'play' && m.game === 'poker' && inn) o.cards = m.alive.filter((id) => id !== pid).map((id) => ({ id, card: m.data.cards[id] }));
     if (m.phase === 'play' && m.game === 'highcard' && inn && o.sent) o.card = m.data.cards[pid];
+    if (m.phase === 'play' && m.game === 'dice' && inn && o.sent) o.dice = m.inputs[pid];
     if (m.phase === 'play' && m.game === 'atodashi' && inn) { const k = (m.data.ans[pid] || []).length; o.q = k; o.of = m.data.q.length; o.quiz = m.data.q[k] || null; }
     if (m.phase === 'play' && m.game === 'stopwatch' && inn) o.running = !!m.data.at[pid] && !o.sent;
     if (m.game === 'draw' && pid === m.data.drawer) o.secret = m.secretTopic;
     if (m.phase === 'play' && this.inputOf(m) === 'person') o.cands = this.votables(m).filter((id) => id !== pid);
     if (m.kind === 'toast' && pid === m.by) o.cands = m.data.cands;
+    if ((m.data.passed || []).includes(pid)) o.passed = true;
     return o;
   }
 };

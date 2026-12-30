@@ -107,7 +107,7 @@
       : Date.now() - startedAt > 90000 ? 'サーバーにつながりません。ページを読み込み直してください' : '部屋を準備しています…';
     phones.forEach(function (d) {
       var g = game(d), s = g && g.state, now = false;
-      if (s && s.phase === 'playing' && g.myId) now = s.stage === 'mini' ? !!(d.frame.contentWindow.PartyUI && d.frame.contentWindow.PartyUI.needs(s, g.me, g.myId)) : s.stage === 'await_spin' ? s.currentId === g.myId : !!(s.event && !s.event.auto && s.event.actorId === g.myId && (s.stage === 'choice' || s.stage === 'event'));
+      if (s && s.phase === 'playing' && g.myId) now = s.stage === 'mini' ? !!(d.frame.contentWindow.PartyUI && d.frame.contentWindow.PartyUI.needs(s, g.me, g.myId)) : s.stage === 'await_spin' ? (s.pending && s.pending.actorId || s.currentId) === g.myId : !!(s.event && !s.event.auto && s.event.actorId === g.myId && (s.stage === 'choice' || s.stage === 'event'));
       d.el.classList.toggle('now', now);
       d.turn.hidden = !now;
     });

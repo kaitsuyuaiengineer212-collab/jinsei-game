@@ -58,7 +58,11 @@ class EstateGame extends AssetGame {
     return { type, price: v.price, pay, balance: p.money - pay, maintenance: v.maintenance, checks, upkeep: checks * v.maintenance, base: v.base, low: table[0].value, high: table[table.length - 1].value, table };
   }
   houseTerms(regionId, gradeId) { const v = this.def.housing.prices[regionId][gradeId]; return { price: v.purchase, maintenance: v.maintenance, base: v.resale }; }
-  listingTerms(l) { return { price: l.purchase, maintenance: l.maintenance, base: l.base }; }
+  // 条件は、1棟ごとに決まっている物件（homes）なら k 番目のもの、そうでなければ共通のもの
+  listingTerms(l, k) { const x = l.homes ? l.homes[k] : l; return { price: x.purchase, maintenance: x.maintenance, base: x.base }; }
+  unitNo(id) { return Number(id.split('-')[1]); }
+  unitName(l, k) { return l.homes ? l.homes[k].name : l.unitNames ? l.unitNames[k] : l.name; }
+  freeHomes(l) { return this.freeUnits(l.id).map((id) => Object.assign({ id }, this.listingTerms(l, this.unitNo(id)))); }
   coupon(p, price) { const c = this.findCard(p, 'C11'); return c ? { card: c, cut: Math.min(price, this.cardType('C11').amount) } : { card: null, cut: 0 }; }
   buyButtons(p, q, cp) {
     return {
@@ -181,7 +185,8 @@ class EstateGame extends AssetGame {
     if (p.properties.villa) return;
     const L = this.def.estate.listings.filter((l) => l.slot === 'villa'), open = L.filter((l) => this.freeUnits(l.id).length);
     if (!open.length) { this.note(p, 'info', '別荘は売り切れ', 'ほかの人がすべて購入しました'); if (this.onHouse) this.onHouse(p, null, 'villa', 'soldout'); return; }
-    if (!open.some((l) => p.money + this.coupon(p, l.purchase).cut >= l.purchase)) { this.note(p, 'info', '別荘は見送り', `所持金が足りませんでした（${this.cur.fmt(Math.min(...open.map((l) => l.purchase)))}から）`); if (this.onHouse) this.onHouse(p, null, 'villa', 'poor'); return; }
+    const prices = open.flatMap((l) => (l.homes ? this.freeHomes(l).map((x) => x.price) : [l.purchase]));
+    if (!prices.some((v) => p.money + this.coupon(p, v).cut >= v)) { this.note(p, 'info', '別荘は見送り', `所持金が足りませんでした（${this.cur.fmt(Math.min(...prices))}から）`); if (this.onHouse) this.onHouse(p, null, 'villa', 'poor'); return; }
     f.villa = true;
     this.villaList(p);
     return 'wait';
@@ -189,12 +194,28 @@ class EstateGame extends AssetGame {
   villaList(p) {
     const priv = [], pay = this.flow && this.flow.pay;
     const options = this.def.estate.listings.filter((l) => l.slot === 'villa').map((l) => {
+      if (l.homes) { // 1棟ごとに価格が違う：地域では「空いている中でいちばん安い額から」だけを出す
+        const free = this.freeHomes(l), left = free.length, min = left ? Math.min(...free.map((x) => x.price)) : 0, poor = left > 0 && p.money < min;
+        return { key: 'v:' + l.id, label: l.name, text: left ? `${l.note}・${this.cur.fmt(min)}から` : l.note, left, from: min, disabled: !left || poor, reason: !left ? '売り切れです' : poor ? `お金が足りません（あと${this.cur.fmt(min - p.money)}）` : '' };
+      }
       const left = this.freeUnits(l.id).length, cut = this.coupon(p, l.purchase).cut, poor = p.money < l.purchase;
       const o = { key: 'v:' + l.id, label: l.name, text: `${l.note}・${this.cur.fmt(l.purchase)}`, left, quote: this.offer(p, 'villa', this.listingTerms(l)), disabled: !left || poor, reason: !left ? '売り切れです' : poor ? `お金が足りません（あと${this.cur.fmt(l.purchase - p.money)}）` : '' };
       if (left && poor && p.money + cut >= l.purchase) priv.push(Object.assign({}, o, { disabled: false, reason: '', text: o.text + '（新生活応援券で買える）' }));
       return o;
     }).concat({ key: 'skip', label: '今回は見送る' });
     this.ask(p, 'villa', { event: { kind: 'villa', icon: 'villa', title: '別荘を買う？', text: '見送ってもOK', note: `所持金 ${this.cur.fmt(p.money)}`, options, detail: { step: 'list', money: p.money, pay: pay ? pay.total : 0 } }, priv, def: 'skip', ms: MS.villa }, { step: 'list' });
+  }
+  // 1棟ごとに条件が違う地域：一覧（名前・グレード・価格・空き）→ 選んだ1棟の確認
+  villaHomes(p, id) {
+    const l = this.listing(id), options = l.homes.map((x, k) => {
+      const q = this.offer(p, 'villa', this.listingTerms(l, k)), sold = this.taken(x.id), poor = q.balance < 0;
+      return { key: 'u:' + x.id, label: x.name, grade: x.grade, quote: q, free: !sold, disabled: sold || poor, reason: sold ? '売り切れです' : poor ? `お金が足りません（あと${this.cur.fmt(-q.balance)}）` : '' };
+    }).concat({ key: 'back', label: '地域を選び直す' }, { key: 'skip', label: '今回は見送る' });
+    this.ask(p, 'villa', { event: { kind: 'villa', icon: 'villa', title: l.name, text: '建物を選ぼう', options, detail: { step: 'homes', listingId: id, place: l.place, note: l.note, money: p.money } }, def: 'skip', ms: MS.villa }, { step: 'homes', id });
+  }
+  villaHome(p, id, unit) {
+    const l = this.listing(id), x = l.homes[this.unitNo(unit)], q = this.offer(p, 'villa', this.listingTerms(l, this.unitNo(unit))), b = this.buyButtons(p, q, this.coupon(p, q.price));
+    this.ask(p, 'villa', { event: { kind: 'villa', icon: 'villa', title: x.name, text: '購入を確認しよう', options: b.options.concat({ key: 'skip', label: '今回は見送る' }), detail: { step: 'home', listingId: id, place: l.place, note: l.note, unit, grade: x.grade, quote: q, money: p.money } }, priv: b.priv, def: 'skip', ms: MS.villa }, { step: 'home', id, unit });
   }
   villaConfirm(p, id, unit) {
     const l = this.listing(id), free = this.freeUnits(id), T = this.listingTerms(l), q = this.offer(p, 'villa', T), b = this.buyButtons(p, q, this.coupon(p, T.price));
@@ -209,14 +230,15 @@ class EstateGame extends AssetGame {
   }
   on_villa(p, key, d, card) {
     if (key === 'skip') { if (this.onHouse) this.onHouse(p, null, 'villa'); this.log(`${p.name}さんは別荘の購入を見送り`); this.runFlow(); return; }
-    if (key === 'back') { this.villaList(p); this.emit(); return; }
-    if (d.step === 'list' && key.startsWith('v:')) { if (!this.freeUnits(key.slice(2)).length) return false; this.villaConfirm(p, key.slice(2)); this.emit(); return; }
-    if (d.step !== 'villa') return false;
-    if (key.startsWith('u:')) { const id = this.event.id; this.villaConfirm(p, d.id, key.slice(2)); this.event.id = id; this.emit(); return; }
+    if (key === 'back') { if (d.step === 'home') this.villaHomes(p, d.id); else this.villaList(p); this.emit(); return; }
+    if (d.step === 'homes' && key.startsWith('u:')) { const id = key.slice(2); if (!this.freeUnits(d.id).includes(id)) return false; this.villaHome(p, d.id, id); this.emit(); return; }
+    if (d.step === 'list' && key.startsWith('v:')) { if (!this.freeUnits(key.slice(2)).length) return false; if (this.listing(key.slice(2)).homes) this.villaHomes(p, key.slice(2)); else this.villaConfirm(p, key.slice(2)); this.emit(); return; }
+    if (d.step !== 'villa' && d.step !== 'home') return false;
+    if (d.step === 'villa' && key.startsWith('u:')) { const id = this.event.id; this.villaConfirm(p, d.id, key.slice(2)); this.event.id = id; this.emit(); return; }
     if (key.split(':')[0] !== 'buy') return false;
-    const l = this.listing(d.id), k = Number(d.unit.split('-')[1]);
-    const prop = { id: d.unit, slot: 'villa', name: `${l.place}・${l.unitNames[k]}`, place: l.place, regionId: l.id };
-    const pay = this.buy(p, prop, this.listingTerms(l), 'villa', card);
+    const l = this.listing(d.id), k = this.unitNo(d.unit);
+    const prop = { id: d.unit, slot: 'villa', name: `${l.place}・${this.unitName(l, k)}`, place: l.place, regionId: l.id };
+    const pay = this.buy(p, prop, this.listingTerms(l, k), 'villa', card);
     if (pay === false) return false;
     this.show(p, this.boughtView(p, prop, pay), MS.house); // 閉じたら runFlow へ戻る（advance）
     this.emit();
@@ -494,7 +516,7 @@ class EstateGame extends AssetGame {
       if (!x || typeof x.id !== 'string') continue;
       const m = /^([a-z]+)-(\d)$/.exec(x.id), l = m && this.listing(m[1]), k = m ? Number(m[2]) : -1;
       let y = null, T, type;
-      if (l && l.slot === slot && k < l.units) { T = this.listingTerms(l); type = l.type; y = { name: l.unitNames ? `${l.place}・${l.unitNames[k]}` : l.name, place: l.place, regionId: l.id }; }
+      if (l && l.slot === slot && k < l.units) { T = this.listingTerms(l, k); type = l.type; y = { name: l.homes || l.unitNames ? `${l.place}・${this.unitName(l, k)}` : l.name, place: l.place, regionId: l.id }; }
       else if (m && slot === 'primary' && H.prices[m[1]] && H.prices[m[1]][x.gradeId] && k < H.plotsPerRegion) {
         const R = H.regions.find((z) => z.id === m[1]), g = H.grades.find((z) => z.id === x.gradeId), c = this.colorKey(`c:${x.wall}:${x.roof}`) || { wall: R.defaultWall, roof: R.defaultRoof };
         T = this.houseTerms(R.id, g.id); type = 'house'; y = { name: `${R.name}の${g.name}`, place: R.name, regionId: R.id, gradeId: g.id, wall: c.wall, roof: c.roof };

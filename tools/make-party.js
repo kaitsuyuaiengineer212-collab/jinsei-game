@@ -1,14 +1,15 @@
 'use strict';
 /*
- * 110マス・対戦パーティー版の盤面 kamakura-110-party-v1 を、86マス版（kamakura-86-v4）から作る。
- *   node tools/make-party.js          … public/shared/boards/kamakura-110-party-v1.json を書き出す
- *   node tools/make-party.js --table  … 110マスの対応表（番号・旧ID・種類・効果）と集計を表示する
+ * 110マス・対戦パーティー版の盤面を、86マス版（kamakura-86-v4）から作る。
+ *   node tools/make-party.js          … public/shared/boards/kamakura-110-party-v1.json と -v2.json を書き出す
+ *   node tools/make-party.js --table  … 110マスの対応表（番号・旧ID・種類・効果）と集計を表示する（第1版は --v1）
+ *   ・第1版は、進行中の部屋のために残してある（内容は変えない）。第2版は、第1版との違いだけを下の V2 に書く。マスの番号・ID・順番・座標は同じ
  *   ・既存86マスの物理IDと位置はそのまま。2つの分岐は、片方の枝を通ってからもう片方を戻る1本道につなぎ直す
  *   ・新しい24マス：分岐の中の連絡5マス（T86〜T90）＋旧ゴールの先の19マス（T91〜T109）
  *   ・マスの内容は設計書4章の表が正。金額・賞金はこのファイルの REWARD と TILES だけに書き、書き出した JSON は直接編集しない
  */
 const fs = require('fs'), path = require('path');
-const DIR = path.join(__dirname, '../public/shared/boards'), ID = 'kamakura-110-party-v1';
+const DIR = path.join(__dirname, '../public/shared/boards'), ID = 'kamakura-110-party-v2', ID1 = 'kamakura-110-party-v1';
 const seq = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => 'T' + String(a + i).padStart(2, '0'));
 
 // 道の順（1〜110）
@@ -169,6 +170,37 @@ const TILES = [
   [109, 'A', '人生逆転イベント', ['人生', '逆転'], A('reversal')],
   [110, 'S', 'ゴール・最終決算', ['最終決算'], { type: 'goal', stop: true }]
 ];
+// ---------- 第2版（新しい部屋はこちら）：第1版との違いだけ ----------
+const V2 = {
+  tiles: [
+    // じゃんけんは、アプリでは手をそろえて出しにくく、あいこで長引くので使わない（#109 の人生逆転と、カードC06もサイコロ）
+    [3, 'A', '全員連打大会', ['全員', '連打大会'], A('tap')],
+    [5, 'D', 'サイコロ対決', ['サイコロ', '対決'], D('dice')],
+    [14, 'D', '連打対決', ['連打', '対決'], D('tap')],
+    [70, 'AM', 'サイコロ大会＋乾杯', ['サイコロ', '大会', '＋乾杯'], AM('dice', { game: 'dice' })],
+    [97, 'D', '2人を指名して3人で連打対決', ['3人で', '連打対決'], D('tap', { three: true })],
+    [19, 'N-', '部活の遠征費がかかる', ['部活の', '遠征費'], N(-1000)],
+    [20, 'N+', '進級祝いをもらう', ['進級祝い'], N(1000)],
+    [22, 'N-', '部活のユニフォームを買う', ['部活の', 'ユニ代'], N(-1500)],
+    [39, 'M', '水分補給タイム！！！', ['水分補給', 'タイム'], M('refill')],
+    [40, 'N-', '大学の教材費を支払う', ['大学の', '教材費'], N(-1500)],
+    [44, 'N+', 'アルバイトの臨時ボーナス', ['バイトの', '臨時収入'], N(2000)],
+    [103, 'AM', '忘年会の乾杯', ['忘年会の', '乾杯'], AM('yearEnd')]
+  ],
+  rules: {
+    segments: [[1, 50], [51, 79], [80, 109]], // 決算が3か所になった分、位置交換の区間も3つ
+    review: 81,                               // キャリアの見直し：前へ進んで通った・止まったとき、1人1回（下で物理IDに直す）
+    popupMs: 5500, popupMinMs: 2500, heldMs: 2500 // 着地の結果を出しておく時間／「次へ」が効くまで／「開催済み」
+  },
+  cards: { C06: '1人を指名してサイコロ勝負。負けた人から勝った人へ$2,500' },
+  careerChoices: ['keep', 'promotion', 'license', 'training'],
+  regionNote: { tebiro: '落ち着いた住宅街' },
+  // 別荘は1棟ごとに名前・グレード・価格・査定基準・点検費を持つ（モデルは 3D 側の同じID）
+  homes: {
+    coast: [['白いテラスの別荘', '標準', 10000, 11600, 500], ['青い屋根の別荘', '標準', 10000, 11600, 500], ['オーシャンテラス', '上級', 14000, 16200, 700], ['シーサイド・ヴィラ', '最上級', 18000, 20900, 900]],
+    hill: [['大窓の山荘', '標準', 12000, 14100, 600], ['石積みの山荘', '標準', 12000, 14100, 600], ['展望の別荘', '上級', 16000, 18500, 800], ['鎌倉山レジデンス', '最上級', 22000, 25400, 1100]]
+  }
+};
 const AGE = [[10, 'child', '幼少期〜小学校'], [20, 'middle', '中学校'], [30, 'high', '高校'], [50, 'university', '大学'], [110, 'adult', '社会人・大人']];
 const CATEGORY = { 'N+': 'normal', 'N-': 'normal', D: 'duel', A: 'group', M: 'toast', AM: 'groupToast', C: 'card', S: 'settlement' };
 const usd = (n) => '$' + Math.abs(n).toLocaleString('en-US');
@@ -178,11 +210,12 @@ const LABEL = {
   insurance: () => '通ると、保険に入れる', house: () => '通ると、自宅を買える', villa: () => '通ると、別荘を買える', stock: () => '通ると、株を売り買いできる', gift: () => 'ほかの人から' + usd(REWARD.gift) + 'ずつ', money: (e) => (e.delta > 0 ? '収入' : e.insurance ? '出費（保険の対象）' : '出費')
 };
 
-function build() {
+function build(version = 2) {
+  const one = version === 1, tiles = one ? TILES : TILES.map((t) => V2.tiles.find((x) => x[0] === t[0]) || t);
   const def = JSON.parse(fs.readFileSync(path.join(DIR, 'kamakura-86-v4.json'), 'utf8')), by = new Map(def.tiles.map((t) => [t.id, t]));
-  Object.assign(def, { boardId: ID, boardVersion: 1, title: '鎌倉人生ゲーム', goalTileId: ORDER[109], party: { version: 1, reward: REWARD, rules: Object.assign({}, RULES) } });
+  Object.assign(def, { boardId: one ? ID1 : ID, boardVersion: version, title: '鎌倉人生ゲーム', goalTileId: ORDER[109], party: { version, reward: REWARD, rules: Object.assign({}, RULES) } });
   def.tiles = ORDER.map((id, i) => {
-    const [no, mark, title, short, ev] = TILES[i], old = by.get(id), e = Object.assign({ title, short, tileLabel: LABEL[ev.type](ev) }, ev), cat = CATEGORY[mark];
+    const [no, mark, title, short, ev] = tiles[i], old = by.get(id), e = Object.assign({ title, short, tileLabel: LABEL[ev.type](ev) }, ev), cat = CATEGORY[mark];
     if (no !== i + 1) throw new Error('番号がずれています：' + no);
     const pass = ev.timing === 'pass' || ev.type === 'allowance' || (ev.type === 'settle' && !ev.stop);
     return Object.assign({ id, sequenceNo: no, agePhase: AGE.find((a) => no <= a[0])[1], category: cat }, cat === 'normal' ? { normalPolarity: mark === 'N+' ? 'plus' : 'minus' } : null, {
@@ -197,11 +230,25 @@ function build() {
   def.party.ages = AGE.map(([to, id, label], i) => ({ id, label, from: i ? AGE[i - 1][0] + 1 : 1, to }));
   def.cards = { version: 2, handMax: 3, passGrantTiles: [], types: CARDS };
   // お宝の定義は残す（新盤面には配布マスがないので、新しく手に入ることはない）
+  return one ? def : second(def);
+}
+function second(def) {
+  const R = def.party.rules; for (const k of ['duelMs', 'groupMs', 'talkMs']) delete R[k]; // 競技・投票・トークに時間制限はない
+  Object.assign(R, V2.rules, { review: ORDER[V2.rules.review - 1] });
+  def.cards.types = def.cards.types.map((c) => (V2.cards[c.id] ? Object.assign({}, c, { text: V2.cards[c.id] }) : c)); // 第1版と共有しているので、写しを直す
+  def.career.choices = V2.careerChoices; for (const k of ['jobChange', 'startup', 'sideJob', 'independent']) delete def.career[k];
+  for (const r of def.housing.regions) if (V2.regionNote[r.id]) r.note = V2.regionNote[r.id];
+  delete def.assets.stock.maxShares; def.assets.stock.limit = 'cash'; // 買える数は所持金だけで決まる
+  for (const l of def.estate.listings) {
+    const H = V2.homes[l.id]; if (!H) continue;
+    l.homes = H.map(([name, grade, purchase, base, maintenance], i) => ({ id: l.id + '-' + i, name, grade, purchase, base, maintenance }));
+    l.units = H.length; for (const k of ['purchase', 'base', 'maintenance', 'unitNames']) delete l[k]; // 地域の共通価格は持たない
+  }
   return def;
 }
 // 新しいマスの抽象座標は、描画の道筋（routes.js）と同じ場所にする
 async function finish(def) {
-  const { ROUTES } = await import('../src/3d/routes.js'), R = ROUTES[ID].tiles;
+  const { ROUTES } = await import('../src/3d/routes.js'), R = ROUTES[def.boardId].tiles;
   for (const t of def.tiles) if (!t.anchor.x && !t.anchor.z) t.anchor = { x: R[t.id].at[0], z: R[t.id].at[1] };
   return def;
 }
@@ -209,14 +256,17 @@ function tally(def) {
   const n = (f) => def.tiles.filter(f).length, c = (k) => (t) => t.category === k;
   return { total: def.tiles.length, normal: n(c('normal')), plus: n((t) => t.normalPolarity === 'plus'), minus: n((t) => t.normalPolarity === 'minus'), duel: n(c('duel')), group: n(c('group')), toast: n(c('toast')), groupToast: n(c('groupToast')), card: n(c('card')), settlement: n(c('settlement')) };
 }
-module.exports = { build, finish, tally, ORDER, TILES, REWARD, RULES, ID };
-if (require.main === module) finish(build()).then((def) => {
+module.exports = { build, finish, tally, ORDER, TILES, V2, REWARD, RULES, ID, ID1 };
+if (require.main === module) (async () => {
   if (process.argv.includes('--table')) {
-    for (const t of def.tiles) { const e = t.event; console.log([t.sequenceNo, t.id, +t.id.slice(1) <= 85 ? '既存' : '追加', t.agePhase, TILES[t.sequenceNo - 1][1], e.title, e.type === 'money' ? (e.delta > 0 ? '+' : '−') + usd(e.delta) : e.tileLabel].join('\t')); }
+    const def = await finish(build(process.argv.includes('--v1') ? 1 : 2)), mark = Object.fromEntries(Object.entries(CATEGORY).map(([k, v]) => [v, k]));
+    for (const t of def.tiles) { const e = t.event; console.log([t.sequenceNo, t.id, +t.id.slice(1) <= 85 ? '既存' : '追加', t.agePhase, t.category === 'normal' ? (t.normalPolarity === 'plus' ? 'N+' : 'N-') : mark[t.category], e.title, e.type === 'money' ? (e.delta > 0 ? '+' : '−') + usd(e.delta) : e.tileLabel].join('\t')); }
     console.log(JSON.stringify(tally(def)));
     return;
   }
-  const out = path.join(DIR, ID + '.json');
-  fs.writeFileSync(out, JSON.stringify(def, null, 1) + '\n');
-  console.log('書き出し', path.relative(process.cwd(), out), JSON.stringify(tally(def)));
-});
+  for (const v of [1, 2]) {
+    const def = await finish(build(v)), out = path.join(DIR, def.boardId + '.json');
+    fs.writeFileSync(out, JSON.stringify(def, null, 1) + '\n');
+    console.log('書き出し', path.relative(process.cwd(), out), JSON.stringify(tally(def)));
+  }
+})();
